@@ -19,7 +19,7 @@ const unixOnly = { skip: process.platform === 'win32' };
 const folder = kidFolder('kim');
 fs.mkdirSync(folder, { recursive: true });
 const TASK: AgentTask = { kind: 'test', instructions: 'Answer.', prompt: 'hi', folder };
-const APP_TOOLS = { url: 'http://127.0.0.1:1/mcp', token: 'secret' };
+const APP_TOOLS = { url: 'http://127.0.0.1:1/mcp', token: 'secret', callId: 'episode-1' };
 const result = (fields: object) => `printf '%s\\n' '${JSON.stringify({ event: 'result', result: fields })}'`;
 
 function setUp(script: Parameters<typeof fakeAgy>[0], runtime: Partial<AgyRuntime> = {}, skillScripts = true) {

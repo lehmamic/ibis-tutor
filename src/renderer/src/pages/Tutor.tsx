@@ -9,6 +9,7 @@ import { Graphic, Ibis } from '../components/Pictures.tsx';
 import { FigureForm } from '../components/representation/FigureForm.tsx';
 import { Representation } from '../components/representation/Representation.tsx';
 import { Difficulty, RewardParts } from '../components/Rewards.tsx';
+import { SchoolWay } from '../components/SchoolWay.tsx';
 import { Button, Dot, Eyebrow, Muted, Notice, Row, Sheet, Spread, Stack } from '../components/ui.styled.tsx';
 import { practicePage } from '../lib/practicePage.ts';
 import { goTo, ibis, useIbisView, useKid, useRewards } from '../store.tsx';
@@ -330,6 +331,7 @@ function TaskCard({ view, act, busy }: { view: TutorView; act: (a: TutorAction) 
           <strong>Richtig!{task.note && ` ${task.note}`}</strong>
           {task.diff && <FormDiff diff={task.diff} />}
           {task.explain && <span>{task.explain}</span>}
+          <SchoolWay way={task.schoolWay} />
         </Feedback>
       )}
       {task.state === 'shown' && (
@@ -347,6 +349,7 @@ function TaskCard({ view, act, busy }: { view: TutorView; act: (a: TutorAction) 
             <strong>Lösung: {task.solution}</strong>
           </AnswerLine>
           {task.explain && <span>{task.explain}</span>}
+          <SchoolWay way={task.schoolWay} />
           {task.notes?.map((note, i) => (
             <IbisNote key={i}>
               <Ibis size={28} />

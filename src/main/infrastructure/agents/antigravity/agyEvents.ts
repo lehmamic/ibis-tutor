@@ -18,15 +18,15 @@ export type AgyEventOptions = {
 const DRAW: AppToolName = 'draw_representation';
 const UNKNOWN_ERROR = 'Unbekannter Fehler';
 
-const objectOf = (value: unknown): Fields =>
+export const objectOf = (value: unknown): Fields =>
   value && typeof value === 'object' && !Array.isArray(value) ? (value as Fields) : {};
-const textOf = (value: unknown): string => (typeof value === 'string' ? value : '');
+export const textOf = (value: unknown): string => (typeof value === 'string' ? value : '');
 const numberOf = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) ? value : 0);
 
 export const modelOfInit = (event: Fields): string | undefined =>
   event.event === 'init' ? textOf(objectOf(event.init).model) || undefined : undefined;
 
-function skillOf(file: string, store: string): string | undefined {
+export function skillOf(file: string, store: string): string | undefined {
   const [name, skillFile, ...deeper] = path.relative(path.join(store, AGENT_SKILLS), file).split(path.sep);
   return skillFile === 'SKILL.md' && !deeper.length ? name : undefined;
 }

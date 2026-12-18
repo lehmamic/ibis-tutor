@@ -86,7 +86,7 @@ for (const [name, agentWith] of [
   ['Claude', claude],
   ['Antigravity', antigravity],
 ] as const) {
-  const ask = async (mode: Mode, more: { timeLimitMs?: number; signal?: AbortSignal } = {}) => {
+  const ask = async (mode: Mode, more: { jobId?: string; timeLimitMs?: number; signal?: AbortSignal } = {}) => {
     const logger = new MemoryLogger();
     const events: AgentEvent[] = [];
     const started = Date.now();
@@ -96,7 +96,11 @@ for (const [name, agentWith] of [
       prompt: PROMPT,
       folder,
       schema: SCHEMA,
-      access: { readFiles: true, skills: true, appTools: { url: 'http://127.0.0.1:1/mcp', token: TOKEN } },
+      access: {
+        readFiles: true,
+        skills: true,
+        appTools: { url: 'http://127.0.0.1:1/mcp', token: TOKEN, callId: 'episode-1' },
+      },
       onEvent: (e) => events.push(e),
       ...more,
     });
@@ -110,7 +114,7 @@ for (const [name, agentWith] of [
       kind: 'talk',
       kidId: KID,
       instructions: 'Talk.',
-      appTools: { url: 'http://127.0.0.1:1/mcp', token: TOKEN },
+      appTools: { url: 'http://127.0.0.1:1/mcp', token: TOKEN, callId: 'episode-1' },
       onEvent: (e) => {
         events.push(e);
         if (e.type === 'done' || e.type === 'error') ended();
@@ -132,12 +136,42 @@ for (const [name, agentWith] of [
     assert.ok(events.some((e) => e.type === 'usage' && e.outputTokens));
   });
 
-  test(`${name}: the log holds no prompt, answer or token`, unixOnly, async () => {
+  test(`${name}: the log holds no token, and prompt and answer only as content at debug`, unixOnly, async () => {
     const { logger } = await ask('json');
-    const log = JSON.stringify(logger.entries);
+    assert.ok(!JSON.stringify(logger.entries).includes(TOKEN));
+    const open = logger.entries.map(({ level, fields, ...entry }) => {
+      const { content, ...rest } = fields ?? {};
+      return { ...entry, level, fields: level === 'debug' ? rest : { ...rest, content } };
+    });
+    const log = JSON.stringify(open);
     assert.match(log, /call\.finished/);
-    for (const text of [PROMPT, 'chien', TOKEN]) assert.ok(!log.includes(text), text);
+    for (const text of [PROMPT, 'chien']) assert.ok(!log.includes(text), text);
+    assert.deepEqual(
+      logger.at('debug').map((e) => [e.event, e.fields!.part]),
+      [
+        ['call.sent', 'instructions'],
+        ['call.sent', 'prompt'],
+        ['call.answered', undefined],
+      ],
+    );
   });
+
+  test(
+    `${name}: start and end of a call carry the id of its tool calls, the job and the access`,
+    unixOnly,
+    async () => {
+      const { logger } = await ask('json', { jobId: 'job-1' });
+      const entries = logger.at('info').filter((e) => e.event.startsWith('call.'));
+      assert.deepEqual(
+        entries.map(({ event, fields: f }) => [event, f!.correlationId, f!.jobId, f!.readFiles, f!.scripts, f!.web]),
+        [
+          ['call.started', 'episode-1', 'job-1', true, false, false],
+          ['call.finished', 'episode-1', 'job-1', true, false, false],
+        ],
+      );
+      assert.ok(entries[1].fields!.outputTokens);
+    },
+  );
 
   test(`${name}: a conversation runs two turns and reports no end when the app closes it`, unixOnly, async () => {
     const { events, session, turn } = converse('turns');

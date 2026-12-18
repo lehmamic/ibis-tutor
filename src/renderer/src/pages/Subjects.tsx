@@ -55,6 +55,7 @@ import {
   Spread,
   Stack,
 } from '../components/ui.styled.tsx';
+import { SheetFeedbackList } from '../components/worksheets/SheetFeedbackList.tsx';
 import { SheetFolder } from '../components/worksheets/SheetFolder.tsx';
 import { subjectFolder } from '../lib/sheetState.ts';
 import { askParents, goTo, ibis, useAdults, useKid } from '../store.tsx';
@@ -358,6 +359,7 @@ function SubjectPage({ subject }: { subject: Subject }) {
         )}
         <SheetFolder groups={folder} empty="Noch kein Blatt in diesem Fach." />
       </Sheet>
+      <SheetFeedbackList subjectId={subject.id} />
       {adding && <TopicNameDialog subject={subject} onClose={() => setAdding(false)} />}
     </Stack>
   );
@@ -746,6 +748,7 @@ function TopicPage({ subject, topic }: { subject: Subject; topic: Topic }) {
               empty={`Noch kein Blatt zu diesem Thema. «Arbeitsblatt» oben macht eines nur aus «${topic.name}».`}
             />
           </Sheet>
+          <SheetFeedbackList subjectId={subject.id} topicId={topic.id} />
         </Stack>
       </TodayColumns>
 

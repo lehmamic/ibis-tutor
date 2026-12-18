@@ -1,8 +1,13 @@
+import type { AgentAccess } from '../../../application/abstractions/IAgent.ts';
 import type { ILogger, LogArea } from '../../../application/abstractions/ILogger.ts';
 import { newId } from '../../system/ids.ts';
 import { stripAnsi } from '../../system/stripAnsi.ts';
 import { appLogger } from '../../system/SwitchableLogger.ts';
+import { skillStoreDir } from '../skillStore.ts';
 import type { CallFailure } from './agentFailure.ts';
+import { grantsScripts } from './appTools.ts';
+import { addUsage, type CallUsage, usageSince } from './callUsage.ts';
+import type { ToolUse, ToolUseFolders, ToolUseReader } from './toolUse.ts';
 
 export type AgentCallOutcome = 'ok' | CallFailure;
 export type CallFinish = {
@@ -15,6 +20,8 @@ export type CallFinish = {
 export type AgentCall = {
   correlationId: string;
   turn(ok: boolean, durationMs: number): void;
+  sent(part: 'instructions' | 'prompt', text: string): void;
+  answered(text: string): void;
   event(event: Record<string, unknown>): void;
   limit(level: 'warning' | 'exhausted', resetsAt?: string): void;
   end(finish: CallFinish): void;
@@ -32,32 +39,77 @@ export const stderrTail = (stderr: string | undefined): string | undefined => {
 
 export type CallSettings = { model?: string; effort?: string };
 
+export type CallContext = CallSettings & {
+  kind: string;
+  folder: string;
+  access?: AgentAccess;
+  jobId?: string;
+  kidId?: string;
+};
+
 export type LoggedAgent = {
   agent: Extract<LogArea, 'claude' | 'antigravity'>;
   modelOf: (event: Record<string, unknown>) => string | undefined;
+  usageOf: (event: Record<string, unknown>) => CallUsage | undefined;
+  usageCounts: 'turn' | 'conversation';
+  toolUseReader: (folders: ToolUseFolders, onUse: (use: ToolUse) => void) => ToolUseReader;
 };
 
+const accessFields = (access: AgentAccess = {}) => ({
+  readFiles: !!access.readFiles,
+  skills: !!access.skills,
+  scripts: grantsScripts(access),
+  web: !!access.web,
+  appTools: !!access.appTools,
+});
+
 export function startAgentCall(
-  { agent, modelOf }: LoggedAgent,
-  kind: string,
-  { model, effort }: CallSettings,
+  { agent, modelOf, usageOf, usageCounts, toolUseReader }: LoggedAgent,
+  { kind, folder, model, effort, access, jobId, kidId }: CallContext,
   logger: ILogger = appLogger,
 ): AgentCall {
-  const correlationId = newId(agent);
+  const correlationId = access?.appTools?.callId ?? newId(agent);
   const started = Date.now();
-  const base = { correlationId, kind, agent, model: model || 'default', effort: effort || 'default' };
-  logger.info(agent, 'call.started', base);
+  const base = {
+    correlationId,
+    kind,
+    agent,
+    model: model || 'default',
+    effort: effort || 'default',
+    ...(jobId ? { jobId } : {}),
+    ...(kidId ? { kid: kidId } : {}),
+  };
+  const granted = accessFields(access);
+  logger.info(agent, 'call.started', { ...base, ...granted });
   let ended = false;
   let firstEventMs: number | undefined;
   let resolvedModel: string | undefined;
+  let usage: CallUsage = {};
+  let turnUsage: CallUsage = {};
+  const tools = toolUseReader({ folder, store: skillStoreDir() }, ({ type, ...use }) =>
+    logger.info(agent, type === 'skill' ? 'skill.loaded' : 'file.read', { correlationId, ...use }),
+  );
+  const count = (reported: CallUsage) => {
+    turnUsage = usageCounts === 'turn' ? reported : usageSince(usage, reported);
+    usage = addUsage(usage, turnUsage);
+  };
   return {
     correlationId,
     turn(ok, durationMs) {
-      logger.debug(agent, 'turn.finished', { ...base, ok, durationMs });
+      logger.debug(agent, 'turn.finished', { ...base, ok, durationMs, ...turnUsage });
+    },
+    sent(part, text) {
+      logger.debug(agent, 'call.sent', { correlationId, part, length: text.length, content: text });
+    },
+    answered(text) {
+      logger.debug(agent, 'call.answered', { correlationId, length: text.length, content: text });
     },
     event(event) {
       firstEventMs ??= Date.now() - started;
       resolvedModel ??= modelOf(event);
+      tools.read(event);
+      const reported = usageOf(event);
+      if (reported) count(reported);
     },
     limit(level, resetsAt) {
       logger.warn(agent, 'call.limit', { ...base, level, ...(resetsAt ? { resetsAt } : {}) });
@@ -67,9 +119,12 @@ export function startAgentCall(
       ended = true;
       const fields = {
         ...base,
+        ...granted,
         durationMs: Date.now() - started,
         ...(firstEventMs !== undefined ? { firstEventMs } : {}),
         ...(resolvedModel ? { resolvedModel } : {}),
+        ...usage,
+        ...tools.counts(),
         exitCode: exitCode ?? null,
         outcome,
         ...(signal ? { signal } : {}),

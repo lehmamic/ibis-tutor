@@ -61,7 +61,8 @@ export const LESSON_TIME_MS = 10 * 60_000;
 export const UNREADABLE_RESULT = 'Claude hat kein lesbares Ergebnis geliefert.';
 export const UNREADABLE_PHOTO = 'Claude konnte das Foto nicht lesen.';
 
-export const listen = (listener: JobListener): Pick<AgentTask, 'signal' | 'onEvent'> => ({
+export const listen = (listener: JobListener): Pick<AgentTask, 'jobId' | 'signal' | 'onEvent'> => ({
+  jobId: listener.jobId,
   signal: listener.signal,
   onEvent: (event) => {
     if (event.type === 'activity') void listener.record(event.activity);
@@ -214,7 +215,7 @@ export class AgentWork implements IAgentWork {
     kidId: string,
     job: Job,
     kind: 'lesson' | 'reference',
-    { order, ...prompt }: LessonPrompt | ReferencePrompt,
+    { order, schoolWayPhotos, ...prompt }: LessonPrompt | ReferencePrompt,
     listener: JobListener,
   ): Promise<AgentData> {
     return this.#withTools(kidId, job, async (appTools) => {
@@ -222,7 +223,11 @@ export class AgentWork implements IAgentWork {
       const answer = await this.deps.agent.ask({
         kind,
         instructions: order(this.deps.agent.wording),
-        prompt: JSON.stringify({ ...prompt, sources }),
+        prompt: JSON.stringify({
+          ...prompt,
+          sources,
+          ...(schoolWayPhotos ? { schoolWayPhotos: schoolWayPhotos.map(materialInFolder) } : {}),
+        }),
         folder: kidFolder(kidId),
         access: withAppTools(FILES_ACCESS, appTools),
         effort: 'high',
@@ -282,12 +287,16 @@ export class AgentWork implements IAgentWork {
     }
   }
 
-  diagnoseSheet(kidId: string, sheet: SheetToDiagnose, listener: JobListener): Promise<AgentData> {
+  diagnoseSheet(
+    kidId: string,
+    { order, sheetId: _sheetId, ...prompt }: SheetToDiagnose,
+    listener: JobListener,
+  ): Promise<AgentData> {
     return this.#withScripts(kidId, async (appTools) => {
       const answer = await this.deps.agent.ask({
         kind: 'sheetDiagnosis',
-        instructions: sheet.order(this.deps.agent.wording),
-        prompt: JSON.stringify({ tasks: sheet.tasks }),
+        instructions: order(this.deps.agent.wording),
+        prompt: JSON.stringify(prompt),
         folder: kidFolder(kidId),
         access: withAppTools(SKILLS_ACCESS, appTools),
         timeLimitMs: CHECK_TIME_MS,

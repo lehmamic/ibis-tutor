@@ -1,4 +1,4 @@
-# ADR-033: Antigravity runs in the app's sandbox, in a throwaway home per call
+# ADR-034: Antigravity runs in the app's sandbox, in a throwaway home per call
 
 ## Status
 
@@ -41,4 +41,4 @@ We considered:
 - The sandbox does not limit the network, because agy needs it for the model.
 - A crash of the app leaves an episode folder behind; the next call removes folders of processes that are gone.
 - A source search stays with Claude.
-- The adapter is not connected in `compositionRoot.ts` yet; setup and login (AG 6) and the choice of the agent (AG 7) follow.
+- The adapter is not connected in `compositionRoot.ts` yet; setup and login are there ([ADR-032](032-setup-per-agent.md)), the choice of the agent (AG 7) follows.

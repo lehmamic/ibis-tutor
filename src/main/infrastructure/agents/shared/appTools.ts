@@ -3,7 +3,7 @@ import type { AgentAccess, AppToolAccess, AppToolName } from '../../../applicati
 export const RUN_SKILL_SCRIPT: AppToolName = 'run_skill_script';
 
 // Why appTools: the scripts run through an app tool, so a call without the app's MCP server has no scripts.
-export const grantsScripts = (access: AgentAccess): boolean =>
+export const grantsScripts = (access: AgentAccess = {}): boolean =>
   !!access.skills && !!access.skillScripts && !!access.appTools;
 
 export function grantedAppTools(appTools: AppToolAccess, scripts: boolean): readonly AppToolName[] | 'all' {

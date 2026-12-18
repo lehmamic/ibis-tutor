@@ -1,5 +1,6 @@
 import type { Task } from './content.ts';
 import type { Diagnosis, SubjectId } from './kids.ts';
+import type { SheetFeedbackReason } from './workspace.ts';
 
 export type WorksheetItemResult = {
   n: number;
@@ -48,6 +49,27 @@ export type WorksheetListItem = WorksheetRecord & {
 
 export type SheetItemState = 'right' | 'wrong' | 'unsure' | 'missing';
 
+export type WorksheetMistake = { text: string; step?: string; correction?: string };
+
+export type SheetFeedbackChoice = { reason: SheetFeedbackReason; label: string };
+
+export type SheetFeedbackView = SheetFeedbackChoice & {
+  id: string;
+  text: string;
+  code: string;
+  sheetId: string;
+  n?: number;
+  question?: string;
+  photo?: true;
+  topicId?: string;
+  canChange: boolean;
+  created: string;
+};
+
+export type SheetFeedbackGivenView = { feedback: SheetFeedbackView; revising: boolean };
+
+export type SheetNextView = { mistakes: number; step?: { title: string; date: string } };
+
 export type WorksheetResultItem = {
   n: number;
   question: string;
@@ -55,8 +77,9 @@ export type WorksheetResultItem = {
   state: SheetItemState;
   solution?: string;
   note?: string;
-  tag?: string;
-  step?: string;
+  mistake?: WorksheetMistake;
+  schoolWay?: string;
+  figure: boolean;
 };
 
 export type WorksheetPhoto = { page: number; picture?: string };
@@ -73,6 +96,11 @@ export type WorksheetResultView = {
   sure: string[];
   practise: string[];
   items: WorksheetResultItem[];
+  insight: 'pending' | 'ready' | 'none';
+  blocks: string[];
+  next: SheetNextView;
+  feedback: SheetFeedbackView[];
+  feedbackChoices: SheetFeedbackChoice[];
   photos: WorksheetPhoto[];
   canAddPhotos: boolean;
 };

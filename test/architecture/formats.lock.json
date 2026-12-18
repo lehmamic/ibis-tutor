@@ -1,7 +1,7 @@
 {
-  "version": 24,
+  "version": 26,
   "files": {
-    "src/main/domain/agents/types.ts": "b55fc23009c8a4b02645be6541449367a655d2ebef03d3569182641a0f3879a9",
+    "src/main/domain/agents/types.ts": "1585c2878fe295e5a558e8457474775f4dcfc6e6f8945bb350066a04aad7e7ee",
     "src/main/domain/content/types.ts": "d983991b75eee16ef028458c559295aefbcbeb8be84b89a5e56914380edd1a78",
     "src/main/domain/feedback/types.ts": "d8da4c20b17cb2c011360e5aa5976d91af4e0753b18dce57d17240417f4e0462",
     "src/main/domain/goals/types.ts": "d31bef21f6e4614e7e1aed6f6e14127d58fd336da16c77ff4ff5c6cb0f93d3d5",
@@ -9,11 +9,11 @@
     "src/main/domain/lessons/types.ts": "9c33c6e3cefc5f4bd759056ba9491ba26579a687a47af6cde1eac8efec22fc3f",
     "src/main/domain/material/types.ts": "c41f72eb998781da08c2dfef1861c9d57a511cdba3622f834e3f3604c3cfff00",
     "src/main/domain/methods/types.ts": "da0a95639674b0220ebd5b24be5aea34c6f4a2c777cda44d7dcb32aa8b0e3114",
-    "src/main/domain/practice/types.ts": "5b05e4a760884fc745a48e7a59015c874cedf62eae321805293b08fe927ba3d3",
+    "src/main/domain/practice/types.ts": "b6f158fb5798e58c03e232b13c59a5ba6bc4951235c2ef3b3c9528c399be16be",
     "src/main/domain/records/types.ts": "cfdbb84e9e3dc582384526343d0547c706a0d9a5bf521e38f1cf380805c9434a",
     "src/main/domain/representations/types.ts": "eaad58322301adc24a691ea2aadff3b34d61735a808009ee78c958b433575dcd",
     "src/main/domain/topics/types.ts": "e10ed1c626d4615243a83deca0f256a537289ebfb9dc2336af1aeaf208bbc400",
     "src/main/domain/worksheets/types.ts": "fc6135eab1aaa6d7309e470b40ab7d7d60bbade24927b334b1ca81cb248111ff",
-    "src/main/domain/workspace/types.ts": "04f50d43743c462198166cd3d9cb3311fbdffae7f21fa82d08b256f2e902fa88"
+    "src/main/domain/workspace/types.ts": "f30ee43e2346c57d445e9aa15d1b39135065b9006c0428006a99c30e76cd6d21"
   }
 }

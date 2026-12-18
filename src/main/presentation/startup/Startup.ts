@@ -24,7 +24,7 @@ export type StartupHousekeeping = {
   removeLeftoverTemp(kidId: string): Promise<unknown>;
   toJournal(kidId: string): Promise<unknown>;
   setPathReady(pathReady: Promise<unknown>): void;
-  checkClaude(): Promise<unknown>;
+  checkAgents(): Promise<unknown>;
   startUpdates(): void;
 };
 
@@ -49,7 +49,7 @@ export class Startup {
   }
 
   // Why this order: only what the first page reads runs before the window (migrations first, then settings for the
-  // theme, the skill store check is cheap when nothing changed); the kids, the Claude check and jobs follow behind it.
+  // theme, the skill store check is cheap when nothing changed); the kids, the agent check and jobs follow behind it.
   async run(root: string, pathReady: Promise<unknown>): Promise<void> {
     const { housekeeping: house, logger, timeline } = this.#deps;
     house.setPathReady(pathReady);
@@ -70,7 +70,7 @@ export class Startup {
     if (skills) timeline.mark(skills.rewritten ? 'skills.installed' : 'skills.unchanged');
     const kidsPrepared = this.#prepareKids();
     this.#openWindow();
-    void this.#checkClaude(pathReady).catch(this.#warnFailure('claudeCheck'));
+    void this.#checkAgents(pathReady).catch(this.#warnFailure('agentCheck'));
     house.startUpdates();
     void Promise.all([kidsPrepared, pathReady]).then(() => this.#resumeJobs(), this.#warnFailure('resumeJobs'));
   }
@@ -101,10 +101,10 @@ export class Startup {
     await house.toJournal(kidId).catch(this.#warnFailure('toJournal', kidId));
   }
 
-  async #checkClaude(pathReady: Promise<unknown>): Promise<void> {
+  async #checkAgents(pathReady: Promise<unknown>): Promise<void> {
     await pathReady;
-    await this.#timed('claudeCheck', async () => {
-      await this.#deps.housekeeping.checkClaude().catch(this.#warnFailure('claudeCheck'));
+    await this.#timed('agentCheck', async () => {
+      await this.#deps.housekeeping.checkAgents().catch(this.#warnFailure('agentCheck'));
     });
   }
 

@@ -203,7 +203,7 @@ export function practiceWorld(options: Parameters<typeof topicDeps>[0] = {}) {
     today: world.deps.clock.today,
     now: () => new Date(clockStart + ticks++ * 1000).toISOString(),
   };
-  const workspace = workspaceRepositories();
+  const workspace = { ...workspaceRepositories(), notes: world.notes };
   const ratings = new InMemoryOneFile('ratings', SelfRatings.restore, (): SelfRatingFile => ({}));
   const lessons = new InMemoryOneFile('lessons', LessonBook.restore, (): LessonsFile => []);
   const references = new InMemoryOneFile('references', ReferenceBook.restore, (): ReferencesFile => []);
@@ -219,6 +219,7 @@ export function practiceWorld(options: Parameters<typeof topicDeps>[0] = {}) {
     subjects,
     ratings,
     records: workspace.records,
+    notes: workspace.notes,
     missions: workspace.missions,
     materials: world.content.materials,
     jobs: world.content.jobRepository,
@@ -266,6 +267,7 @@ export function practiceWorld(options: Parameters<typeof topicDeps>[0] = {}) {
     sessions,
     learning,
     methods: practiceDeps.methods,
+    notes: workspace.notes,
     sources: sourceNotes,
     lessons,
     references,

@@ -1,125 +1,35 @@
 import assert from 'node:assert/strict';
-import fs from 'node:fs/promises';
-import os from 'node:os';
-import path from 'node:path';
 import { test } from 'node:test';
 
+import { AGY_PATH, CLAUDE_PATH, fakeComputer, toolOf } from '../../../../test/fakes/setupComputer.ts';
 import type { ToolsView } from '../../../shared/views/setup.ts';
-import {
-  createTools,
-  INSTALL,
-  loginUrl,
-  PYTHON_DOWNLOAD,
-  pythonVersionOk,
-  readAuthStatus,
-  type RunResult,
-  type ToolsEngine,
-} from './tools.ts';
+import { ANTIGRAVITY_INSTALL } from '../agents/antigravity/AntigravityAgentSetup.ts';
+import { CLAUDE_INSTALL } from '../agents/claude/ClaudeAgentSetup.ts';
+import type { ToolsEngine } from './setupEngine.ts';
+import { createTools } from './tools.ts';
 
-type Started = {
-  cmd: string;
-  args: string[];
-  written: string[];
-  killed: boolean;
-  output(t: string): void;
-  exit(code: number | null, missing?: boolean): Promise<void>;
-};
-
-const CLAUDE_PATH = '/home/kim/.local/bin/claude';
-
-async function fakeComputer(platform: NodeJS.Platform = 'darwin') {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'ibis-tools-'));
-  const venv = path.join(dir, 'venv');
-  // Why the deep path: the stamp hash keys each file by its skill folder, like the copy in the data folder.
-  const requirements = path.join(dir, 'agent-skills/.agents/skills/solve-math-rigorously/scripts/requirements.txt');
-  await fs.mkdir(path.dirname(requirements), { recursive: true });
-  await fs.writeFile(requirements, 'sympy\n');
-  const state = {
-    installed: false,
-    loggedIn: false,
-    version: '2.1.0',
-    statusOut: '' as string | null,
-    python: {} as Record<string, string>,
-    xcode: false,
-    venvRuns: false,
-  };
-  const started: Started[] = [];
-  const opened: string[] = [];
-  const terminal: string[] = [];
-  const paths: string[] = [];
-  const ok = (out: string): RunResult => ({ code: 0, out, err: '', missing: false });
-  const engine: ToolsEngine = {
-    platform,
-    async run(cmd, args) {
-      const missing = { code: null, out: '', err: '', missing: true };
-      if (cmd === 'xcode-select')
-        return args[0] === '-p' ? { code: state.xcode ? 0 : 2, out: '', err: '', missing: false } : ok('');
-      if (cmd === path.join(venv, 'bin', 'python3'))
-        return state.venvRuns ? ok(`${Object.values(state.python)[0] ?? '3.12.1'}\n/base/python\n`) : missing;
-      if (state.python[cmd]) {
-        if (cmd === '/usr/bin/python3' && !state.xcode)
-          throw new Error("must not ask Apple's python3 without the command line tools");
-        return ok(`${state.python[cmd]}\n/base/python\n`);
-      }
-      if (cmd !== 'claude' || !state.installed) return missing;
-      if (args[0] === '--version') return ok(`${state.version} (Claude Code)\n`);
-      if (state.statusOut !== '') return ok(state.statusOut ?? '');
-      return ok(
-        JSON.stringify({
-          loggedIn: state.loggedIn,
-          authMethod: state.loggedIn ? 'claude.ai' : 'none',
-          ...(state.loggedIn ? { email: 'eltern@example.com' } : {}),
-        }),
-      );
-    },
-    start(cmd, args, on) {
-      const s: Started = {
-        cmd,
-        args,
-        written: [],
-        killed: false,
-        output: (t) => on.output(t),
-        exit: async (code, missing = false) => {
-          await on.exit(code, missing);
-        },
-      };
-      started.push(s);
-      return {
-        write: (t) => s.written.push(t),
-        kill: () => {
-          s.killed = true;
-        },
-      };
-    },
-    openUrl: (url) => opened.push(url),
-    openTerminal: async (command) => {
-      terminal.push(command);
-    },
-    addToPath: (folder) => paths.push(folder),
-    which: () => (state.installed ? CLAUDE_PATH : undefined),
-  };
-  const views: ToolsView[] = [];
-  const tools = createTools(engine, (v) => views.push(v), { venv, requirements: async () => [requirements] }, '', '');
-  return { tools, state, started, opened, terminal, paths, views, venv, requirements, last: () => views.at(-1)! };
+function detected(view: ToolsView) {
+  const { state, version, account, loginUnknown, path } = toolOf(view, 'claude');
+  return JSON.parse(JSON.stringify({ state, version, account, loginUnknown, path }));
 }
 
 test('not installed: the check says missing', async () => {
   const { tools } = await fakeComputer();
-  assert.equal(tools.view().claude.state, 'checking');
+  assert.equal(detected(tools.view()).state, 'checking');
   const v = await tools.check();
-  assert.deepEqual(v.claude, { state: 'missing', problem: undefined });
-  assert.equal(v.installCommand, INSTALL.unix);
+  assert.deepEqual(detected(v), { state: 'missing' });
+  assert.equal(toolOf(v, 'claude').installCommand, CLAUDE_INSTALL.unix);
   assert.equal(v.terminal, true);
 });
 
 test('installed and logged out, then logged in: version, account and where Claude Code is', async () => {
   const { tools, state } = await fakeComputer();
   state.installed = true;
-  assert.deepEqual((await tools.check()).claude, { state: 'loggedOut', version: '2.1.0', path: CLAUDE_PATH });
+  assert.deepEqual(detected(await tools.check()), { state: 'loggedOut', version: '2.1.50', path: CLAUDE_PATH });
   state.loggedIn = true;
-  assert.deepEqual((await tools.check()).claude, {
+  assert.deepEqual(detected(await tools.check()), {
     state: 'ready',
-    version: '2.1.0',
+    version: '2.1.50',
     account: 'eltern@example.com',
     path: CLAUDE_PATH,
   });
@@ -129,9 +39,9 @@ test('an old Claude Code without «auth status»: Ibis just tries (ready, login 
   const { tools, state } = await fakeComputer();
   state.installed = true;
   state.statusOut = "error: unknown command 'auth'";
-  assert.deepEqual((await tools.check()).claude, {
+  assert.deepEqual(detected(await tools.check()), {
     state: 'ready',
-    version: '2.1.0',
+    version: '2.1.50',
     loginUnknown: true,
     path: CLAUDE_PATH,
   });
@@ -147,43 +57,46 @@ test('two checks at the same time share one', async () => {
 test('install runs the official installer, adds ~/.local/bin to PATH and checks again', async () => {
   const { tools, state, started, paths, last } = await fakeComputer();
   await tools.check();
-  const v = tools.install();
+  const v = tools.install('claude');
   assert.equal(v.job?.kind, 'install');
   assert.equal(v.job?.running, true);
-  assert.deepEqual([started[0].cmd, ...started[0].args], ['/bin/bash', '-c', `set -o pipefail; ${INSTALL.unix}`]);
+  assert.deepEqual(
+    [started[0].cmd, ...started[0].args],
+    ['/bin/bash', '-c', `set -o pipefail; ${CLAUDE_INSTALL.unix}`],
+  );
   started[0].output('\x1b[32mInstalling Claude Code…\x1b[0m\r\n');
   assert.equal(last().job?.output, 'Installing Claude Code…\n');
-  assert.throws(() => tools.install(), /läuft schon/);
+  assert.throws(() => tools.install('claude'), /läuft schon/);
   state.installed = true;
   await started[0].exit(0);
   assert.match(paths[0], /\.local[\\/]bin$/);
   assert.equal(last().job?.running, false);
   assert.equal(last().job?.ok, true);
-  assert.equal(last().claude.state, 'loggedOut');
+  assert.equal(detected(last()).state, 'loggedOut');
 });
 
 test('a failed install says what to check', async () => {
   const { tools, started, last } = await fakeComputer();
-  tools.install();
+  tools.install('claude');
   await started[0].exit(1);
   assert.equal(last().job?.ok, false);
-  assert.match(last().job!.error!, /Internet/);
+  assert.match(last().job!.error!, /installFailed/);
 });
 
 test('on Windows the PowerShell installer runs, and there is no Terminal button', async () => {
   const { tools, started } = await fakeComputer('win32');
-  const v = tools.install();
+  const v = tools.install('claude');
   assert.equal(started[0].cmd, 'powershell.exe');
-  assert.equal(started[0].args.at(-1), INSTALL.windows);
+  assert.equal(started[0].args.at(-1), CLAUDE_INSTALL.windows);
   assert.equal(v.terminal, false);
-  await assert.rejects(tools.terminal('install'), /nur auf dem Mac/);
+  await assert.rejects(tools.terminal('claude', 'install'), /nur auf dem Mac/);
 });
 
 test('login: shows the page link, takes a pasted code, and is ready when Claude says so', async () => {
   const { tools, state, started, opened, last } = await fakeComputer();
   state.installed = true;
   await tools.check();
-  tools.login();
+  tools.login('claude', false);
   assert.deepEqual([started[0].cmd, ...started[0].args], ['claude', 'auth', 'login']);
   started[0].output(
     "Opening browser to sign in…\nIf the browser didn't open, visit:\n\x1b]8;;https://claude.ai/oauth/authorize?code=true&state=abc\x07https://claude.ai/oauth/authorize?code=true&state=abc\x1b]8;;\x07\nPaste code here if prompted > ",
@@ -198,154 +111,57 @@ test('login: shows the page link, takes a pasted code, and is ready when Claude 
   state.loggedIn = true;
   await started[0].exit(0);
   assert.equal(last().job?.ok, true);
-  assert.equal(last().claude.state, 'ready');
+  assert.equal(detected(last()).state, 'ready');
 });
 
 test('login needs Claude Code first, and a login that did not arrive says so', async () => {
   const { tools, state, started, last } = await fakeComputer();
   await tools.check();
-  assert.throws(() => tools.login(), /Zuerst Claude Code installieren/);
+  assert.throws(() => tools.login('claude', false), /Zuerst Claude Code installieren/);
   state.installed = true;
   await tools.check();
-  tools.login();
+  tools.login('claude', false);
   await started[0].exit(0);
   assert.equal(last().job?.ok, false);
-  assert.match(last().job!.error!, /nicht angekommen/);
+  assert.match(last().job!.error!, /loginNotArrived/);
 });
 
 test('cancel stops the running job; a late end changes nothing', async () => {
   const { tools, state, started, last } = await fakeComputer();
   state.installed = true;
   await tools.check();
-  tools.login();
+  tools.login('claude', false);
   tools.cancel();
   assert.equal(started[0].killed, true);
   assert.equal(last().job?.running, false);
-  assert.equal(last().job?.error, 'Abgebrochen.');
+  assert.equal(last().job?.error, 'cancelled');
   state.loggedIn = true;
   await started[0].exit(0);
-  assert.equal(last().job?.error, 'Abgebrochen.');
+  assert.equal(last().job?.error, 'cancelled');
   assert.throws(() => tools.sendCode('abcdef'), /keine Anmeldung/);
 });
 
 test('the Terminal gets the installer or the login command', async () => {
   const { tools, terminal } = await fakeComputer();
-  await tools.terminal('install');
-  await tools.terminal('login');
-  assert.deepEqual(terminal, [INSTALL.unix, 'claude auth login']);
+  await tools.terminal('claude', 'install');
+  await tools.terminal('claude', 'login');
+  assert.deepEqual(terminal, [CLAUDE_INSTALL.unix, 'claude auth login']);
 });
 
 test('onChange hears every view (index.ts restarts Ibis when Claude becomes ready)', async () => {
   const { tools, state } = await fakeComputer();
   const seen: string[] = [];
-  tools.onChange((v) => seen.push(v.claude.state));
+  tools.onChange((v) => seen.push(detected(v).state));
   state.installed = true;
   state.loggedIn = true;
   await tools.check();
   assert.deepEqual(seen, ['ready']);
 });
 
-test('IBIS_TOOLS_FAKE shows a state without asking the real claude', async () => {
-  const engine = {
-    platform: 'darwin',
-    run: () => {
-      throw new Error('must not run');
-    },
-  } as unknown as ToolsEngine;
-  const tools = createTools(
-    engine,
-    () => {},
-    { venv: '/nowhere', requirements: async () => [] },
-    'loggedOut',
-    'noPackages',
-  );
-  const v = await tools.check();
-  assert.equal(v.claude.state, 'loggedOut');
-  assert.equal(v.python.state, 'noPackages');
-});
-
-test("loginUrl only takes Anthropic's pages", () => {
-  assert.equal(loginUrl('visit https://evil.example.com/claude.ai now'), undefined);
-  assert.equal(
-    loginUrl('go to https://console.anthropic.com/oauth?x=1 please'),
-    'https://console.anthropic.com/oauth?x=1',
-  );
-});
-
-test('readAuthStatus reads the JSON, also with a line before it, and nothing else', () => {
-  assert.deepEqual(readAuthStatus('{"loggedIn":true,"email":"a@b.ch"}'), { loggedIn: true, account: 'a@b.ch' });
-  assert.deepEqual(readAuthStatus('note\n{"loggedIn":false,"email":"a@b.ch"}'), {
-    loggedIn: false,
-    account: undefined,
-  });
-  assert.equal(readAuthStatus('not json'), null);
-  assert.equal(readAuthStatus('{"other":1}'), null);
-});
-
-test('pythonVersionOk: 3.9 or newer', () => {
-  assert.equal(pythonVersionOk('3.9.6'), true);
-  assert.equal(pythonVersionOk('3.12.1'), true);
-  assert.equal(pythonVersionOk('3.8.10'), false);
-  assert.equal(pythonVersionOk('2.7.18'), false);
-});
-
-test("no Python and no command line tools: missing, and Apple's python3 is not asked (it would open a window)", async () => {
-  const { tools, state } = await fakeComputer();
-  state.python['/usr/bin/python3'] = '3.9.6';
-  assert.deepEqual((await tools.check()).python, { state: 'missing', xcode: true });
-  assert.equal(tools.mathPython(), null);
-});
-
-test("command line tools there: Apple's Python is found, the packages are missing", async () => {
-  const { tools, state } = await fakeComputer();
-  state.xcode = true;
-  state.python['/usr/bin/python3'] = '3.9.6';
-  assert.deepEqual((await tools.check()).python, { state: 'noPackages', version: '3.9.6', update: false });
-});
-
-test("a Python that is too old does not count; Homebrew's comes first", async () => {
-  const { tools, state } = await fakeComputer();
-  state.python['/usr/local/bin/python3'] = '3.8.10';
-  assert.deepEqual((await tools.check()).python, { state: 'missing', xcode: true });
-  state.python['/opt/homebrew/bin/python3'] = '3.13.0';
-  assert.deepEqual((await tools.check()).python, { state: 'noPackages', version: '3.13.0', update: false });
-});
-
-test('installPython makes the venv from the found Python, writes the stamp, and then Python is ready', async () => {
-  const { tools, state, started, venv, requirements, last } = await fakeComputer();
-  Object.assign(state, { installed: true, loggedIn: true, version: '2.1.0' });
-  state.python['/opt/homebrew/bin/python3'] = '3.13.0';
-  await tools.check();
-  const v = await tools.installPython();
-  assert.equal(v.job?.kind, 'python');
-  const s = started[0];
-  assert.equal(s.cmd, '/bin/sh');
-  assert.deepEqual(s.args.slice(2), ['sh', '/opt/homebrew/bin/python3', venv, requirements]);
-  await fs.mkdir(venv, { recursive: true });
-  state.venvRuns = true;
-  await s.exit(0);
-  assert.deepEqual(last().python, { state: 'ready', version: '3.13.0' });
-  assert.equal(last().job?.ok, true);
-  assert.deepEqual(tools.mathPython(), { venv, readable: [venv, '/base/python'] });
-});
-
-test('Python ready: the scripts get it whatever the Claude Code version, because they run in the app sandbox', async () => {
-  const { tools, state, started, venv } = await fakeComputer();
-  Object.assign(state, { installed: true, loggedIn: true, version: '2.1.0' });
-  state.python['/opt/homebrew/bin/python3'] = '3.13.0';
-  await tools.check();
-  await tools.installPython();
-  await fs.mkdir(venv, { recursive: true });
-  state.venvRuns = true;
-  await started[0].exit(0);
-  assert.deepEqual(tools.view().python, { state: 'ready', version: '3.13.0' });
-  assert.notEqual(tools.mathPython(), null);
-});
-
 test('a job that ends while an older check runs gets a fresh check, not the old answer', async () => {
   const { tools, state, started, last } = await fakeComputer();
   await tools.check();
-  tools.install();
+  tools.install('claude');
   const old = tools.check();
   state.installed = true;
   state.loggedIn = true;
@@ -353,126 +169,161 @@ test('a job that ends while an older check runs gets a fresh check, not the old 
   await old;
   await new Promise((r) => setTimeout(r, 20));
   assert.equal(last().job?.ok, true);
-  assert.equal(last().claude.state, 'ready');
-});
-
-test('loginUrl takes a link only once it is whole (a space or line end after it)', () => {
-  assert.equal(loginUrl('open https://claude.ai/oauth/authorize?x=1&state=ab'), undefined);
-  assert.equal(
-    loginUrl('open https://claude.ai/oauth/authorize?x=1&state=abcd\n'),
-    'https://claude.ai/oauth/authorize?x=1&state=abcd',
-  );
-});
-
-test('the skills want other packages (a skill update): the venv must be set up again', async () => {
-  const { tools, state, started, venv, requirements } = await fakeComputer();
-  state.python['/opt/homebrew/bin/python3'] = '3.13.0';
-  await tools.check();
-  await tools.installPython();
-  await fs.mkdir(venv, { recursive: true });
-  state.venvRuns = true;
-  await started[0].exit(0);
-  assert.equal(tools.view().python.state, 'ready');
-  await fs.writeFile(requirements, 'sympy\nscipy\n');
-  assert.deepEqual((await tools.check()).python, { state: 'noPackages', version: '3.13.0', update: true });
-  assert.equal(tools.mathPython(), null);
-});
-
-test('the data folder moved (the requirements file has another path, same content): Python stays ready', async () => {
-  const { tools, state, started, venv } = await fakeComputer();
-  state.python['/opt/homebrew/bin/python3'] = '3.13.0';
-  await tools.check();
-  await tools.installPython();
-  await fs.mkdir(venv, { recursive: true });
-  state.venvRuns = true;
-  await started[0].exit(0);
-  assert.equal(tools.view().python.state, 'ready');
-  const moved = path.join(
-    await fs.mkdtemp(path.join(os.tmpdir(), 'ibis-moved-')),
-    'agent-skills/.agents/skills/solve-math-rigorously/scripts/requirements.txt',
-  );
-  await fs.mkdir(path.dirname(moved), { recursive: true });
-  await fs.writeFile(moved, 'sympy\n');
-  const tools2 = createTools(
-    {
-      platform: 'darwin',
-      run: async (cmd: string) =>
-        cmd.endsWith('bin/python3')
-          ? { code: 0, out: '3.13.0\n/base\n', err: '', missing: false }
-          : { code: null, out: '', err: '', missing: true },
-    } as unknown as ToolsEngine,
-    () => {},
-    { venv, requirements: async () => [moved] },
-    '',
-    '',
-  );
-  assert.equal((await tools2.check()).python.state, 'ready');
-});
-
-test('a failed pip install: no stamp, an error, Python not ready', async () => {
-  const { tools, state, started, last } = await fakeComputer();
-  state.python['/opt/homebrew/bin/python3'] = '3.13.0';
-  await tools.check();
-  await tools.installPython();
-  state.venvRuns = true;
-  await started[0].exit(1);
-  assert.equal(last().python.state, 'noPackages');
-  assert.match(last().job?.error ?? '', /Internet/);
-});
-
-test("installPython without Python is refused; xcode and python.org open Apple's window and the download page", async () => {
-  const { tools, opened } = await fakeComputer();
-  await tools.check();
-  await assert.rejects(tools.installPython(), /Zuerst Python/);
-  tools.openPythonDownload();
-  assert.deepEqual(opened, [PYTHON_DOWNLOAD]);
-  await tools.xcode();
-});
-
-test('Windows: Python is not offered (no sandbox for the scripts there)', async () => {
-  const { tools } = await fakeComputer('win32');
-  assert.deepEqual((await tools.check()).python, { state: 'unsupported' });
-});
-
-test('installPython during a running check still finds the Python of the last check', async () => {
-  const { tools, state } = await fakeComputer();
-  state.python['/opt/homebrew/bin/python3'] = '3.13.0';
-  await tools.check();
-  const running = tools.check();
-  const v = await tools.installPython();
-  assert.equal(v.job?.kind, 'python');
-  await running;
-});
-
-test('no skill with scripts (or no .venv link): Python is not offered', async () => {
-  const { tools, state } = await fakeComputer();
-  state.python['/opt/homebrew/bin/python3'] = '3.13.0';
-  const engine = {
-    platform: 'darwin',
-    run: async () => ({ code: null, out: '', err: '', missing: true }),
-  } as unknown as ToolsEngine;
-  const t = createTools(engine, () => {}, { venv: '/nowhere', requirements: async () => [] }, '', '');
-  assert.deepEqual((await t.check()).python, { state: 'unsupported' });
-  await tools.check();
+  assert.equal(detected(last()).state, 'ready');
 });
 
 test('the macOS install fails when the download fails (pipefail), not only when bash does', async () => {
   const { tools, started } = await fakeComputer();
   await tools.check();
-  tools.install();
+  tools.install('claude');
   assert.match(started[0].args[1], /^set -o pipefail; curl /);
 });
 
-test('Homebrew moved python3 to a new version: the venv starts, but its packages are gone, so it is not ready', async () => {
-  const { tools, state, started, venv } = await fakeComputer();
-  state.python['/opt/homebrew/bin/python3'] = '3.12.1';
-  await tools.check();
-  await tools.installPython();
-  await fs.mkdir(venv, { recursive: true });
-  state.venvRuns = true;
+test('both agents are found with their state, the order follows the settings, and the ready one is proposed', async () => {
+  const { tools, state } = await fakeComputer('darwin', ['claude', 'antigravity']);
+  state.order = [
+    { id: 'antigravity', enabled: true },
+    { id: 'claude', enabled: true },
+  ];
+  state.installed = true;
+  state.agy = { version: '1.6.0', loggedIn: true };
+  const v = await tools.check();
+  assert.deepEqual(
+    v.agents.map((a) => [a.id, a.state, a.version, a.path, a.runnable]),
+    [
+      ['antigravity', 'ready', '1.6.0', AGY_PATH, true],
+      ['claude', 'loggedOut', '2.1.50', CLAUDE_PATH, true],
+    ],
+  );
+  assert.equal(v.proposed, 'antigravity');
+  assert.equal(v.active, 'antigravity');
+  state.agy.loggedIn = false;
+  state.loggedIn = true;
+  assert.equal((await tools.check()).active, 'claude');
+});
+
+test('an agent without an adapter is shown, but never active, proposed or tested', async () => {
+  const { tools, state } = await fakeComputer();
+  state.order = [
+    { id: 'antigravity', enabled: true },
+    { id: 'claude', enabled: true },
+  ];
+  state.agy = { version: '1.6.0', loggedIn: true };
+  const v = await tools.check();
+  assert.equal(toolOf(v, 'antigravity').runnable, false);
+  assert.equal(v.active, 'claude');
+  assert.equal(v.proposed, 'claude');
+  await assert.rejects(tools.testCall('antigravity'), /noch nicht mit Antigravity/);
+  assert.equal((await tools.testCall('claude')).ok, true);
+});
+
+test('Antigravity logs in in its own home, installs in the home of the user', async () => {
+  const { tools, state, started, agyHome, agyHomes, terminal, last } = await fakeComputer();
+  tools.install('antigravity');
+  assert.deepEqual(started[0].args, ['-c', `set -o pipefail; ${ANTIGRAVITY_INSTALL.unix}`]);
+  assert.equal(started[0].env, undefined);
+  state.agy = { version: '1.6.0', loggedIn: false };
   await started[0].exit(0);
-  assert.equal(tools.view().python.state, 'ready');
-  const stamp = await fs.readFile(path.join(venv, 'ibis-ready.txt'), 'utf8');
-  await fs.writeFile(path.join(venv, 'ibis-ready.txt'), stamp.replace(/ 3\.12$/, ' 3.11'));
-  assert.equal((await tools.check()).python.state, 'noPackages');
+  assert.equal(last().job?.ok, true);
+  tools.login('antigravity', false);
+  assert.deepEqual([started[1].cmd, ...started[1].args], ['agy', 'login']);
+  assert.deepEqual(started[1].env, { HOME: agyHome });
+  state.agy.loggedIn = true;
+  await started[1].exit(0);
+  assert.equal(toolOf(last(), 'antigravity').state, 'ready');
+  assert.deepEqual([...new Set(agyHomes)], [agyHome]);
+  await tools.terminal('antigravity', 'login');
+  assert.deepEqual(terminal, [`HOME='${agyHome}' agy login`]);
+});
+
+test('Antigravity with a code: the link of Google, the code or the whole callback address', async () => {
+  const { tools, state, started, opened, last } = await fakeComputer();
+  state.agy = { version: '1.6.0', loggedIn: false };
+  await tools.check();
+  tools.login('antigravity', true);
+  assert.deepEqual(started[0].args, ['login', '--no-browser']);
+  started[0].output('Open this URL:\n\n  https://accounts.google.com.evil.example/o/oauth2/auth?x=1\n');
+  assert.throws(() => tools.openLoginPage(), /keinen Link/);
+  started[0].output(
+    '  https://accounts.google.com/o/oauth2/auth?x=1\n\nPaste the authorization code (or full callback URL):',
+  );
+  assert.equal(last().job?.codeWanted, true);
+  tools.openLoginPage();
+  assert.deepEqual(opened, ['https://accounts.google.com/o/oauth2/auth?x=1']);
+  assert.throws(() => tools.sendCode('https://evil.example/oauth-callback?code=1234'), /nicht richtig/);
+  assert.throws(() => tools.sendCode('abcd\nrm -rf /'), /nicht richtig/);
+  tools.sendCode('https://antigravity.google/oauth-callback?state=ab&code=4%2F0Ab-c');
+  tools.sendCode('4/0Ab-c_d');
+  assert.deepEqual(started[0].written, [
+    'https://antigravity.google/oauth-callback?state=ab&code=4%2F0Ab-c\n',
+    '4/0Ab-c_d\n',
+  ]);
+});
+
+test('one job at a time, across the agents and Python', async () => {
+  const { tools, state } = await fakeComputer();
+  state.python['/opt/homebrew/bin/python3'] = '3.13.0';
+  await tools.check();
+  tools.install('claude');
+  assert.throws(() => tools.install('antigravity'), /läuft schon/);
+  await assert.rejects(tools.python.install(), /läuft schon/);
+  tools.cancel();
+  tools.install('antigravity');
+});
+
+test('an agent that is too old is updated by its own command; one that stays too old says so', async () => {
+  const { tools, state, started, last } = await fakeComputer();
+  assert.throws(() => tools.update('nobody' as 'claude'), /No setup/);
+  state.agy = { version: '1.5.27', loggedIn: true };
+  assert.equal(toolOf(await tools.check(), 'antigravity').state, 'tooOld');
+  tools.update('antigravity');
+  assert.deepEqual([started[0].cmd, ...started[0].args], ['agy', 'update']);
+  await started[0].exit(0);
+  assert.equal(last().job?.error, 'stillTooOld');
+  tools.update('antigravity');
+  state.agy.version = '1.6.0';
+  await started[1].exit(0);
+  assert.equal(last().job?.ok, true);
+});
+
+test('changed settings are told at once: the active agent follows them', async () => {
+  const { tools, state, last } = await fakeComputer('darwin', ['claude', 'antigravity']);
+  Object.assign(state, { installed: true, loggedIn: true, agy: { version: '1.6.0', loggedIn: true } });
+  assert.equal((await tools.check()).active, 'claude');
+  state.order = [{ id: 'antigravity', enabled: true }];
+  tools.agentsChanged();
+  assert.equal(last().active, 'antigravity');
+  assert.equal(tools.activeAgent(), 'antigravity');
+});
+
+test('IBIS_TOOLS_FAKE shows states without asking a real agent; a plain value means Claude', async () => {
+  const engine = {
+    platform: 'darwin',
+    run: () => {
+      throw new Error('must not run');
+    },
+  } as unknown as ToolsEngine;
+  const { claudeAgentSetup } = await import('../agents/claude/ClaudeAgentSetup.ts');
+  const { antigravityAgentSetup } = await import('../agents/antigravity/AntigravityAgentSetup.ts');
+  const states = async (fake: string) => {
+    const tools = createTools({
+      engine,
+      push: () => {},
+      python: { venv: '/nowhere', requirements: async () => [] },
+      setups: [claudeAgentSetup({}, engine), antigravityAgentSetup({ programs: engine, home: '/nowhere' })],
+      adapters: {},
+      order: () => [
+        { id: 'claude', enabled: true },
+        { id: 'antigravity', enabled: false },
+      ],
+      fake,
+      pythonFake: 'noPackages',
+    });
+    const v = await tools.check();
+    assert.equal(v.python.state, 'noPackages');
+    return v.agents.map((a) => a.state);
+  };
+  assert.deepEqual(await states('loggedOut'), ['loggedOut', 'missing']);
+  assert.deepEqual(await states('claude=tooOld,antigravity=ready'), ['tooOld', 'ready']);
+  assert.deepEqual(await states('antigravity=loggedOut'), ['missing', 'loggedOut']);
 });

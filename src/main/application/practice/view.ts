@@ -5,8 +5,9 @@ import { rightFirstTry, starsOf } from '../../domain/practice/Practice.ts';
 import type { AnswerOutcome } from '../../domain/practice/types.ts';
 import { kidScene } from '../../domain/representations/kidScene.ts';
 import { sceneOf } from '../../domain/representations/resolve.ts';
+import { NO_SCHOOL_WAY, type SchoolWayOf } from '../../domain/workspace/schoolWays.ts';
 
-export function practiceView(practice: Practice): PracticeView {
+export function practiceView(practice: Practice, schoolWay: SchoolWayOf = NO_SCHOOL_WAY): PracticeView {
   const run = practice.current;
   const over = practice.over;
   let task: PracticeTaskView | undefined;
@@ -15,6 +16,7 @@ export function practiceView(practice: Practice): PracticeView {
     const last = run.attempts.at(-1);
     const right = done && !!last?.ok;
     const t = run.task;
+    const way = done && schoolWay(t.wordId ?? t.id);
     const hints = hintSteps(t.hint);
     const scene = t.representation ? sceneOf(t.representation) : null;
     task = {
@@ -36,6 +38,7 @@ export function practiceView(practice: Practice): PracticeView {
       ...(right && last.note ? { note: last.note } : {}),
       ...(right && last.diff ? { diff: last.diff } : {}),
       ...(done ? { solution: t.solutions[0], explain: t.explain } : {}),
+      ...(way ? { schoolWay: way } : {}),
     };
   }
   const index = practice.finished.length;
@@ -52,9 +55,13 @@ export function practiceView(practice: Practice): PracticeView {
   };
 }
 
-export function practiceAnswerView(practice: Practice, outcome: AnswerOutcome): PracticeAnswerView {
+export function practiceAnswerView(
+  practice: Practice,
+  outcome: AnswerOutcome,
+  schoolWay?: SchoolWayOf,
+): PracticeAnswerView {
   return {
-    view: practiceView(practice),
+    view: practiceView(practice, schoolWay),
     ...(outcome.hint && !outcome.counted ? { hint: outcome.hint } : {}),
   };
 }

@@ -1,7 +1,7 @@
 import type { AgentAccess, AppToolAccess } from '../../../application/abstractions/IAgent.ts';
 import type { AgentEffort } from '../../../domain/agents/types.ts';
 import { grantedAppTools, grantsScripts } from '../shared/appTools.ts';
-import { scriptsNote } from '../shared/scriptsNote.ts';
+import { withScriptsNote } from '../shared/scriptsNote.ts';
 
 export const AGENT_NAME = 'ibis-tutor';
 export const PLUGIN = 'ibis';
@@ -28,11 +28,14 @@ export const agyTools = (access: AgentAccess, withSchema: boolean): string[] => 
 const folderNote = (folder: string): string =>
   `The current folder is "${folder}". A file path in an order is relative to it. ${READ_FILE} takes only absolute paths, so put the current folder in front.`;
 
+export const withNotes = (instructions: string, access: AgentAccess, folder: string): string =>
+  withScriptsNote(
+    [instructions, ...(access.readFiles ? [folderNote(folder)] : [])].join('\n\n'),
+    folder,
+    grantsScripts(access),
+  );
+
 export function agentFile(instructions: string, tools: string[], access: AgentAccess, folder: string): string {
-  const notes = [
-    ...(access.readFiles ? [folderNote(folder)] : []),
-    ...(grantsScripts(access) ? [scriptsNote(folder)] : []),
-  ];
   return [
     '---',
     `name: ${AGENT_NAME}`,
@@ -41,7 +44,7 @@ export function agentFile(instructions: string, tools: string[], access: AgentAc
     'subagent: false',
     `tools: [${tools.join(', ')}]`,
     '---',
-    [instructions, ...notes].join('\n\n'),
+    withNotes(instructions, access, folder),
     '',
   ].join('\n');
 }

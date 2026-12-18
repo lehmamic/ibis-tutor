@@ -26,8 +26,19 @@ function replyOf(result: AgyResult, lastText: string, schema: object | undefined
 }
 
 export async function askAgy(task: AgyTask, runtime: AgyRuntime): Promise<AgentReply> {
-  const { kind, schema, model, effort, signal, onEvent = () => {}, timeLimitMs = AGENT_TIME_LIMIT_MS } = task;
-  const call = startAgentCall(ANTIGRAVITY, kind, { model, effort }, runtime.logger);
+  const {
+    kind,
+    jobId,
+    folder,
+    access,
+    schema,
+    model,
+    effort,
+    signal,
+    onEvent = () => {},
+    timeLimitMs = AGENT_TIME_LIMIT_MS,
+  } = task;
+  const call = startAgentCall(ANTIGRAVITY, { kind, jobId, folder, access, model, effort }, runtime.logger);
   await whenPathReady();
   return new Promise((resolve) => {
     let child: ChildProcess | null = null;
@@ -61,6 +72,7 @@ export async function askAgy(task: AgyTask, runtime: AgyRuntime): Promise<AgentR
       },
       onResult: (result, lastText) => {
         reply = replyOf(result, lastText, schema);
+        if (!settled) call.answered(reply.ok ? reply.text : reply.error);
       },
       onProblem: fail,
       onExit: ({ code, signal: endedBy, stderr, output }) => {

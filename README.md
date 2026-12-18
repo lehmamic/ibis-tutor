@@ -51,14 +51,14 @@ The releases are signed with an Apple certificate and notarized by Apple. macOS 
 
 ### First start
 
-1. If Claude Code is missing or not logged in, the app first shows «Ibis einrichten» (set up Ibis).
-   - Install Claude Code there and log in with the Claude account; the app does both (details in [Setting up Claude Code](#setting-up-claude-code)).
-   - On the very first start, this screen also shows when only Python is missing; «Weiter» (continue) goes on without it.
+1. In a new data folder, the app first shows «Ibis einrichten» (set up Ibis).
+   - It finds the agents on the computer and proposes one that is ready. Choose an agent, install it and log in; the app does both (details in [Setting up the agents](#setting-up-the-agents)).
+   - With a data folder that is already set up, the screen shows on the first start on a computer when the active agent is not ready or Python is missing; «Weiter» (continue) goes on without it.
    - While the Python packages install, «Weiter» and «Später» are disabled until the installation ends (done, failed or cancelled with «Abbrechen»). Before it starts, both stay enabled because Python is optional.
    - «Später» (later) goes on without Ibis until the next start.
    - Everything on this screen is also available later in the settings under «Werkzeuge» (tools), see [Parents profile and settings](#parents-profile-and-settings).
 2. The app asks whether children or adults learn with it.
-   - «Kinder» (children): the parents set a password and create the first child. From then on, setting up Claude Code needs this password.
+   - «Kinder» (children): the parents set a password and create the first child. From then on, setting up an agent needs this password.
    - «Erwachsene» (adults): start right away (see [Parents profile and settings](#parents-profile-and-settings)).
 
 ### Keeping it up to date
@@ -199,7 +199,7 @@ Anyone using the app can report a bug, a wish or a question as an issue in the p
 
 - The app takes a screenshot of its window before the form opens.
 - It adds a log excerpt: recent errors and warnings and the last 10 minutes, names already hidden.
-- Screenshot, log excerpt and each technical detail (app version, macOS, Claude Code, app page, update channel) are shown and can be deselected.
+- Screenshot, log excerpt and each technical detail (app version, macOS, agent, app page, update channel) are shown and can be deselected.
 - Nothing about the child is added on its own.
 - The form says clearly that the issue is public.
 
@@ -237,13 +237,13 @@ Limits of the URL:
 
 ## Log viewer
 
-The app writes a log: JSON lines, `main.log` plus up to four older parts, names and texts of the child hidden. The menu **Hilfe** has three entries for it. Each needs the parents' password; in mode «Erwachsene» they are open.
+The app writes a log: JSON lines, `main.log` plus up to four older parts, names and texts of the child hidden. Only with `IBIS_DEBUG` it also holds the texts of the conversations with the agent; feedback and «Protokoll sichern …» leave those entries out (ADR-033). The menu **Hilfe** has three entries for it. Each needs the parents' password; in mode «Erwachsene» they are open.
 
 | Entry | Effect |
 |---|---|
 | **«Protokoll anzeigen …»** (show log) | Opens the log viewer in a window of its own. |
 | **«Protokoll im Finder zeigen»** (show log in Finder) | Opens the log folder. |
-| **«Protokoll sichern …»** (save log) | Writes all parts into one `.jsonl` file. |
+| **«Protokoll sichern …»** (save log) | Writes all parts into one `.jsonl` file, without the conversation texts of a debug log. |
 
 The log viewer:
 
@@ -259,33 +259,46 @@ The viewer reads only through the query `ReadLog` (pages of 300 entries, broken 
 
 ## For developers
 
-The sections [Setting up Claude Code](#setting-up-claude-code), [Python for the math scripts](#python-for-the-math-scripts), [Building and publishing the app](#building-and-publishing-the-app), [Release](#release), [Updates](#updates), [Version and migrations](#version-and-migrations), [Structure](#structure) and [Technologies](#technologies) describe how the app is set up, built, released and configured. The commands are in [Starting](#starting).
+The sections [Setting up the agents](#setting-up-the-agents), [Python for the math scripts](#python-for-the-math-scripts), [Building and publishing the app](#building-and-publishing-the-app), [Release](#release), [Updates](#updates), [Version and migrations](#version-and-migrations), [Structure](#structure) and [Technologies](#technologies) describe how the app is set up, built, released and configured. The commands are in [Starting](#starting).
 
-## Setting up Claude Code
+## Setting up the agents
 
-At the start, the app checks whether `claude` is there and logged in (`claude --version`, `claude auth status --json`).
+An agent is the program that does Ibis' work. The app knows Claude Code and Antigravity (ADR-032). Ibis can work only with an agent that has an adapter; right now that is Claude Code. Antigravity is found, installed and logged in, but it cannot be chosen yet.
 
-- Rules: `src/main/infrastructure/setup/tools.ts`.
-- The programs are started by `src/main/infrastructure/setup/toolsEngine.ts`.
+At the start, the app checks every agent at the same time:
+
+| | Claude Code | Antigravity |
+|---|---|---|
+| Version | `claude --version`, at least 2.1.38 | `agy --version`, at least 1.6.0 |
+| Login | `claude auth status --json` | `agy login --status` |
+| Home | the user's | Ibis' own: `agents/antigravity` in the configuration folder |
+| Models | a fixed list | `agy models` |
+| Quota | only the limit the test call reports | `agy usage --json`, on «Kontingent anzeigen» |
+
+- An agent is missing, too old, not logged in or ready. These are states, not errors. A version that cannot be read does not count as too old.
+- The **active** agent is the first one in the settings that is switched on, has an adapter and is ready. If none is ready, it is the first one switched on that has an adapter.
+- What an agent needs: its `IAgentSetup` in `src/main/infrastructure/agents/<agent>/`. The jobs (install, update, login) run in `src/main/infrastructure/setup/`.
 
 ### Where setup is offered
 
-- If Claude Code is missing or not logged in, the screen «Ibis einrichten» comes before everything else.
-- «Später» (later) goes on without Ibis until the next start.
-- The same two lines are in the settings under «Werkzeuge» (tools) and in the window that the Ibis column opens with «Einrichten» (set up).
-- In the mode «Kinder», installing and logging in need the parents password (it is the Claude account of the parents). Before the first password is set, at the very first start, they are open.
+- In a new data folder, the screen «Ibis einrichten» comes before everything else, with the choice of the agent. «Weiter» (continue) and «Später» (later) save the choice.
+- On the first start on a computer with a known data folder, the screen shows when the active agent is not ready or Python is missing.
+- Later, a problem with the active agent shows in the Ibis column, and «Einrichten» (set up) opens its setup.
+- The settings under «Werkzeuge» (tools) show every agent with state, login, test call, quota and model, also one that is not logged in or cannot be used yet.
+- In the mode «Kinder», installing, logging in and choosing need the parents password (it is the account of the parents). Before the first password is set, at the very first start, they are open.
 
 ### Install and log in
 
 | Action | What happens |
 |---|---|
-| **Install** | Starts only after «Ja, installieren» (yes, install). Runs the official installer `curl -fsSL https://claude.ai/install.sh \| bash` (Windows: `irm https://claude.ai/install.ps1 \| iex`). Needs no Homebrew, no Node and no administrator password, and puts `claude` into `~/.local/bin`. Whoever prefers to type it gets the command to copy, or opens it in the terminal (Mac: a `.command` file). |
-| **Log in** | Starts `claude auth login`. The login page opens in the browser, then the app goes on by itself. If the page shows a code, it is pasted into the app. If this does not work, the login also works in the terminal. |
+| **Install** | Starts only after «Ja, installieren» (yes, install). Runs the official installer, `curl -fsSL https://claude.ai/install.sh \| bash` or `curl -fsSL https://antigravity.google/cli/install.sh \| bash` (Windows: the `.ps1` of the same address). Needs no Homebrew, no Node and no administrator password, and puts the program into `~/.local/bin`. Whoever prefers to type it gets the command to copy, or opens it in the terminal (Mac: a `.command` file). |
+| **Update** | For a program that is too old: `claude update` or `agy update`. A program from Homebrew gets the `brew upgrade` command to copy instead. |
+| **Log in** | Starts `claude auth login` or `agy login`. The login page opens in the browser, then the app goes on by itself. If Claude's page shows a code, it is pasted into the app. If Antigravity's login fails, «Mit einem Code anmelden» (log in with a code) runs `agy login --no-browser`. The login also works in the terminal. |
 
 ### Checks and errors
 
-- The «Claude Code» line shows where `claude` was found (the path).
-- It has a «Testaufruf» (test call): a short `claude -p` call without tools. It shows how long the call took, or why it failed (not found, not logged in, too slow, other error) and what to do. It needs the parents password like installing.
+- The line of an agent shows where its program was found (the path).
+- It has a «Testaufruf» (test call): a short call without tools, for an agent with an adapter. It shows how long the call took, or why it failed (not found, not logged in, too slow, other error) and what to do. It needs the parents password like installing.
 - «Ibis zeichnet» (draw an avatar) shows the elapsed seconds and «Abbrechen» (cancel), which ends the `claude` process.
   - After about 40 seconds it says that it takes longer than usual.
   - After 90 seconds the call ends.
@@ -294,7 +307,7 @@ At the start, the app checks whether `claude` is there and logged in (`claude --
 - Every Claude call is in the app log (area `claude`).
 - If Claude does not answer in the chat, the app checks right away. The Ibis column then says «Ibis kann nicht starten: Claude Code ist nicht angemeldet» (Ibis cannot start: Claude Code is not logged in) instead of just «Pause», and leads to the login with «Einrichten». When Claude is ready afterwards, Ibis greets again right away.
 
-`IBIS_TOOLS_FAKE=missing|loggedOut|ready` shows a state without asking the real `claude` (for screenshots).
+`IBIS_TOOLS_FAKE=claude=ready,antigravity=loggedOut` shows states (`missing`, `tooOld`, `loggedOut`, `ready`) without asking the real programs (for screenshots). A plain value such as `ready` means Claude Code; an agent that is not named is missing.
 
 ## Python for the math scripts
 
@@ -435,17 +448,17 @@ For testing and trying out, environment variables win over the settings.
 | Variable | Effect |
 |---|---|
 | `IBIS_HOME=<folder>` | other data folder |
-| `IBIS_CONFIG_DIR=<folder>` | other configuration folder (for `location.json`, Python and the window's storage), so that tests do not touch the real one |
+| `IBIS_CONFIG_DIR=<folder>` | other configuration folder (for `location.json`, Python, Antigravity's own home and the window's storage), so that tests do not touch the real one |
 | `IBIS_TUTOR_MODEL=<model>` | fixed model of the Claude agent |
 | `IBIS_AUTO_UPDATE=on\|off` | automatic updates fixed on or off |
 | `IBIS_UPDATE_CHANNEL=stable\|prerelease` | fixed channel |
 | `IBIS_UPDATE_INTERVAL=<minutes>` | how often it looks (default 240) |
 | `IBIS_UPDATE_URL=<url>` | updates from this folder instead of GitHub (needs `latest-mac.yml`); also works during development |
-| `IBIS_TOOLS_FAKE=missing\|loggedOut\|ready` | Claude Code counts as missing, not logged in or ready (see [Setting up Claude Code](#setting-up-claude-code)) |
+| `IBIS_TOOLS_FAKE=<agent>=<state>,…` | the agents count as `missing`, `tooOld`, `loggedOut` or `ready`; a plain state means Claude Code (see [Setting up the agents](#setting-up-the-agents)) |
 | `IBIS_PYTHON_FAKE=missing\|noPackages\|ready` | Python counts as missing, without packages or ready (see [Python for the math scripts](#python-for-the-math-scripts)) |
 | `IBIS_LOG_DIR=<folder>` | the app log goes there instead of the system's log folder (macOS `~/Library/Logs/Ibis Tutor/`) |
 | `IBIS_VIEW=<page>` | the main window opens with this page hash, e.g. `plan` or `log-viewer` (the log viewer; with `IBIS_SMOKE` for a screenshot of it) |
-| `IBIS_DEBUG=1` | the app log also writes `debug` entries (every request with its duration) |
+| `IBIS_DEBUG=1` | the app log also writes `debug` entries: every request with its duration, and the texts sent to and answered by the agent and its tools. These hold what the child wrote; they stay on this computer ([Log viewer](#log-viewer)) |
 | `IBIS_FSYNC=off` | writes do not wait for the disk (fsync); only for `npm test` (set in `test/test.env`), never for the app |
 | `IBIS_SMOKE=<picture.png>` | self-test: takes a screenshot once the first page has its data, writes the start times to `<picture.png>.startup.json`, prints one line `ibis startup: …` and quits; the window stays hidden (offscreen) and the app has no Dock icon, so it never takes the focus |
 | `IBIS_THEME=light\|dark` | with `IBIS_SMOKE`: forces the light or dark theme for the screenshot |

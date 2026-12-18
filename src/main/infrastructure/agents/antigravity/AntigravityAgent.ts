@@ -67,7 +67,7 @@ export class AntigravityAgent implements IAgent {
   converse({ kind, kidId, instructions, appTools, onEvent }: AgentConversationJob): AgentSession {
     const access = this.#access({ readFiles: true, skills: true, skillScripts: true, appTools });
     return converseWithAgy(
-      { kind, instructions, folder: kidFolder(kidId), access, ...this.#call(), onEvent },
+      { kind, kidId, instructions, folder: kidFolder(kidId), access, ...this.#call(), onEvent },
       this.#runtime,
     );
   }

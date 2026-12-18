@@ -57,7 +57,7 @@ The exact rules and their tests are in [Architecture rules](#architecture-rules)
 | `src/main/index.ts` | The entry point. Plugs Electron (window, folder dialog, PDF printer, updater engine, tools engine) into the composition root, registers the channels and starts the app. |
 | `src/main/domain` | Aggregates and their rules: `goals`, `topics`, `subjects`, `content`, `material`, `worksheets`, `practice`, `progress`, `records` (learning records), `workspace` (missions, glossary, source notes, notes), `representations` (figure templates), `kids/KidProfile`.<br>The saved shapes per area (`*/types.ts`: profile, subjects, sessions, words and tasks, material and jobs, worksheets).<br>Domain events per area (`kids`, `subjects`, `material`, `worksheets` …).<br>`feedback/issueUrl.ts`: the prefilled GitHub issue URL and its limits.<br>`KidError`, `svg.ts` (`safeSvg`).<br>No IO. |
 | `src/main/application` | `abstractions/`: the interfaces (repositories, `IKidStore`, `ISettings`, `IDataFolderLocation`, `IJobs`, `IAgentWork`, `IIbisSessions`, `IWindow` …).<br>`behaviors/`.<br>One folder per area with `commands/` and `queries/`, and `eventHandlers/` where something follows a domain event: `goals`, `topics`, `practice`, `jobs`, `kids`, `parents`, `settings`, `updates`, `setup`, `subjects`, `content`, `material`, `worksheets`, `ibis`, `records`, `workspace`, `logging`, `feedback`.<br>`conversation/`: the module «Gespräch» that runs Ibis' talks and practices through ports (ADR-026).<br>Each `Get…Prompt` query builds its agent order (`AgentOrder`); shared order sentences are in `content/orderRules.ts`.<br>`schemas.ts`: the shared zod helpers of the input schemas ([Input validation](#input-validation)).<br>`feedback` reports from the app as a GitHub issue and raises no domain events (ADR-013). |
-| `src/main/infrastructure` | Files: `persistence/` (`storage.ts`, `location.ts`, `DataFolder.ts`, `migrations/`).<br>Settings, the parents' password, kids, content, material, worksheets.<br>Agent work for jobs and avatars (`jobs/AgentWork.ts`, `pdfPages.ts`), the agent adapters (`agents/`; Claude Code in `agents/claude/`: `ClaudeAgent.ts` behind `IAgent`, the Claude wording of the orders in `claudeWording.ts`; Antigravity in `agents/antigravity/`, not connected yet (ADR-033); what both share in `agents/shared/`).<br>Ibis' MCP server, the transcript file and the wiring of the conversations (`ibis/`, `IbisServer.ts`, `FileTranscript.ts`, `IbisSessions.ts`); Ibis' journal (`ibis/FileJournal.ts`).<br>Updates; setting up Claude Code (`setup/`).<br>Events (`JsonlEventLog`, `eventFile.ts`).<br>Feedback (`feedback/`: files in the config folder, the capture in memory).<br>Electron: `electron/ElectronShell.ts` (window, smoke test, dialog, PDF, opening files, clipboard, opening the GitHub issue page), `electron/appMenu.ts` (the native menu) and `electron/PictureScaler.ts` (scales a returned photo for the result view, behind `IPictureScaler`). |
+| `src/main/infrastructure` | Files: `persistence/` (`storage.ts`, `location.ts`, `DataFolder.ts`, `migrations/`).<br>Settings, the parents' password, kids, content, material, worksheets.<br>Agent work for jobs and avatars (`jobs/AgentWork.ts`, `pdfPages.ts`), the agent adapters (`agents/`; Claude Code in `agents/claude/`: `ClaudeAgent.ts` behind `IAgent`, the Claude wording of the orders in `claudeWording.ts`; Antigravity in `agents/antigravity/`, not connected yet (ADR-034); what both share in `agents/shared/`; the setup of each agent behind `IAgentSetup`, next to its adapter, ADR-032).<br>Ibis' MCP server, the transcript file and the wiring of the conversations (`ibis/`, `IbisServer.ts`, `FileTranscript.ts`, `IbisSessions.ts`); Ibis' journal (`ibis/FileJournal.ts`).<br>Updates; the jobs that set up the agents (`setup/SetupJobs.ts`, `AgentSetups.ts`) and Python (`setup/PythonSetup.ts`).<br>Events (`JsonlEventLog`, `eventFile.ts`).<br>Feedback (`feedback/`: files in the config folder, the capture in memory).<br>Electron: `electron/ElectronShell.ts` (window, smoke test, dialog, PDF, opening files, clipboard, opening the GitHub issue page), `electron/appMenu.ts` (the native menu) and `electron/PictureScaler.ts` (scales a returned photo for the result view, behind `IPictureScaler`). |
 | `src/main/presentation` | `ipc/*Channels.ts`: one request per channel.<br>`mcp/`: Ibis' tools, one request per tool: `talkTools.ts` (talk, with the subject workspace tools), `practiceTools.ts` (practice), `jobTools.ts` (the representation library for a material job), `ibisTools.ts` (picks the list for the kind of conversation), `toolMaker.ts` (registers a tool and turns its error into a tool error).<br>`jobs/JobWorker.ts`: the driver of background jobs (ADR-016).<br>`startup/Startup.ts`: the driver of the start (see [Startup](#startup)).<br>`startup/KidGate.ts`: holds back a kid's requests until that kid is prepared at start.<br>`handlers/`: the registration lists of Ibis' and the subject workspace's handlers, part of the composition root.<br>`compositionRoot.ts`: wires everything and registers every handler; builds the `Startup` driver behind `startApp`, and `stopApp`. |
 | `src/shared/contracts`, `src/shared/views` | Inputs and values both sides agree on; what the window shows.<br>A view with the same shape as a domain type is written twice, because shared code may not import the main process. `test/viewsFitDomain.ts` makes `npm run typecheck` fail when they drift.<br>Application and infrastructure use the domain types. |
 
@@ -369,6 +369,7 @@ The order of a round (`buildRound`). The scope decides what can be in it, the me
 3. Items `'filled up'`, in the focus first.
 
 - Within each part the order of the methods stays; with several methods in one scope they take turns.
+- Items the child finds too hard or too easy (`RoundAsk.unfit`, [Sheet feedback](#sheet-feedback)) come after the others of the same reason, like prior knowledge. Nothing is dropped.
 - An item that was just shown waits until three others were shown (`REPEAT_GAP`).
 - A round is full as long as its scope holds enough items. The focus never shortens it.
 
@@ -603,7 +604,7 @@ Every rule of the ADRs, of this document and of `AGENTS.md` has one kind of chec
 | A query only reads: no command import, no `IEventLog`, no write call, no `load` or `mark…` call, no `runningPractice`/`ownPractice` (they load for a change; a query uses `peek`) | ADR-002 (CQRS) | Architecture test "queries only read" | `checkQueriesRead` |
 | A query starts no process (a Claude call, a tool check); that is a command | ADR-002 (CQRS) | Review | `REVIEW.md` |
 | Infrastructure holds no agent order, no text for the kid and no copy of a domain list; exceptions are named with a reason and may only shrink | ADR-026 | Architecture test "infrastructure holds no agent orders"; German text is found by umlauts and a short word list (`GERMAN_TEXT`), so a German text without either slips through and is left to review | `checkInfrastructureHoldsNoOrders`, `INFRASTRUCTURE_TEXTS` |
-| Only an agent adapter in `infrastructure/agents/` imports `node:child_process`; exceptions are named with a reason and may only shrink (setup until AG 6, the login shell) | ADR-027 | Architecture test "only an agent adapter starts processes and knows Claude tool names and arguments" | `checkAgentProcesses`, `AGENT_PROCESS_EXCEPTIONS` |
+| Only an agent adapter in `infrastructure/agents/` imports `node:child_process`; exceptions are named with a reason and may only shrink (the jobs of the setup, the login shell, the skill scripts) | ADR-027 | Architecture test "only an agent adapter starts processes and knows Claude tool names and arguments" | `checkAgentProcesses`, `AGENT_PROCESS_EXCEPTIONS` |
 | No file outside `infrastructure/agents/` holds a Claude tool name (`'Read'`, `'Skill'`, `'WebSearch'` …), a Claude argument (`--tools`, `--allowedTools`, `--mcp-config` …), an `mcp__` name or starts `claude`; a call names capabilities (`AgentAccess`) | ADR-027 | same test (`checkAgentTerms`); it reads string literals, so a tool name built from parts slips through and is left to review | `checkAgentTerms`, `AGENT_TERM_EXCEPTIONS` |
 | A default (`DEFAULT_…`) lives in domain or application, never in infrastructure or presentation | ADR-001 | Architecture test "defaults live only in domain and application" (named `DEFAULT_…` constants in infrastructure and presentation), Review (inline fallbacks such as `?? 30`, the renderer) | `checkDefaultsInCore`, `OUTER_DEFAULTS`; `REVIEW.md` |
 | A unit-of-work participant's `commit` lets every write error through | ADR-003 | Review | `REVIEW.md` |
@@ -649,8 +650,8 @@ Every rule of the ADRs, of this document and of `AGENTS.md` has one kind of chec
 | The window reaches the main process only through `window.ibis`; input is checked | [Security](#security) | Architecture test (`renderer-contracts-only`), Review (new input) | `REVIEW.md` |
 | Parent actions need the password | [Parents' lock](#parents-lock) | Other test, Review (new actions) | `application/behaviors/AuthorizationBehavior.test.ts`, `REVIEW.md` |
 | Every Claude call runs with `--setting-sources project` and `--strict-mcp-config`; no call gets `Bash` | `AGENTS.md` "Claude integration" | Other test (`NO_SHELL`), Review (new calls) | `infrastructure/agents/claude/claudeArgs.test.ts`, `REVIEW.md` |
-| Every agy process runs in `sandbox-exec`: it reads only the released folders and writes only its episode folder, which is removed at the end | [ADR-033](adr/033-antigravity-runs-in-the-apps-sandbox.md) | Other test (the sandbox itself only on macOS) | `infrastructure/agents/antigravity/agySandbox.test.ts`, `infrastructure/agents/antigravity/AntigravityAgent.test.ts` |
-| An agy call gets at most `read_file` and `finish`, never the web, and is ended when it reads the login file | [ADR-033](adr/033-antigravity-runs-in-the-apps-sandbox.md) | Other test | `infrastructure/agents/antigravity/agyArgs.test.ts`, `infrastructure/agents/antigravity/loginGuard.test.ts`, `infrastructure/agents/antigravity/AntigravityAgent.test.ts` |
+| Every agy process runs in `sandbox-exec`: it reads only the released folders and writes only its episode folder, which is removed at the end | [ADR-034](adr/034-antigravity-runs-in-the-apps-sandbox.md) | Other test (the sandbox itself only on macOS) | `infrastructure/agents/antigravity/agySandbox.test.ts`, `infrastructure/agents/antigravity/AntigravityAgent.test.ts` |
+| An agy call gets at most `read_file` and `finish`, never the web, and is ended when it reads the login file | [ADR-034](adr/034-antigravity-runs-in-the-apps-sandbox.md) | Other test | `infrastructure/agents/antigravity/agyArgs.test.ts`, `infrastructure/agents/antigravity/loginGuard.test.ts`, `infrastructure/agents/antigravity/AntigravityAgent.test.ts` |
 | Every agent adapter passes the same contract tests (JSON, two turns, cancel, time limit, error, setup problems, log) | [ADR-027](adr/027-agent-neutral-seam.md) | Other test | `infrastructure/agents/agentContract.test.ts` |
 | Skill scripts run only through `run_skill_script`, as a `.py` file directly in `scripts/`, in `sandbox-exec` without network, writing only in the scratch folder | [ADR-029](adr/029-skill-scripts-run-in-the-apps-sandbox.md) | Other test | `infrastructure/skills/scriptPath.test.ts`, `infrastructure/skills/SandboxSkillScripts.test.ts`, `application/skills/queries/RunSkillScript.test.ts` |
 | Only the source-search job has web tools, never with file tools, a shell, an MCP tool or the child's folder; its prompt holds no child data | [ADR-021](adr/021-web-sources-only-in-their-own-job.md) | Other test | `infrastructure/agents/claude/claudeArgs.test.ts` (`commonArgs`), `infrastructure/jobs/AgentWork.test.ts`, `application/sources/queries/GetSourceSearchPrompt.test.ts` |
@@ -672,6 +673,7 @@ Every rule of the ADRs, of this document and of `AGENTS.md` has one kind of chec
 | No `console.*` in `src/main` | [Logging](#logging) | Architecture test | `checkNoConsole` |
 | A swallowed error logs a `warn` or has a `// Why silent:` comment | [Swallowed errors](#swallowed-errors) | Architecture test (one-line forms), Review (longer `catch`) | `checkSilentCatches`, `REVIEW.md` |
 | The log holds no content, names or raw kid ids | [Privacy](#privacy) | Other test (redactor), Review (new fields) | `test/logging.test.ts`, `REVIEW.md` |
+| Text of a conversation is written only at debug and never leaves in an excerpt or the saved log | [ADR-033](adr/033-agent-texts-in-the-log-only-in-debug.md) | Other test, Review (text in other fields) | `infrastructure/logging/logEntry.test.ts`, `logExcerpt.test.ts`, `FileLogFiles.test.ts`, `infrastructure/agents/claude/claudeConversation.test.ts`, `infrastructure/ibis/ToolCallLog.test.ts`; `REVIEW.md` |
 | No secrets, no private details from notebooks, the child is never named | `AGENTS.md` "Security" | Review | `REVIEW.md` |
 
 ### UI, language and content
@@ -865,6 +867,29 @@ Handing a sheet back:
    - The tasks come from the query `GetSheetDiagnosisPrompt`, the answer goes to the command `RecordSheetDiagnosis`. It never changes the verdict of step 3.
    - A failed diagnosis logs `job.diagnosis.failed`; the sheet stays checked.
    - After a restart the worker does not read a checked sheet again, but still diagnoses it (`WorksheetRecord.diagnosed`).
+   - A wrong task on an added photo is diagnosed too: `readAdded` clears `diagnosed`, and `mathMistakes` skips tasks that have a diagnosis.
+
+The result view (`GetWorksheetResult`):
+
+- Each wrong task shows `kidDiagnosis` (the text from Claude, else a fixed one per label), the wrong step and the correction. An empty answer reads «Nicht gelöst».
+- `insight` is `pending` only while a check job of this sheet runs and mistakes are undiagnosed. Why: a failed diagnosis must not leave the child waiting.
+- `next` names the mistakes (the method brings them first) and the next open plan step whose scope fits the sheet.
+
+### Sheet feedback
+
+The child says what did not fit on a checked sheet (`GiveSheetFeedback`). The feedback is a note (`Note.feedback`) at the topic, and its effects are derived from the notes when they are read ([ADR-031](adr/031-sheet-feedback-is-a-note.md)).
+
+| Reason | Effect | Rule |
+|---|---|---|
+| `otherWay` | Orders for material, exercises, lessons, reference sheets and diagnoses, `get_learner` and `get_topic_state` carry `schoolWays`. The solution sheet and the solution in a practice show the way at exactly that task. | `domain/workspace/schoolWays.ts`, `SCHOOL_WAY_RULE` in `content/orderRules.ts` |
+| `looksDifferent` | A task with a figure gets a revision job. Without a figure, or with a job already open, only the note stays. | `application/material/queueMismatch.ts` |
+| `tooHard`, `tooEasy` | The newest wish per topic counts for 28 days: tasks of that level and above (or below) come later, and new exercises get `difficulty`. | `domain/workspace/difficultyWish.ts`, `learnerFacts` |
+| `unclear` | New exercises get the task and the child's words as `unclear`. | `GetExercisesPrompt` |
+
+- The child changes and deletes only its own feedback, the parents every note, Ibis only its own notes.
+- A note copies the sheet's code and the question. Why: it outlives a removed sheet.
+- `OpenWorksheet` renders the solution sheet each time. Why: a way given after the sheet was made must be on it.
+- The photo stays in `material/` when its feedback is deleted; `IMaterialStore` has no removal.
 
 ### Representations
 
@@ -892,6 +917,9 @@ flowchart LR
 
 - A task whose template has answer blocks has kind `representation`; its `solutions` are computed (`solutionLine`).
 - A variant keeps the template and gets new `values` (`makeVariant`).
+- `sceneOf` resolves equal template and values once and keeps the scene in memory (`domain/representations/SceneCache.ts`); the least recently used scene goes first above the limit.
+  - Why the key is the content and not the object: every read of `tasks.json` creates new objects. Changed content gives another key, so a scene is never stale.
+  - Callers share the cached scene and must not change it.
 - A task saved with the older `graphic` (free SVG) still shows it; Claude can no longer send one.
 - The pattern templates in `skills/representations/references/examples/` are tested in `test/representationExamples.test.ts`.
 
@@ -1014,7 +1042,7 @@ Every question has exactly one rule, in the domain:
 
 - `domain/topics/Topic.ts` (`canonical`, `sameName`, `cleanName`);
 - `domain/topics/scope.ts` (learning area, «enough content», same topic, goal levels);
-- `domain/worksheets/sheetTopic.ts`;
+- `domain/worksheets/sheetTopic.ts` (also the topic of sheet feedback: the task's topic, for a whole sheet the sheet's);
 - `domain/practice/repeatStart.ts`.
 
 Application and infrastructure call these rules. The window never computes them; it gets ready results from queries:
@@ -1195,7 +1223,7 @@ The skill `teach` keeps a workspace of files (mission, resources, learning recor
 | Learning records LR-0001 … (never deleted, superseded) | `records/LearningRecordLog` | `records.json` | `list_learning_records`, `add_learning_record` | `CorrectLearningRecord` |
 | Glossary per subject (no vocabulary) | `workspace/Glossary` | `glossary.json` | `list_glossary`, `add_term`, `update_term` | `CorrectTerm` |
 | «Use for» lines, reported gaps, contacts | `workspace/SourceNotes` | `sources.json` | `list_sources`, `annotate_source`, `note_gap` | `SetSourcePurpose`, `CloseGap`, `SaveContact`, `RemoveContact` |
-| Notes, for the kid or a subject | `workspace/NoteBook` | `notes.json` | `add_note`, `update_note` (own notes only) | `SaveNote`, `RemoveNote` |
+| Notes, for the kid or a subject | `workspace/NoteBook` | `notes.json` | `add_note`, `update_note` (own notes only) | `SaveNote`, `RemoveNote`; the child through `GiveSheetFeedback`, `ChangeSheetFeedback`, `RemoveSheetFeedback` |
 
 - **Sources and gaps** are computed in one place (`domain/workspace/sources.ts`). Approved material is a source of its subject and topic; an active topic without a source is a gap.
 - Gaps Ibis reports are stored and closed by the parents, never deleted.
@@ -1203,7 +1231,7 @@ The skill `teach` keeps a workspace of files (mission, resources, learning recor
 - **The frame** of a mission is not stored twice: `get_workspace` adds minutes per day and free days from the profile and the book from the subject.
 - **A changed mission** (the kid says «Ja» to a new proposal, or the parents change it) writes a learning record of kind `missionChanged` in the same unit of work: `MissionBook.confirm` raises `MissionConfirmed`, and the handler `application/workspace/eventHandlers/RecordFollowsMissionChange.ts` adds the record (ADR-003). `MissionConfirmed` is app-only (`APP_ONLY_EVENTS`). Ibis cannot add that kind.
 - `get_overview` and `get_learner` return per subject `mission` (first sentence of the why), `missionPostponed` and `openGaps` (`missionBriefs`).
-- The commands raise no domain events for Ibis (ADR-011). Why: Ibis reads the workspace at the start of each talk.
+- The commands raise no domain events for Ibis (ADR-011). Why: Ibis reads the workspace at the start of each talk. Exception: the three sheet feedback commands do, because the child acts by hand (ADR-031).
 - A missing file reads as the empty value.
 - Migration v8 only renames `Profile.goal` to `about` («Über mich», about me; no mission) and fills the objectives of topics from approved material.
 
@@ -1272,7 +1300,8 @@ Correlation:
 
 - Entries of one job share a `correlationId` (the job id).
 - Entries of one practice are linked by `kid` (the pseudonym) and `kind`, since a kid runs one practice per kind at a time.
-- Each Claude call gets its own `correlationId` (`claude-…`).
+- One agent call has one `correlationId`, shared by its `claude` entries and the `ibis` entries of its tools and scripts: the id of its episode (a talk, a practice or a job's `call-…`). A call without Ibis tools (avatar, source search, test call) gets its own (`claude-…`).
+- `jobId` on `call.started` and `call.finished` leads to the entries of the job; a conversation carries `kid` instead.
 
 ### How to log
 
@@ -1291,6 +1320,8 @@ Correlation:
 | `jobs` | start, end, failures |
 | `updates` | updates, also the messages of `electron-updater` |
 | `events` | events that could not be saved |
+| `claude` | every agent call: what it is for, the skills it loaded, the files it read, its tokens ([Claude calls](#claude-calls)) |
+| `ibis` | every call of an Ibis tool and every skill script ([Tools and scripts](#tools-and-scripts)); conversation failures |
 | `crash` | unhandled errors and rejections of the main process |
 | `renderer` | errors of the window: `window.onerror`, unhandled promises and React render errors, sent through `window.ibis` → `ReportRendererError`, at most 20 per minute; never through the IPC of `electron-log` |
 
@@ -1302,23 +1333,26 @@ Correlation:
 
 ### Privacy
 
-- The log holds no content of the child (answers, wishes, prompts, material text), no names, no tokens.
+- Above `debug` the log holds no content of the child (answers, wishes, prompts, material text), no names, no tokens.
+- Text of a conversation goes only into the field `content` of a `debug` entry ([ADR-033](adr/033-agent-texts-in-the-log-only-in-debug.md)). `toLogRecord` redacts it and cuts it to 2000 characters; at any other level it writes `[hidden]`.
+- Entries with `content` never get into a feedback excerpt (`logExcerpt.ts`), also when chosen, or into the saved log (`FileLogFiles.exportTo`).
+- Names a model chose (skill, script, tool) are logged only when they match the pattern of such a name, else as `invalid`. Names of the child's files are never logged.
 - Fields take only plain values, so no request input or task lands in the log. The requests behavior never logs the input.
 - `LogRedactor` replaces kid ids (they start with the first name) by `kid-<HMAC>`, also inside paths (`kids/<id>/`).
 - The HMAC uses a random key per install (`log-key` in the config folder, never in the data folder, the log or the saved log). Why: a pseudonym cannot be computed back from a first name.
 - The redactor learns the exact ids from the kid folders before the migrations run, from every `kid` field and kid folder path it sees, and from each new kid. The id pattern is only a fallback.
 - It also replaces the data folder by `<data>`, the home folder by `~`, and tokens or passwords by `[secret]`.
-- Strings are cut to 300 characters.
+- Other strings are cut to 300 characters.
 - A library error that quotes a snippet of a file can still slip through in its first line; it is cut short.
 
 ### Feedback
 
-«Fehler melden» (report a problem) attaches an excerpt (`infrastructure/logging/logExcerpt.ts`): the last 20 warnings and errors and every entry of the last 10 minutes, at most 200 lines, one readable line each, already redacted. See README, «Feedback».
+«Fehler melden» (report a problem) attaches an excerpt (`infrastructure/logging/logExcerpt.ts`): the last 20 warnings and errors and every entry of the last 10 minutes, at most 200 lines, one readable line each, already redacted, without conversation texts. See README, «Feedback».
 
 ### Parents' access
 
 - In the settings, «Protokoll» (log) → «Log öffnen» (open log) opens the folder.
-- «Log sichern …» (save log) writes all parts, oldest first, into one `.jsonl` file to pass on.
+- «Log sichern …» (save log) writes all parts, oldest first, into one `.jsonl` file to pass on, without conversation texts.
 - The menu **Hilfe** (help) has the same two and «Protokoll anzeigen …» (show log).
 - The renderer asks for the parents' password first when the lock is closed (`components/LogMenu.tsx`).
 
@@ -1353,7 +1387,7 @@ Every start writes a timeline in the area `startup`. Each entry has `msSinceStar
 | `app.started` | process started |
 | `whenReady` | Electron ready |
 | `path.ready` | packaged app only: `durationMs`, `fromShell` |
-| `startup.step` | one per step of the start (`Startup.run`) with `durationMs`: `migrations`, `settings`, `skills`, then `kids` and `claudeCheck`, which run after the window |
+| `startup.step` | one per step of the start (`Startup.run`) with `durationMs`: `migrations`, `settings`, `skills`, then `kids` and `agentCheck`, which run after the window |
 | `skills.installed` or `skills.unchanged` | skill store check result |
 | `window.created` | window created |
 | `window.rendered` | `ready-to-show`: first frame drawn |
@@ -1365,26 +1399,59 @@ Every start writes a timeline in the area `startup`. Each entry has `msSinceStar
 
 ### Claude calls
 
-Every agent process the app starts is logged in one place, `infrastructure/agents/shared/agentCallLog.ts`. For Claude, `infrastructure/agents/claude/ClaudeCallLog.ts` is called from `askClaude` (`claudeAsk.ts`) and `startConversation` (`claudeConversation.ts`).
+Every agent process the app starts is logged in one place, `infrastructure/agents/shared/agentCallLog.ts`. What differs per agent (model, tokens, tool use) is its `LoggedAgent`: `claude/ClaudeCallLog.ts` and `antigravity/agyCall.ts`.
 
 | Entry | Level | Fields |
 |---|---|---|
-| `call.started` | info | `kind` = `avatar`, `material`, `exercises`, `worksheetCheck`, `test`, `talk` or `practice`; `agent`; `model` or `default`; `effort` or `default` |
-| `turn.finished` | debug | one per turn of a conversation: `ok`, `durationMs` |
+| `call.started` | info | `kind` (an `AgentCallKind` such as `material` or `lesson`, or `talk`, `practice`); `agent`; `model` or `default`; `effort` or `default`; `jobId` or `kid`; the access it got as booleans: `readFiles`, `skills`, `scripts`, `web`, `appTools` |
+| `skill.loaded` | info | `skill`, `ok`; written when the result of the load arrives |
+| `file.read` | info | `place` = `skills`, `kid` or `other`; `file` only for `skills` (path in the skill store); `ok` |
+| `call.sent` | debug | `part` = `instructions` or `prompt`; `length`; `content` |
+| `call.answered` | debug | one per single call or turn: `length`, `content` |
+| `turn.finished` | debug | one per turn of a conversation: `ok`, `durationMs`, the tokens of the turn |
 | `call.limit` | warn | one per `rate_limit_event` that is not `allowed`: `level` = `warning` or `exhausted`; `resetsAt` as an ISO time when Claude Code sends it |
-| `call.finished` | info for `ok` and `cancelled`, warn for the rest | `durationMs`; `firstEventMs` and `resolvedModel` for a single call (`askClaude`) that got that far; `exitCode`, `outcome` = `ok`, `cancelled`, `notFound`, `notLoggedIn`, `timeout` or `failed`; `signal` when a signal ended the process; `spawnCode` when it did not start (`ENOENT`, or `folderMissing` when the working folder is missing; no path); `stderrTail`, the last 300 characters of `stderr` without terminal colours |
+| `call.finished` | info for `ok` and `cancelled`, warn for the rest | `durationMs`; the fields of `call.started`; `firstEventMs` and `resolvedModel` when the call got that far; `inputTokens`, `cacheReadTokens`, `cacheWriteTokens`, `outputTokens` and `turns`, summed over a conversation; `toolCalls` and `toolErrors`; `exitCode`, `outcome` = `ok`, `cancelled`, `notFound`, `notLoggedIn`, `timeout` or `failed`; `signal` when a signal ended the process; `spawnCode` when it did not start (`ENOENT`, or `folderMissing` when the working folder is missing; no path); `stderrTail`, the last 300 characters of `stderr` without terminal colours |
 
 - `model` is what the app asks for, often an alias such as `sonnet`. `resolvedModel` is the model id the installed Claude Code chose for it, read from its `init` event, so it is also there after a timeout. An old Claude Code resolves an alias to an old model.
 - `firstEventMs` is the time until Claude Code's first event, its own `init`. It shows that the program runs, not that the model answered or that the login works.
 - An avatar is drawn with `--effort low` (`AgentWork.ts`). Why: at its default effort an older Sonnet can think longer than the 90 s limit before it writes the first character of the SVG. A lesson is written with `--effort high` (`AgentWork.ts`). Every other call takes the effort of the agent settings (`ClaudeAgent.ts`, for jobs and conversations), or the default of Claude Code when none is set.
 - An avatar answer without a usable SVG is `call.finished outcome=ok` followed by the warn `avatar.badAnswer` (`AgentWork.ts`).
-- The prompt, the instructions and Claude's answer are never logged. The child's avatar wish travels only as an argument of the process.
+- The prompt, the instructions and Claude's answer are logged only at debug ([Privacy](#privacy)). In a talk Ibis speaks through the tool `say`, so what the child reads is in `tool.input`, not in `call.answered`.
+- Claude Code caches the prompt, so most of what is sent counts as `cacheWriteTokens` or `cacheReadTokens`, not as `inputTokens`.
 - The outcome comes from `failureOf.ts` (fixed codes; the window turns them into German text).
 - A call that hits its time limit or is cancelled gets `SIGTERM`, then `SIGKILL` after 3 s, and its promise ends at once.
 - `IBIS_CLAUDE_LOG` (whole conversations with an agent) stays a separate developer tool and is not part of this log.
-- Antigravity writes the same entries in the area `antigravity`. Web addresses and e-mail addresses are taken out of its errors. Why: without a login agy prints an address with one-time codes.
-- `login.read.stopped` (warn) says that agy was ended because it read its login file (ADR-033).
+- Antigravity writes the same entries in the area `antigravity`, without `cacheWriteTokens`. It has no tool for skills: reading a `SKILL.md` of the skill store is `skill.loaded`. Web addresses and e-mail addresses are taken out of its errors. Why: without a login agy prints an address with one-time codes.
+- `login.read.stopped` (warn) says that agy was ended because it read its login file (ADR-034).
 - A conversation with Antigravity ends with `outcome=timeout` when an open turn shows no sign of life for 120 s. Why: without free capacity at Google (HTTP 503) agy waits a minute or more between its tries and reports nothing.
+
+### Tools and scripts
+
+`IbisServer` logs every `tools/call` request in one place, `infrastructure/ibis/ToolCallLog.ts`, so a new tool needs no logging of its own. `SandboxSkillScripts` logs the scripts.
+
+| Entry | Level | Fields |
+|---|---|---|
+| `tool.finished` | info | `kid`; `kind` = `talk`, `practice` or `job`; `tool`; `access` = `write`, `read` or `none`; `filesRead` and `filesWritten` (names of the kid's JSON files); `bytesIn`, `bytesOut`, `durationMs`, `ok` |
+| `tool.input`, `tool.output` | debug | `tool`, `length`, `content`; a picture only as its type |
+| `script.finished` | info, warn after a timeout | `skill`, `script`, `args` (count), `exitCode`, `timedOut`, `durationMs`, `stdoutBytes`, `stderrBytes`, `files` and `images` (counts) |
+| `script.failed` | warn | `skill`, `script`, `args` (count), `durationMs`, the error: refused, not available or not started |
+| `mcp.request.failed` | warn | a request the server could not handle; for broken JSON only `reason`, because the error quotes the text |
+
+- A refused tool call is `info` with `ok: false`. Why: it goes back to Claude, which corrects it.
+- An exit code other than 0 is `info`. Why: a maths script uses it to say that a check failed.
+- The files come from `infrastructure/system/toolTrace.ts`: `readKidFile` and `writeKidFile` note their file in the running tool call (`AsyncLocalStorage`). Files with another way to the disk (`sessions/`, `inbox/`, `worksheets/`, `material/`) are not listed.
+- A tool call whose agent goes away before the answer is logged with `ok: false`.
+
+### Following one call
+
+In the log viewer, the chip on an entry shows only its call. To check from the log that:
+
+| Question | Look for |
+|---|---|
+| `teach` reads and writes its files through the tools | `skill.loaded skill=teach ok=true`, then `tool.finished tool=add_learning_record access=write filesWritten=records.json ok=true` |
+| the maths skill runs its scripts | `skill.loaded skill=solve-math-rigorously ok=true`, then `script.finished script=math_verify.py exitCode=0` and `tool.finished tool=run_skill_script ok=true` |
+| what was sent and answered | with `IBIS_DEBUG`: `call.sent`, `call.answered`, `tool.input`, `tool.output` |
+| which agent ran, when and for what | `call.started agent=claude kind=lesson jobId=…` and its `call.finished` |
 
 ## Startup
 

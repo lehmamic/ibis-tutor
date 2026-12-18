@@ -1,4 +1,4 @@
-export const AGENT_IDS = ['claude'] as const;
+export const AGENT_IDS = ['claude', 'antigravity'] as const;
 export type AgentId = (typeof AGENT_IDS)[number];
 
 export const AGENT_EFFORTS = ['low', 'normal', 'high'] as const;

@@ -50,6 +50,7 @@ export type AgentView = {
   id: string;
   label: string;
   enabled: boolean;
+  runnable: boolean;
   isDefault: boolean;
   model: string;
   savedModel: string | null;

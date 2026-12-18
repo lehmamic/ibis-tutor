@@ -9,3 +9,6 @@ export function scriptsNote(folder: string): string {
     `Save files (for example pictures) only in "${scratchFolder(folder)}". The tool returns the pictures a script saved there.`,
   ].join('\n');
 }
+
+export const withScriptsNote = (instructions: string, folder: string, scripts: boolean): string =>
+  scripts ? `${instructions}\n\n${scriptsNote(folder)}` : instructions;

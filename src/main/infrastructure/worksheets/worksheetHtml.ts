@@ -1,3 +1,4 @@
+import { SCHOOL_WAY_INTRO } from '../../../shared/views/workspace.ts';
 import type { SheetAnswer, SheetItem, WorksheetPrintView } from '../../application/worksheets/worksheetView.ts';
 import type { QuestionPart } from '../../domain/content/types.ts';
 import { sceneSvg } from './sceneSvg.ts';
@@ -130,9 +131,15 @@ export function sheetHtml(
   );
 }
 
+const schoolWayHtml = ({ schoolWay }: SheetItem) =>
+  schoolWay ? `<br><b class="way">${SCHOOL_WAY_INTRO}</b> ${esc(schoolWay)}` : '';
+
 export function solutionsHtml({ title, subject, code, test, items }: WorksheetPrintView): string {
   const solutions = items
-    .map((t, i) => `<li><b>${i + 1}.</b> ${esc(t.solution)}${t.explain ? ' – ' + esc(t.explain) : ''}</li>`)
+    .map(
+      (t, i) =>
+        `<li><b>${i + 1}.</b> ${esc(t.solution)}${t.explain ? ' – ' + esc(t.explain) : ''}${schoolWayHtml(t)}</li>`,
+    )
     .join('');
   return framed(
     title,

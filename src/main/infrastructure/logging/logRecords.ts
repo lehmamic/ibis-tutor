@@ -50,6 +50,16 @@ export const parsedRecords = (text: string): LogRecord[] =>
     .map(parsedRecord)
     .filter((record): record is LogRecord => record !== null);
 
+export const hasContent = (record: LogRecord): boolean => 'content' in record.fields;
+
+const CONTENT_KEY = '"content":';
+
+// Why also a broken line: a crash can cut an entry in the middle of its text.
+export const lineHasContent = (line: string): boolean => {
+  const record = parsedRecord(line);
+  return record ? hasContent(record) : line.includes(CONTENT_KEY);
+};
+
 export type KeyedLogRecord = LogRecord & Pick<StoredLogEntry, 'key'>;
 
 export function withKeys(records: LogRecord[]): KeyedLogRecord[] {

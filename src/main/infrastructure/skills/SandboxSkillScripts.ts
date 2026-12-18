@@ -3,14 +3,18 @@ import { constants as fsConstants } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
+import type { ILogger } from '../../application/abstractions/ILogger.ts';
 import type {
   ISkillScripts,
   SkillScriptImage,
   SkillScriptOrder,
   SkillScriptResult,
 } from '../../application/abstractions/ISkillScripts.ts';
+import { SCRIPT_NAME, SKILL_NAME } from '../../application/abstractions/ISkillScripts.ts';
 import { kidFolder } from '../persistence/storage.ts';
-import type { MathPython } from '../setup/tools.ts';
+import type { MathPython } from '../setup/PythonSetup.ts';
+import { appLogger } from '../system/SwitchableLogger.ts';
+import { tracedCallId } from '../system/toolTrace.ts';
 import { CappedOutput } from './CappedOutput.ts';
 import { profileArgs } from './sandboxProfile.ts';
 import { realPath, scratchFolder } from './scratch.ts';
@@ -43,7 +47,10 @@ export type SandboxSkillScriptsDeps = {
   timeLimitMs?: number;
   outputLimit?: number;
   spawn?: Spawn;
+  logger?: ILogger;
 };
+
+const INVALID_NAME = 'invalid';
 
 type FileStamp = Map<string, number>;
 
@@ -83,10 +90,12 @@ async function filesIn(dir: string): Promise<FileStamp> {
 export class SandboxSkillScripts implements ISkillScripts {
   readonly #deps: SandboxSkillScriptsDeps;
   readonly #spawn: Spawn;
+  readonly #logger: ILogger;
 
   constructor(deps: SandboxSkillScriptsDeps) {
     this.#deps = deps;
     this.#spawn = deps.spawn ?? nodeSpawn;
+    this.#logger = deps.logger ?? appLogger;
   }
 
   // Why only macOS: sandbox-exec is the only sandbox tested; Linux would need bubblewrap (ADR-029).
@@ -99,6 +108,33 @@ export class SandboxSkillScripts implements ISkillScripts {
   }
 
   async run(order: SkillScriptOrder): Promise<SkillScriptResult> {
+    const started = Date.now();
+    const fields = () => ({
+      correlationId: tracedCallId(),
+      skill: SKILL_NAME.test(order.skill) ? order.skill : INVALID_NAME,
+      script: SCRIPT_NAME.test(order.script) ? order.script : INVALID_NAME,
+      args: order.args.length,
+      durationMs: Date.now() - started,
+    });
+    try {
+      const result = await this.#run(order);
+      this.#logger[result.timedOut ? 'warn' : 'info']('ibis', 'script.finished', {
+        ...fields(),
+        exitCode: result.exitCode,
+        timedOut: result.timedOut,
+        stdoutBytes: Buffer.byteLength(result.stdout),
+        stderrBytes: Buffer.byteLength(result.stderr),
+        files: result.files.length,
+        images: result.images.length,
+      });
+      return result;
+    } catch (e) {
+      this.#logger.warn('ibis', 'script.failed', fields(), e);
+      throw e;
+    }
+  }
+
+  async #run(order: SkillScriptOrder): Promise<SkillScriptResult> {
     const python = this.#deps.python();
     const root = this.#deps.skillsRoot();
     if (!this.available() || !python || !root) throw new Error(NOT_AVAILABLE);

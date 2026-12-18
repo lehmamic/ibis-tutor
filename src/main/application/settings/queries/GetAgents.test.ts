@@ -13,6 +13,7 @@ test('the agents come with the models their adapter offers, the default model an
     id: 'claude',
     label: 'Claude',
     enabled: true,
+    runnable: true,
     isDefault: true,
     model: 'sonnet',
     savedModel: null,
@@ -28,6 +29,7 @@ test('a fixed model wins over the saved one and is shown as fixed', async () => 
   const deps = {
     settings: { agents: () => [{ id: 'claude', enabled: true, model: 'opus', effort: 'low' }] },
     agents: [fixed],
+    runnableAgents: ['claude'],
   } as unknown as SettingsDeps;
   const [agent] = await new GetAgentsQueryHandler(deps).handle({});
   assert.equal(agent.model, 'haiku');
@@ -40,6 +42,7 @@ test('an agent without an adapter is left out', async () => {
   const deps = {
     settings: { agents: () => [{ id: 'claude', enabled: true }] },
     agents: [],
+    runnableAgents: [],
   } as unknown as SettingsDeps;
   assert.deepEqual(await new GetAgentsQueryHandler(deps).handle({}), []);
 });

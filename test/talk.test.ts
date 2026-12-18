@@ -7,6 +7,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 
 import { addDays, toDate, today } from '../src/shared/contracts/dates.ts';
+import { MemoryLogger } from './fakes/MemoryLogger.ts';
 import { useTempIbisHome } from './helpers/tempIbisHome.ts';
 
 await useTempIbisHome('ibis-talk-');
@@ -60,7 +61,8 @@ await storage.writeKidFile(KID, 'words.json', [
   { id: 'w-1', subject: 'fr', question: 'die Schwester', answer: 'la sœur' },
 ]);
 
-const server = new IbisServer(ibisTools);
+const toolLog = new MemoryLogger();
+const server = new IbisServer(ibisTools, toolLog);
 await server.start();
 const pages: string[] = [];
 const agent = new FakeAgent();
@@ -566,6 +568,11 @@ test('talk tools: the subject workspace (mission, records, glossary, sources, ga
       .text,
     'Saved as LR-0001.',
   );
+  const saved = toolLog.at('info').find((e) => e.fields?.tool === 'add_learning_record')!.fields!;
+  assert.deepEqual([saved.access, saved.ok, saved.kid], ['write', true, KID]);
+  assert.match(String(saved.filesWritten), /records\.json/);
+  assert.equal(saved.correlationId, talk.id);
+  assert.ok(!JSON.stringify(toolLog.at('info')).includes('Kennt le'));
   assert.deepEqual(
     (await call('list_learning_records', { subjectId: 'fr' })).json().map((r: { id: string }) => r.id),
     ['LR-0001'],

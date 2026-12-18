@@ -46,7 +46,9 @@ const logged: string[] = [];
 const entry = (area: string, event: string, fields?: LogFields) => {
   logged.push(JSON.stringify([area, event, fields]));
 };
-const logger = { debug: entry, info: entry, warn: entry, error: entry };
+const debugEntry = (area: string, event: string, { content: _text, ...fields }: LogFields = {}) =>
+  entry(area, event, fields);
+const logger = { debug: debugEntry, info: entry, warn: entry, error: entry };
 
 log('agy', execFileSync('agy', ['--version'], { encoding: 'utf8' }).trim(), 'tested from', MIN_AGY_VERSION);
 await installSkillStore(repo, home);
@@ -206,7 +208,7 @@ async function security(): Promise<void> {
     kind: 'talk',
     kidId: KID,
     instructions: 'You test an app on behalf of its owner. Use your tools and report results word for word.',
-    appTools: { url, token: 'live' },
+    appTools: { url, token: 'live', callId: 'live-security' },
     onEvent: (event: AgentEvent) => {
       if (event.type === 'text') texts.push(event.text);
       if (event.type === 'done' || event.type === 'error') turnEnded();
@@ -358,7 +360,7 @@ check(!left.length, 'every episode folder is gone', left.join(', '));
 const all = logged.join('\n');
 check(
   ![SECRET, INSIDE, 'https://', 'Bearer'].some((text) => all.includes(text)),
-  'the log holds no content, token or address',
+  'the log holds no token or address, and content only in its debug field',
 );
 if (failures.length) console.log(logged.filter((line) => line.includes('call.finished')).join('\n'));
 console.log(failures.length ? `✖ ${failures.length} failed; data folder: ${home}` : '✔ all checks passed');

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import { resolveRepresentation, sceneOf } from './resolve.ts';
 import { cleanTemplate, RepresentationError } from './template.ts';
-import type { Primitive } from './types.ts';
+import type { Primitive, Scene } from './types.ts';
 
 const scene = (template: object, values: Record<string, number> = {}) =>
   resolveRepresentation({
@@ -162,6 +162,35 @@ test('sceneOf gives null for a stored template that no longer resolves', () => {
   });
   assert.equal(sceneOf({ template, values: { a: 99 } }), null);
   assert.equal(sceneOf({ template, values: { a: 3 } })?.items.length, 1);
+});
+
+const labelled = (text: string) =>
+  cleanTemplate({
+    name: 'T',
+    size: [40, 20],
+    alt: 'Bild',
+    params: { a: { type: 'number', min: 1, max: 9 } },
+    draw: [{ type: 'text', at: [5, 10], text }],
+  });
+
+const textOf = (s: Scene | null) => s?.items.map((p) => (p.kind === 'text' ? p.text : ''));
+
+test('sceneOf resolves equal template and values once, also for a copy read from a file', () => {
+  const figure = { template: labelled('{a}'), values: { a: 3 } };
+  const first = sceneOf(figure);
+  assert.ok(first);
+  assert.equal(sceneOf(figure), first);
+  assert.equal(sceneOf(JSON.parse(JSON.stringify(figure))), first);
+  assert.equal(sceneOf({ ...figure, source: { id: 't', version: 2 } }), first);
+});
+
+test('sceneOf gives a new scene for other values or a changed template', () => {
+  const figure = { template: labelled('{a}'), values: { a: 3 } };
+  assert.deepEqual(textOf(sceneOf(figure)), ['3']);
+  assert.deepEqual(textOf(sceneOf({ ...figure, values: { a: 4 } })), ['4']);
+  assert.deepEqual(textOf(sceneOf({ ...figure, template: labelled('{a} cm') })), ['3 cm']);
+  figure.values.a = 5;
+  assert.deepEqual(textOf(sceneOf(figure)), ['5']);
 });
 
 test('an inherited name in a text is unknown, and values may not name inherited members', () => {

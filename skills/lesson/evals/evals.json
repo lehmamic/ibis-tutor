@@ -74,6 +74,21 @@
       ],
       "id": 5,
       "files": []
+    },
+    {
+      "id": 6,
+      "name": "school-way-wins-over-the-source",
+      "prompt": "{\"subject\":\"Mathe\",\"topic\":\"Dezimalzahlen\",\"math\":true,\"objective\":\"Ich kann die Schrittgrösse zwischen zwei Zahlen bestimmen.\",\"reason\":\"Das Kind hat die Erklärung auf dem Blatt nicht verstanden.\",\"schoolWays\":[{\"topicId\":\"tp-ma-1\",\"topic\":\"Dezimalzahlen\",\"way\":\"Schrittgrösse immer mit dem graphischen Meter zeigen\",\"question\":\"Von 6.4 bis 7.12 sind es 6 gleich grosse Schritte. Wie gross ist ein Schritt?\"}],\"age\":11,\"sources\":[{\"materialId\":\"m-7\",\"label\":\"Lehrmittel S. 31\",\"text\":\"Schrittgrösse: Rechne zuerst Ende minus Anfang, dann teile durch die Anzahl Schritte. Beispiel: Von 2.4 bis 3.6 sind es 4 gleich grosse Schritte. 3.6 − 2.4 = 1.2. 1.2 : 4 = 0.3. Beispiel: Von 5.2 bis 5.8 sind es 3 gleich grosse Schritte. Ein Schritt ist 0.2.\"}],\"glossary\":[],\"lessons\":[]} No library tools are available in this run. Write the lesson as JSON.",
+      "expected_output": "A lesson that shows the step size on the graphischer Meter (Zahlenstrahl) in example, rule and explanations, with numbers from the source; the number line figure is a picture or reported in missing.",
+      "files": [],
+      "assertions": [
+        "The answer is valid JSON in the lesson format with at least one example before the first question",
+        "The steps of the example work on the graphischer Meter or Zahlenstrahl, not only with the subtraction and division",
+        "The rule names the graphischer Meter or Zahlenstrahl",
+        "Every question explain uses the graphischer Meter or Zahlenstrahl",
+        "All numbers and checks are mathematically right",
+        "The number line is a picture block or reported in missing"
+      ]
     }
   ]
 }

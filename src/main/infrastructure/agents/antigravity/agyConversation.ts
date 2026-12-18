@@ -13,6 +13,7 @@ import { type AgyProblem, type AgyRuntime, startAgy } from './agyRun.ts';
 
 export type AgyConversation = {
   kind: ConversationKind;
+  kidId: string;
   instructions: string;
   folder: string;
   access: AgentAccess;
@@ -26,12 +27,13 @@ const STOPPED = 'Antigravity hat aufgehört.';
 const DEAD: AgentSession = { send: () => {}, cancel: () => {}, close: () => {} };
 
 export function converseWithAgy(job: AgyConversation, runtime: AgyRuntime): AgentSession {
-  const { kind, model, effort } = job;
-  const call = startAgentCall(ANTIGRAVITY, kind, { model, effort }, runtime.logger);
+  const { kind, kidId, folder, access, model, effort } = job;
+  const call = startAgentCall(ANTIGRAVITY, { kind, kidId, folder, access, model, effort }, runtime.logger);
   const onEvent = logLimit(call, job.onEvent);
   let stopped = false;
   let turnOpen = false;
   let stoppedByUs = false;
+  let answer = '';
   let turnStarted = Date.now();
   let quiet: ReturnType<typeof setTimeout> | undefined = undefined;
   const exit = (event: AgentEvent) => {
@@ -45,12 +47,15 @@ export function converseWithAgy(job: AgyConversation, runtime: AgyRuntime): Agen
   };
   const child = startAgy(job, runtime, call, {
     onEvent: (event) => {
+      if (event.type === 'text') answer += event.text;
       if (!stopped) onEvent(event);
     },
     onResult: (result) => {
       clearTimeout(quiet);
       turnOpen = false;
       if (stopped) return;
+      call.answered(result.ok ? answer : result.error);
+      answer = '';
       call.turn(result.ok, Date.now() - turnStarted);
       onEvent(
         result.ok
@@ -95,6 +100,7 @@ export function converseWithAgy(job: AgyConversation, runtime: AgyRuntime): Agen
       if (stopped) return;
       turnStarted = Date.now();
       turnOpen = true;
+      call.sent('prompt', text);
       watch();
       child.stdin.write(JSON.stringify({ event: 'user', message: { role: 'user', content: text } }) + '\n');
     },

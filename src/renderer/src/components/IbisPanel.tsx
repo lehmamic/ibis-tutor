@@ -1,11 +1,11 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 
+import { activeAgentOf, agentProblem } from '../lib/agentState.ts';
 import { pythonInstalling } from '../lib/toolsJob.ts';
 import { uploadFiles } from '../lib/uploadMaterial.ts';
 import { useTools } from '../lib/useTools.ts';
 import { SettingsCard } from '../pages/parents/parents.styled.tsx';
 import { goTo, ibis, ibisPageName, useIbisView, useKid } from '../store.tsx';
-import { CLAUDE_ABOUT, claudeProblem, ClaudeSetup, PYTHON_STILL_INSTALLING, WITHOUT_CLAUDE } from './ClaudeSetup.tsx';
 import {
   Bubble,
   Composer,
@@ -21,6 +21,7 @@ import { Icon, PencilLine, Send, TriangleAlert, Wrench, X } from './Icon.tsx';
 import { Modal } from './Modal.tsx';
 import { Ibis } from './Pictures.tsx';
 import { PlanForm } from './PlanForms.tsx';
+import { ABOUT_AGENTS, PYTHON_STILL_INSTALLING, ToolsSetup, WITHOUT_AGENT } from './ToolsSetup.tsx';
 import { Button, Muted, Notice, Row, Stack } from './ui.styled.tsx';
 
 const STATUS: Record<string, string> = {
@@ -43,15 +44,16 @@ export function IbisPanel({ page }: { page: string }) {
     setSetupOpen(false);
     void ibis.parentLogout();
   };
-  const problem = claudeProblem(tools);
+  const agent = activeAgentOf(tools);
+  const problem = agentProblem(agent);
   const installing = pythonInstalling(tools);
-  // Why: Ibis greets on open; when Claude Code becomes ready later, the panel is already open, so it greets now.
-  const claudeOk = tools?.claude.state === 'ready';
+  // Why: Ibis greets on open; when the agent becomes ready later, the panel is already open, so it greets now.
+  const agentOk = agent?.state === 'ready';
   const wasOk = useRef<boolean | null>(null);
   useEffect(() => {
-    if (claudeOk && wasOk.current === false && profile) void ibis.ibisOpen(profile.id, ibisPageName(page));
-    if (tools && tools.claude.state !== 'checking') wasOk.current = claudeOk;
-  }, [claudeOk, tools, profile, page]);
+    if (agentOk && wasOk.current === false && profile) void ibis.ibisOpen(profile.id, ibisPageName(page));
+    if (agent && agent.state !== 'checking') wasOk.current = agentOk;
+  }, [agentOk, agent, profile, page]);
   const list = useRef<HTMLDivElement>(null);
   const messages = view?.messages ?? [];
   const busy = view?.status === 'starting' || view?.status === 'thinking';
@@ -174,10 +176,10 @@ export function IbisPanel({ page }: { page: string }) {
       {setupOpen && (
         <Modal title="Ibis einrichten" onClose={closeSetup}>
           <Muted $small>
-            {CLAUDE_ABOUT} {WITHOUT_CLAUDE}
+            {ABOUT_AGENTS} {WITHOUT_AGENT}
           </Muted>
           <SettingsCard>
-            <ClaudeSetup />
+            <ToolsSetup only={agent?.id} />
           </SettingsCard>
           {!problem && (
             <Row>

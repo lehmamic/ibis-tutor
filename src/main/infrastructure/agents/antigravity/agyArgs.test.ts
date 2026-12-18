@@ -5,7 +5,7 @@ import type { AgentAccess } from '../../../application/abstractions/IAgent.ts';
 import { FILES_ACCESS, SKILLS_ACCESS } from '../../jobs/AgentWork.ts';
 import { agentFile, agyArgs, agySettings, agyTools, appServerConfig } from './agyArgs.ts';
 
-const APP_TOOLS = { url: 'http://127.0.0.1:7/mcp', token: 'secret' };
+const APP_TOOLS = { url: 'http://127.0.0.1:7/mcp', token: 'secret', callId: 'episode-1' };
 const FOLDERS = { workspace: '/e/workspace', settings: '/e/settings.json' };
 
 test('each job kind gets at most read_file, and finish only with a schema', () => {

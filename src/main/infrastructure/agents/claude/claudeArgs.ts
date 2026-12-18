@@ -1,6 +1,6 @@
 import type { AgentAccess, AppToolAccess } from '../../../application/abstractions/IAgent.ts';
 import { grantedAppTools, grantsScripts } from '../shared/appTools.ts';
-import { scriptsNote } from '../shared/scriptsNote.ts';
+import { withScriptsNote } from '../shared/scriptsNote.ts';
 import { skillStoreDir } from '../skillStore.ts';
 
 export const WEB_TOOLS = ['WebSearch', 'WebFetch'];
@@ -90,7 +90,7 @@ export function commonArgs(
   guardShell(tools);
   return [
     '--system-prompt',
-    scripts && !web ? `${instructions}\n\n${scriptsNote(folder)}` : instructions,
+    withScriptsNote(instructions, folder, scripts && !web),
     '--tools',
     tools.join(','),
     ...(allowed.length ? ['--allowedTools', allowed.join(',')] : []),

@@ -11,9 +11,11 @@ export type ElectronLogOptions = { folder: string; debug: boolean; redactor: Log
 
 export class ElectronLogLogger implements ILogger {
   readonly #redactor: LogRedactor;
+  readonly #debug: boolean;
 
   constructor(options: ElectronLogOptions) {
     this.#redactor = options.redactor;
+    this.#debug = options.debug;
     const level = options.debug ? 'debug' : 'info';
     const file = log.transports.file;
     file.level = level;
@@ -53,7 +55,7 @@ export class ElectronLogLogger implements ILogger {
   }
 
   debug(area: LogArea, event: string, fields?: LogFields): void {
-    this.#write('debug', area, event, fields);
+    if (this.#debug) this.#write('debug', area, event, fields);
   }
 
   info(area: LogArea, event: string, fields?: LogFields): void {

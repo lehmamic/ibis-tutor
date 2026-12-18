@@ -22,6 +22,17 @@ const write = async (file: string, content: unknown) => {
   await fs.writeFile(file, typeof content === 'string' ? content : JSON.stringify(content));
 };
 
+const OFF = { id: 'antigravity', enabled: false };
+
+test('settings: an old file that only knows Claude keeps Claude first; a new agent is off', async () => {
+  await write(path.join(home, 'settings.json'), {
+    mode: 'kids',
+    agents: [{ id: 'claude', enabled: true, model: 'opus' }],
+  });
+  await settings.loadSettings();
+  assert.deepEqual(settings.agents(), [{ id: 'claude', enabled: true, model: 'opus' }, OFF]);
+});
+
 test('settings: broken or unknown values are left out, never a crash', async () => {
   assert.deepEqual(settings.cleanSettings(null), {});
   assert.deepEqual(settings.cleanSettings({ mode: 'admin', model: 'rm -rf /', theme: 'pink' }), {});
@@ -32,12 +43,12 @@ test('settings: broken or unknown values are left out, never a crash', async () 
   assert.deepEqual(settings.cleanSettings({ weekStart: 0 }), { weekStart: 0 });
   assert.deepEqual(settings.cleanSettings({ mode: 'adults', model: 'claude-sonnet-5-5' }), { mode: 'adults' });
   assert.deepEqual(settings.cleanSettings({ agents: [{ id: 'claude', model: 'claude-sonnet-5-5' }, { id: 'x' }] }), {
-    agents: [{ id: 'claude', enabled: true, model: 'claude-sonnet-5-5' }],
+    agents: [{ id: 'claude', enabled: true, model: 'claude-sonnet-5-5' }, OFF],
   });
   await write(path.join(home, 'settings.json'), '{ broken');
   assert.deepEqual(await settings.loadSettings(), {});
   assert.equal(settings.mode(), null);
-  assert.deepEqual(settings.agents(), [{ id: 'claude', enabled: true }]);
+  assert.deepEqual(settings.agents(), [{ id: 'claude', enabled: true }, OFF]);
   assert.equal(settings.theme(), 'system');
   assert.equal(settings.weekStart(), 1);
 });
@@ -61,7 +72,7 @@ test('settings: saving keeps fields a newer version wrote, the agents count for 
   assert.deepEqual(file, {
     mode: 'kids',
     future: 1,
-    agents: [{ id: 'claude', enabled: true, model: 'opus', effort: 'normal' }],
+    agents: [{ id: 'claude', enabled: true, model: 'opus', effort: 'normal' }, OFF],
   });
   assert.deepEqual(claudeCall(), { model: 'opus', effort: 'medium' });
   assert.equal(settings.isAdults(), false);
@@ -266,7 +277,7 @@ test('settings: two saves at the same time both end up in the file', async () =>
   const agents = [{ id: 'claude' as const, enabled: true, model: 'opus' }];
   await Promise.all([settings.saveSettings({ theme: 'dark' }), settings.saveSettings({ agents })]);
   const file = JSON.parse(await fs.readFile(path.join(home, 'settings.json'), 'utf8'));
-  assert.deepEqual({ theme: file.theme, agents: file.agents }, { theme: 'dark', agents });
+  assert.deepEqual({ theme: file.theme, agents: file.agents }, { theme: 'dark', agents: [...agents, OFF] });
 });
 
 test('settings: saving the update settings keeps unknown fields a newer version wrote inside «updates»', async () => {

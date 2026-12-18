@@ -56,7 +56,7 @@ What the child says about a **Thema**: «kann ich», «unsicher» or «neu», wi
 The name of a kind of mistake on one wrong answer. In maths it comes only from the **Diagnose** (a fixed list, such as «Übertrag» or «Stellenwert»); in other subjects it is the tag the check gave. A form mistake (œ, Leerschlag, Satzzeichen, Grossbuchstabe) is no **Fehler-Etikett** for a **Stolperstein**.
 
 **Diagnose** (`diagnosis`):
-What Ibis found out about one wrong maths answer: a **Fehler-Etikett**, the **Fehlschritt** and the smallest correction.
+What Ibis found out about one wrong maths answer: a **Fehler-Etikett**, the **Fehlschritt**, the smallest correction and a short text for the child (`kidText`). Without that text the child reads a fixed one per **Fehler-Etikett**.
 
 **Fehlschritt** (`wrong step`):
 The first step of a calculation that is not right.
@@ -77,7 +77,14 @@ Ibis' own notes about its conversations with the child.
 The subject words the child uses correctly, with a short explanation. Vocabulary of a language is not in it. The child reads it sorted on its own page per **Fach** and can print it.
 
 **Notiz** (`note`):
-A preference about how the child learns, from Ibis or the parents.
+A preference about how the child learns, from Ibis or the parents, or a **Rückmeldung zum Blatt** from the child.
+
+**Rückmeldung zum Blatt** (`sheet feedback`):
+What did not fit on a checked worksheet, for one task or the whole sheet: another way than at school, looks different, too hard, too easy or unclear, with free text and an optional photo. It is a **Notiz** at the **Thema**; the child changes and deletes it there.
+_Avoid_: Feedback (that is a report about the app)
+
+**Lösungsweg der Schule** (`school way`):
+How the child solves a kind of task at school, in its own words. It comes from a **Rückmeldung zum Blatt** and decides the method of every explanation, before the source and the maths skill; the result must still be right.
 
 ## Material and sources
 
@@ -249,11 +256,17 @@ _Avoid_: Stufe
 ## Agents
 
 **Agent** (`agent`):
-A program that does Ibis' work: conversations and jobs. For now only Claude (Claude Code); the adapter for Antigravity (`agy`) exists but cannot be chosen yet. The parents choose model and **Aufwand** per agent in the settings (`settings.json`, `agents`).
+A program that does Ibis' work: conversations and jobs. Known are Claude (Claude Code) and Antigravity; Ibis works only with one that has an adapter (`runnable`), for now Claude; the adapter for Antigravity (`agy`) exists but is not connected yet. The parents choose model and **Aufwand** per agent in the settings (`settings.json`, `agents`).
 _Avoid_: model, provider
 
 **Standard-Agent** (`defaultAgent`):
-The first enabled **Agent** in the list. The order of the list is the priority.
+The first enabled **Agent** in the list that has an adapter. The order of the list is the priority.
+
+**Active agent** (`active`):
+The **Agent** Ibis works with right now: the first enabled one that has an adapter and is ready, else the **Standard-Agent**.
+
+**Agent state** (`AgentState`):
+What the setup found: `missing`, `tooOld`, `loggedOut` or `ready`. A state is not an error.
 
 **Aufwand** (`effort`):
 How much an **Agent** thinks per call: `low`, `normal` or `high`; without one each job keeps its own. The agent's adapter translates it (Claude: `normal` → `medium`).
@@ -281,7 +294,7 @@ The module of the app that runs Ibis' talks and practices (`application/conversa
 _Avoid_: Session, Chat
 
 **Episode** (`episode`):
-One short conversation with the agent inside the **Gespräch**: a talk, a practice or a job call. A talk or practice runs as one session of `IAgent.converse`, a job call as one `IAgent.ask`. Antigravity runs each one in an episode folder of its own that is removed at the end (ADR-033).
+One short conversation with the agent inside the **Gespräch**: a talk, a practice or a job call. A talk or practice runs as one session of `IAgent.converse`, a job call as one `IAgent.ask`. Antigravity runs each one in an episode folder of its own that is removed at the end (ADR-034).
 
 **Auftrag** (`agent order`):
 What one use case tells the agent (`AgentOrder`; sent with `IAgent.ask` or as the first message of a session): its role, task, rules and answer format, in plain words without the name of an agent. The use case builds it from the rules of the domain.

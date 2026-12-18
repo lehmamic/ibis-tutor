@@ -7,12 +7,14 @@ import path from 'node:path';
 import { PassThrough } from 'node:stream';
 import { test } from 'node:test';
 
+import { MemoryLogger } from '../../../../test/fakes/MemoryLogger.ts';
 import { useTempIbisHome } from '../../../../test/helpers/tempIbisHome.ts';
-import type { MathPython } from '../setup/tools.ts';
+import type { MathPython } from '../setup/PythonSetup.ts';
 
 await useTempIbisHome('ibis-skill-scripts-');
 const { kidFolder } = await import('../persistence/storage.ts');
 const { MAX_IMAGE_BYTES, NOT_AVAILABLE, SANDBOX_EXEC, SandboxSkillScripts } = await import('./SandboxSkillScripts.ts');
+const { inToolTrace, newToolTrace } = await import('../system/toolTrace.ts');
 const { TRUNCATED } = await import('./CappedOutput.ts');
 const { SANDBOX_PROFILE } = await import('./sandboxProfile.ts');
 
@@ -50,7 +52,10 @@ function shellAs(script: string, started: Started[] = []) {
   };
 }
 
-async function fakeRunner(script: string, over: { timeLimitMs?: number; outputLimit?: number } = {}) {
+async function fakeRunner(
+  script: string,
+  over: { timeLimitMs?: number; outputLimit?: number; logger?: MemoryLogger } = {},
+) {
   const root = await skills();
   const started: Started[] = [];
   const runner = new SandboxSkillScripts({
@@ -221,6 +226,43 @@ test('a refused script or a NUL byte starts nothing', async () => {
   await assert.rejects(runner.run({ ...order(), skill: '..' }), /Script refused/);
   await assert.rejects(runner.run(order(['a\0b'])), /Script refused/);
   assert.equal(started.length, 0);
+});
+
+test('a run is logged with its result and the id of its call, never with its arguments or output', async () => {
+  const logger = new MemoryLogger();
+  const { runner } = await fakeRunner('printf MARKER; exit 1', { logger });
+  await inToolTrace(newToolTrace('call-1'), () => runner.run(order(['MARKER', 'x'])));
+  const [{ level, event, fields }] = logger.entries;
+  const { durationMs, ...rest } = fields!;
+  assert.deepEqual([level, event], ['info', 'script.finished']);
+  assert.deepEqual(rest, {
+    correlationId: 'call-1',
+    skill: 'maths',
+    script: 'probe.py',
+    args: 2,
+    exitCode: 1,
+    timedOut: false,
+    stdoutBytes: 6,
+    stderrBytes: 0,
+    files: 0,
+    images: 0,
+  });
+  assert.equal(typeof durationMs, 'number');
+  assert.ok(!JSON.stringify(logger.entries).includes('MARKER'));
+});
+
+test('a timeout and a refused script are warnings', async () => {
+  const logger = new MemoryLogger();
+  const { runner } = await fakeRunner('sleep 5', { logger, timeLimitMs: 100 });
+  await runner.run(order());
+  await assert.rejects(runner.run({ ...order(), script: 'Hund Bello.py' }), /Script refused/);
+  assert.deepEqual(
+    logger.at('warn').map((e) => [e.event, e.fields!.script, e.fields!.timedOut]),
+    [
+      ['script.finished', 'probe.py', true],
+      ['script.failed', 'invalid', undefined],
+    ],
+  );
 });
 
 function realPython(): MathPython | null {

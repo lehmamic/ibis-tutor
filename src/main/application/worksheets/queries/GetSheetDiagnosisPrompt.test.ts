@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { feedbackNote, STEP_WAY } from '../../../../../test/fakes/sheetFeedback.ts';
 import { subject } from '../../../../../test/fakes/subjects.ts';
 import { MATH_READ, MATH_SHEET, worksheetMediator, wrongMathSheet } from '../../../../../test/fakes/worksheets.ts';
 import type { WorksheetRecord } from '../../../domain/worksheets/types.ts';
@@ -56,4 +57,10 @@ test('there is nothing to diagnose on an open, a diagnosed, a right, an unsure o
   const unsure = { items: [{ n: 1, read: '35', unsure: true }] };
   assert.equal(await (await checked({}, unsure)).ask(), null);
   assert.equal(await (await checked({ subject: 'fr' })).ask(), null);
+});
+
+test('the diagnosis gets the ways from school of the subject', async () => {
+  const { w, ask } = await checked();
+  w.workspace.notes.files.set(KID, [feedbackNote({ subject: 'ma' }), feedbackNote({ id: 'n-2', subject: 'fr' })]);
+  assert.deepEqual((await ask())?.schoolWays, [{ way: STEP_WAY }]);
 });

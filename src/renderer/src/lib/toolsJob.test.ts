@@ -5,10 +5,11 @@ import { type ToolsJob, type ToolsView } from '../../../shared/views/setup.ts';
 import { pythonInstalling } from './toolsJob.ts';
 
 const view = (job: ToolsJob | null): ToolsView => ({
-  claude: { state: 'ready' },
+  agents: [],
+  active: 'claude',
+  proposed: 'claude',
   python: { state: 'noPackages', version: '3.12' },
   job,
-  installCommand: '',
   terminal: false,
 });
 

@@ -18,7 +18,7 @@ test('«Nochmals» starts the same practice again, and the end screen carries th
   assert.equal(view.subject?.name, 'Französisch');
   assert.equal(view.summary, undefined);
   p.finish();
-  assert.equal(practiceView(p, subject, 'Gut geübt.').summary, 'Gut geübt.');
+  assert.equal(practiceView(p, subject, { summary: 'Gut geübt.' }).summary, 'Gut geübt.');
 });
 
 test('without a saved start «Nochmals» falls back to the step, else one topic, else the goal, else the subject', () => {
@@ -105,4 +105,18 @@ test('a right answer with a small form slip shows the note and the diff, never i
   exam.answer('la soeur');
   const hidden = practiceView(exam, undefined).task!;
   assert.deepEqual([hidden.note, hidden.diff], [undefined, undefined]);
+});
+
+test('the way from school shows once the task is over, never in a test', () => {
+  const schoolWay = () => 'Mit dem Zahlenstrahl.';
+  const way = (p: Practice) => practiceView(p, undefined, { schoolWay }).task?.schoolWay;
+  const learn = withIbis('learn');
+  learn.put(word);
+  assert.equal(way(learn), undefined);
+  learn.answer('la mère');
+  assert.equal(way(learn), 'Mit dem Zahlenstrahl.');
+  const exam = withIbis('test');
+  exam.put(word);
+  exam.answer('la mère');
+  assert.equal(way(exam), undefined);
 });

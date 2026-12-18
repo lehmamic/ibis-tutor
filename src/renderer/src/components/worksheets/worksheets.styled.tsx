@@ -333,3 +333,82 @@ export const PickerInput = styled.input`
   height: 0;
   opacity: 0;
 `;
+
+export const PickerLabel = styled.label`
+  position: relative;
+  align-self: flex-start;
+  border-radius: var(--btn-radius);
+  &:focus-within {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+`;
+
+export const SummaryLines = styled.dl`
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  dt {
+    font-weight: 600;
+  }
+  dd {
+    margin: 0;
+  }
+`;
+
+export const Reasons = styled.fieldset`
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  legend {
+    padding: 0;
+    margin-bottom: var(--space-2);
+    font-weight: 600;
+  }
+`;
+
+export const Reason = styled.label`
+  display: flex;
+  align-items: center;
+  gap: var(--space-2-5);
+  min-height: var(--control-h);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--sheet-raised);
+  cursor: pointer;
+  &:has(input:checked) {
+    border-color: var(--blue);
+    background: var(--blue-soft);
+  }
+  input {
+    flex: none;
+    width: auto;
+    margin: 0;
+    accent-color: var(--blue);
+  }
+`;
+
+export const FeedbackEntries = styled.ul`
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  li {
+    display: flex;
+    gap: var(--space-3);
+    justify-content: space-between;
+    padding: var(--space-3) 0;
+  }
+  li + li {
+    border-top: 1px solid var(--line);
+  }
+  li > div:first-child {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+`;

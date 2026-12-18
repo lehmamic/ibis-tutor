@@ -45,7 +45,7 @@ For every Markdown document an agent writes or changes here.
 - Create or change an own skill in `skills/` (`companion`, `practice-session`, `material`, `worksheet-check`, `representations`, `teach-in-ibis`, `source-search`, `lesson`, and new ones) only with the skill `skill-creator`: write the text with it, create and run evals, word the `description` so the skill loads at the right time.
   - Why: a skill steers Ibis in every conversation with the child, so it is checked with evals the way code is checked with tests.
 - Jobs and conversations reach the agent only through `IAgent` (ADR-027); only `src/main/infrastructure/agents/` starts agent processes and knows an agent's tool names and arguments.
-- Antigravity (`agy`, at least 1.6.0) runs only inside the app's sandbox and in a throwaway home per call, without the web (ADR 033; `src/main/infrastructure/agents/antigravity/`). It is not connected yet. Never print or copy its login files (`agents/antigravity` in the configuration folder of the app).
+- Antigravity (`agy`, at least 1.6.0) runs only inside the app's sandbox and in a throwaway home per call, without the web (ADR 034; `src/main/infrastructure/agents/antigravity/`). It is not connected yet. Never print or copy its login files (`agents/antigravity` in the configuration folder of the app).
 - Every agent adapter passes the contract tests in `src/main/infrastructure/agents/agentContract.test.ts`.
 - Every Claude call runs with `--setting-sources project` and `--strict-mcp-config`: no skills, plugins, hooks, MCP servers or `CLAUDE.md` from the computer.
 - File tools (`Read`, `Glob`, `Grep` …) go only into `--tools`, never into `--allowedTools`: a call reads only its working folder and the folders opened with `--add-dir` (skill store).
@@ -75,7 +75,7 @@ For every Markdown document an agent writes or changes here.
 
 - Log only through `ILogger` (`debug|info|warn|error`, area, event key, plain fields). No `console.*` in `src/main`.
 - A swallowed error logs a `warn` or has a `// Why silent:` comment.
-- Never log the child's content, names or raw kid ids.
+- Never log the child's content, names or raw kid ids. The only exception is the field `content` at debug level (ADR-033).
 - Details: [`docs/architecture.md`](docs/architecture.md#logging).
 
 ## UI

@@ -12,6 +12,7 @@ import type { ILearningStateRepository } from '../abstractions/ILearningStateRep
 import type { ILessonRepository } from '../abstractions/ILessonRepository.ts';
 import type { IMaterialRepository } from '../abstractions/IMaterialRepository.ts';
 import type { IMaterialStore } from '../abstractions/IMaterialStore.ts';
+import type { INoteRepository } from '../abstractions/INoteRepository.ts';
 import type { IProfileRepository } from '../abstractions/IProfileRepository.ts';
 import type { IReferenceRepository } from '../abstractions/IReferenceRepository.ts';
 import type { IRepresentationLibrary } from '../abstractions/IRepresentationLibrary.ts';
@@ -41,6 +42,7 @@ export type JobDeps = {
   sessions: Pick<ISessionRepository, 'recent'>;
   learning: Pick<ILearningStateRepository, 'read'>;
   methods: MethodToolbox;
+  notes: Pick<INoteRepository, 'read'>;
   sources: ISourceNotesRepository;
   lessons: ILessonRepository;
   references: IReferenceRepository;

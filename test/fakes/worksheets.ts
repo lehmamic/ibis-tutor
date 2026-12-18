@@ -15,6 +15,10 @@ import {
   AddWorksheetPhotosCommandHandler,
 } from '../../src/main/application/worksheets/commands/AddWorksheetPhotos.ts';
 import {
+  ChangeSheetFeedbackCommand,
+  ChangeSheetFeedbackCommandHandler,
+} from '../../src/main/application/worksheets/commands/ChangeSheetFeedback.ts';
+import {
   ClarifyWorksheetItemCommand,
   ClarifyWorksheetItemCommandHandler,
 } from '../../src/main/application/worksheets/commands/ClarifyWorksheetItem.ts';
@@ -35,6 +39,10 @@ import {
   FailWorksheetCheckCommandHandler,
 } from '../../src/main/application/worksheets/commands/FailWorksheetCheck.ts';
 import {
+  GiveSheetFeedbackCommand,
+  GiveSheetFeedbackCommandHandler,
+} from '../../src/main/application/worksheets/commands/GiveSheetFeedback.ts';
+import {
   OpenWorksheetCommand,
   OpenWorksheetCommandHandler,
 } from '../../src/main/application/worksheets/commands/OpenWorksheet.ts';
@@ -46,6 +54,10 @@ import {
   RecordWorksheetCheckCommand,
   RecordWorksheetCheckCommandHandler,
 } from '../../src/main/application/worksheets/commands/RecordWorksheetCheck.ts';
+import {
+  RemoveSheetFeedbackCommand,
+  RemoveSheetFeedbackCommandHandler,
+} from '../../src/main/application/worksheets/commands/RemoveSheetFeedback.ts';
 import {
   RemoveWorksheetCommand,
   RemoveWorksheetCommandHandler,
@@ -66,6 +78,10 @@ import {
   GetWorksheetResultQuery,
   GetWorksheetResultQueryHandler,
 } from '../../src/main/application/worksheets/queries/GetWorksheetResult.ts';
+import {
+  ListSheetFeedbackQuery,
+  ListSheetFeedbackQueryHandler,
+} from '../../src/main/application/worksheets/queries/ListSheetFeedback.ts';
 import type { WorksheetDeps } from '../../src/main/application/worksheets/WorksheetDeps.ts';
 import type { Task } from '../../src/main/domain/content/types.ts';
 import type { DomainEvent } from '../../src/main/domain/DomainEvent.ts';
@@ -254,6 +270,8 @@ export function worksheetWorld(w: ReturnType<typeof practiceWorld>, afterCommit:
     methods: testMethods,
     ratings: w.ratings,
     records: w.workspace.records,
+    notes: w.workspace.notes,
+    material: w.material,
     missions: w.workspace.missions,
     materials: w.content.materials,
     sessions: w.sessions,
@@ -302,6 +320,10 @@ export function worksheetMediator() {
       register(CorrectWorksheetReadingCommand, new CorrectWorksheetReadingCommandHandler(ws.worksheetDeps)),
       register(GetWorksheetResultQuery, new GetWorksheetResultQueryHandler(ws.worksheetDeps)),
       register(OpenWorksheetCommand, new OpenWorksheetCommandHandler(ws.worksheetDeps)),
+      register(ChangeSheetFeedbackCommand, new ChangeSheetFeedbackCommandHandler(ws.worksheetDeps)),
+      register(GiveSheetFeedbackCommand, new GiveSheetFeedbackCommandHandler(ws.worksheetDeps)),
+      register(RemoveSheetFeedbackCommand, new RemoveSheetFeedbackCommandHandler(ws.worksheetDeps)),
+      register(ListSheetFeedbackQuery, new ListSheetFeedbackQueryHandler(ws.worksheetDeps)),
       register(FailWorksheetCheckCommand, new FailWorksheetCheckCommandHandler(ws.worksheetDeps)),
     ],
     standardBehaviors({
@@ -317,6 +339,8 @@ export function worksheetMediator() {
         w.sessions,
         w.progress,
         w.learning,
+        w.workspace.notes,
+        w.material,
         w.content.repository,
         w.jobs,
         ws.files,

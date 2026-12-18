@@ -6,6 +6,7 @@ import type { ILearningRecordRepository } from '../abstractions/ILearningRecordR
 import type { ILearningStateRepository } from '../abstractions/ILearningStateRepository.ts';
 import type { IMaterialRepository } from '../abstractions/IMaterialRepository.ts';
 import type { IMissionRepository } from '../abstractions/IMissionRepository.ts';
+import type { INoteRepository } from '../abstractions/INoteRepository.ts';
 import type { IPlanSettings } from '../abstractions/IPlanSettings.ts';
 import type { IPracticeRecord } from '../abstractions/IPracticeRecord.ts';
 import type { IProgressRepository } from '../abstractions/IProgressRepository.ts';
@@ -27,6 +28,7 @@ export type PracticeDeps = {
   subjects: ISubjectRepository;
   ratings: ISelfRatingRepository;
   records: Pick<ILearningRecordRepository, 'read'>;
+  notes: Pick<INoteRepository, 'read'>;
   missions: Pick<IMissionRepository, 'read'>;
   materials: Pick<IMaterialRepository, 'list'>;
   jobs: Pick<IJobRepository, 'readAll'>;

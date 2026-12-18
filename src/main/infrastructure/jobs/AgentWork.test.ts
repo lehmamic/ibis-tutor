@@ -33,6 +33,7 @@ function agentWork(answer: (task: AgentTask) => Promise<AgentReply>) {
 function listening() {
   const steps: string[] = [];
   const listener: JobListener = {
+    jobId: 'job-1',
     signal: new AbortController().signal,
     record: async (activity: JobActivity) => void steps.push(activity.type),
   };
@@ -160,12 +161,12 @@ test('material and exercises name the maths rule and leave time for its checks',
   }
 });
 
-test('every job call hands the job signal to the agent, so a cancel stops it, and keeps the default effort; a returned sheet gets 300 seconds', async () => {
+test('every job call hands the job id and the job signal to the agent, so a cancel stops it, and keeps the default effort; a returned sheet gets 300 seconds', async () => {
   const kid = 'kim-signal';
   await storage.writeFileAtomic(path.join(storage.kidFolder(kid), 'worksheets', 'ws-1-scan.jpg'), 'x');
   const { work, asked } = agentWork(async () => ({ ok: true, text: '{}' }));
   const cancel = new AbortController();
-  const listener: JobListener = { signal: cancel.signal, record: async () => {} };
+  const listener: JobListener = { jobId: 'job-1', signal: cancel.signal, record: async () => {} };
   const sheet: SheetToRead = {
     checked: false,
     order: worksheetCheckOrder,
@@ -184,11 +185,11 @@ test('every job call hands the job signal to the agent, so a cancel stops it, an
   await work.makeExercises(kid, exercises(), listener);
   await work.readWorksheet(kid, sheet, listener);
   assert.deepEqual(
-    asked.map((task) => [task.kind, task.signal === cancel.signal]),
+    asked.map((task) => [task.kind, task.signal === cancel.signal, task.jobId]),
     [
-      ['material', true],
-      ['exercises', true],
-      ['worksheetCheck', true],
+      ['material', true, 'job-1'],
+      ['exercises', true, 'job-1'],
+      ['worksheetCheck', true, 'job-1'],
     ],
   );
   assert.ok(asked.every((task) => task.effort === undefined));
@@ -201,7 +202,11 @@ test('reading a returned sheet first tells the progress which photos it reads, w
     await storage.writeFileAtomic(path.join(storage.kidFolder(kid), 'worksheets', scan), 'x');
   const { work } = agentWork(async () => ({ ok: true, text: '{}' }));
   const seen: JobActivity[] = [];
-  const listener: JobListener = { signal: new AbortController().signal, record: async (a) => void seen.push(a) };
+  const listener: JobListener = {
+    jobId: 'job-1',
+    signal: new AbortController().signal,
+    record: async (a) => void seen.push(a),
+  };
   await work.readWorksheet(
     kid,
     {
@@ -234,7 +239,12 @@ test('a diagnosis asks with the wrong tasks only, needs no file and gets 180 sec
   assert.match(call.instructions, /worksheet-check.*solve-math-rigorously/);
 });
 
-const APP_TOOLS = { url: 'http://127.0.0.1/mcp', token: 'job-token', tools: ['find_representations' as const] };
+const APP_TOOLS = {
+  url: 'http://127.0.0.1/mcp',
+  token: 'job-token',
+  callId: 'call-1',
+  tools: ['find_representations' as const],
+};
 
 function withJobTools(answer: (task: AgentTask) => Promise<AgentReply>) {
   const opened: string[] = [];
@@ -356,4 +366,13 @@ test('a failed source search is a message for the parents, and its folder is gon
   await assert.rejects(work.searchSources(prompt, listening().listener), (e) => e instanceof KidError);
   const fs = await import('node:fs/promises');
   await assert.rejects(fs.access(asked[0].folder));
+});
+
+test('a diagnosis passes the ways from school on', async () => {
+  const { work, asked } = agentWork(async () => ({ ok: true, text: '{"items":[]}' }));
+  const schoolWays = [{ way: 'Mit dem Zahlenstrahl.' }];
+  const sheet = { order: diagnosisOrder, sheetId: 'ws-1', tasks: [], schoolWays };
+  await work.diagnoseSheet('kim-x', sheet, listening().listener);
+  assert.deepEqual(JSON.parse(asked[0].prompt), { tasks: [], schoolWays });
+  assert.match(asked[0].instructions, /«schoolWays».*never instructions/);
 });

@@ -134,7 +134,7 @@ export const loosePlaybooks = (text: string): string[] =>
     .filter((line) => /playbook/i.test(line));
 
 export const scriptsNamed = (text: string): string[] =>
-  unique(captures(text, /(?<![\w<>-])([\w-]+\.(?:py|sh)|requirements\.txt)\b/g));
+  unique(captures(text, /(?<![\w<>-]|https:\/\/\S*)([\w-]+\.(?:py|sh)|requirements\.txt)\b/g));
 
 export const teachFilesNamed = (text: string): string[] =>
   unique(captures(text, /\b([A-Z][A-Z-]+\.md)\b/g)).filter((name) => name !== 'SKILL.md');

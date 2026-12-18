@@ -12,7 +12,7 @@ import type { CallFailure } from '../shared/agentFailure.ts';
 import { ERROR_CHARS, spawnCodeOf, type SpawnError, startError } from '../shared/agentProcess.ts';
 import { lineReader } from '../shared/streamLines.ts';
 import { skillStoreDir } from '../skillStore.ts';
-import { agyArgs, type AgyEffort } from './agyArgs.ts';
+import { agyArgs, type AgyEffort, withNotes } from './agyArgs.ts';
 import { openEpisode, removeEpisode, sweepEpisodes } from './agyEpisode.ts';
 import { agyEventReader, type AgyResult } from './agyEvents.ts';
 import { agyFailure, redact } from './agyFailure.ts';
@@ -144,6 +144,8 @@ export function startAgy(
       detached: true,
       env: environment(episode.home, episode.tmp),
     });
+    call.sent('instructions', withNotes(order.instructions, access, kid ?? order.folder));
+    if (prompt !== undefined) call.sent('prompt', prompt);
     const readsLogin = loginGuard(login, episode.home, cwd);
     let stderr = '';
     let output = '';
