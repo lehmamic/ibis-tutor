@@ -56,7 +56,7 @@ What the child says about a **Thema**: «kann ich», «unsicher» or «neu», wi
 The name of a kind of mistake on one wrong answer. In maths it comes only from the **Diagnose** (a fixed list, such as «Übertrag» or «Stellenwert»); in other subjects it is the tag the check gave. A form mistake (œ, Leerschlag, Satzzeichen, Grossbuchstabe) is no **Fehler-Etikett** for a **Stolperstein**.
 
 **Diagnose** (`diagnosis`):
-What Ibis found out about one wrong maths answer: a **Fehler-Etikett**, the **Fehlschritt** and the smallest correction.
+What Ibis found out about one wrong maths answer: a **Fehler-Etikett**, the **Fehlschritt**, the smallest correction and a short text for the child (`kidText`). Without that text the child reads a fixed one per **Fehler-Etikett**.
 
 **Fehlschritt** (`wrong step`):
 The first step of a calculation that is not right.
@@ -77,7 +77,14 @@ Ibis' own notes about its conversations with the child.
 The subject words the child uses correctly, with a short explanation. Vocabulary of a language is not in it. The child reads it sorted on its own page per **Fach** and can print it.
 
 **Notiz** (`note`):
-A preference about how the child learns, from Ibis or the parents.
+A preference about how the child learns, from Ibis or the parents, or a **Rückmeldung zum Blatt** from the child.
+
+**Rückmeldung zum Blatt** (`sheet feedback`):
+What did not fit on a checked worksheet, for one task or the whole sheet: another way than at school, looks different, too hard, too easy or unclear, with free text and an optional photo. It is a **Notiz** at the **Thema**; the child changes and deletes it there.
+_Avoid_: Feedback (that is a report about the app)
+
+**Lösungsweg der Schule** (`school way`):
+How the child solves a kind of task at school, in its own words. It comes from a **Rückmeldung zum Blatt** and decides the method of every explanation, before the source and the maths skill; the result must still be right.
 
 ## Material and sources
 

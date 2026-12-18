@@ -6,12 +6,19 @@ import { JOB_NOT_FOUND } from '../../../domain/material/messages.ts';
 import type { IAgentWording } from '../../abstractions/IAgentWording.ts';
 import type { LessonPrompt } from '../../abstractions/IAgentWork.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
-import { answerInSkillFormat, KID_READS_GERMAN, LEARNER, NO_PRIVATE_DETAILS } from '../../content/orderRules.ts';
+import {
+  answerInSkillFormat,
+  KID_READS_GERMAN,
+  LEARNER,
+  NO_PRIVATE_DETAILS,
+  SCHOOL_WAY_RULE,
+} from '../../content/orderRules.ts';
 import { JOB_ID } from '../../jobs/jobSchemas.ts';
 import { kidId } from '../../schemas.ts';
 import type { LessonDeps } from '../LessonDeps.ts';
 import { lessonPlace } from '../lessonPlace.ts';
 import { promptSources } from '../promptSources.ts';
+import { schoolWaysFor } from '../schoolWaysFor.ts';
 
 export const lessonOrder = (w: IAgentWording): string =>
   `You write one lesson (Lektion) for a learning app for ${LEARNER}. Use the skill «${w.skill('lesson')}». ` +
@@ -21,6 +28,8 @@ export const lessonOrder = (w: IAgentWording): string =>
   'When a block you need does not exist, report it in «missing» instead of building something of your own. ' +
   `In maths follow «${w.skill('solve-math-rigorously')}» (mode lesson for the structure, primary-school for the language) and give every example and question its «check». ` +
   'For a figure search the library with find_representations and use an approved template; check a picture with draw_representation. ' +
+  SCHOOL_WAY_RULE +
+  '«schoolWayPhotos» show this way in the notebook of the kid (read them with Read). ' +
   `${KID_READS_GERMAN} ${answerInSkillFormat(w)} ` +
   NO_PRIVATE_DETAILS;
 
@@ -42,13 +51,14 @@ export class GetLessonPromptQueryHandler implements RequestHandler<Input, Lesson
     const job = await this.deps.jobs.read(kidId, jobId);
     if (job?.kind !== 'lesson' || !job.lesson) throw new KidError(NO_LESSON_JOB);
     const place = await lessonPlace(this.deps, kidId, job.topicId);
-    const [sources, glossary, book, missions, goals, profile] = await Promise.all([
+    const [sources, glossary, book, missions, goals, profile, ways] = await Promise.all([
       promptSources(this.deps, kidId, place),
       this.deps.glossary.read(kidId),
       this.deps.lessons.read(kidId),
       this.deps.missions.read(kidId),
       this.deps.goals.read(kidId),
       this.deps.profiles.read(kidId),
+      schoolWaysFor(this.deps, kidId, place),
     ]);
     const { request } = job.lesson;
     const mission = missions.forSubject(place.subject.id)?.why;
@@ -65,6 +75,7 @@ export class GetLessonPromptQueryHandler implements RequestHandler<Input, Lesson
       objective: request.objective,
       ...(request.focus ? { focus: request.focus } : {}),
       reason: request.reason,
+      ...ways,
       objectives: place.topic.objectives ?? [],
       ...(mission ? { mission } : {}),
       ...(exam ? { nextExam: { title: exam.title, date: exam.date } } : {}),

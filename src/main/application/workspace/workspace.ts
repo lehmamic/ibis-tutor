@@ -2,6 +2,8 @@ import type { SubjectWorkspace, WorkspaceGap, WorkspaceSource } from '../../../s
 import type { Subject } from '../../domain/kids/types.ts';
 import type { WebFind } from '../../domain/material/types.ts';
 import { RuleError } from '../../domain/RuleError.ts';
+import { canonical } from '../../domain/topics/Topic.ts';
+import { FEEDBACK_LABELS } from '../../domain/workspace/sheetFeedback.ts';
 import { approvedSources, openGapCount, openGaps, pendingFinds, type Source } from '../../domain/workspace/sources.ts';
 import type { WorkspaceDeps } from './WorkspaceDeps.ts';
 
@@ -113,15 +115,17 @@ export async function subjectWorkspace(
   records: 'active' | 'all',
 ): Promise<SubjectWorkspace> {
   const subject = await knownSubject(deps, kidId, subjectId);
-  const [missions, profile, log, glossary, notes, sources] = await Promise.all([
+  const [missions, profile, log, glossary, notes, sources, book] = await Promise.all([
     deps.missions.read(kidId),
     deps.profiles.read(kidId),
     deps.records.read(kidId),
     deps.glossary.read(kidId),
     deps.notes.read(kidId),
     subjectSources(deps, kidId, subject.id),
+    deps.topics.read(kidId),
   ]);
   const kid = profile.state;
+  const allTopics = book.list();
   return {
     subject: { id: subject.id, name: subject.name },
     methods: [...deps.methods.list().map((m) => ({ ...m, kind: 'rounds' as const })), LESSON_METHOD],
@@ -131,7 +135,14 @@ export async function subjectWorkspace(
     ...sources,
     records: log.list({ subject: subject.id, activeOnly: records === 'active' }),
     glossary: glossary.list(subject.id),
-    notes: notes.list(subject.id),
+    notes: notes.list(subject.id).map(({ topicId, ...note }) => {
+      const topic = canonical(allTopics, topicId);
+      return {
+        ...note,
+        ...(topic ? { topicId: topic.id } : {}),
+        ...(note.feedback ? { reason: FEEDBACK_LABELS[note.feedback.reason] } : {}),
+      };
+    }),
   };
 }
 

@@ -24,7 +24,7 @@ export async function finishIbisPractice(
   const suggestions = await suggestionsAtFinish(deps, kidId, practice);
   const result = await finishPractice(deps, practice, { summary, adultNote });
   const subject = (await deps.subjects.read(kidId)).byId(practice.info.subjectId ?? undefined);
-  const view = practiceView(practice, subject, summary);
+  const view = practiceView(practice, subject, { summary });
   await deps.afterCommit.run(kidId, () =>
     episode.finished({ summary: summary ?? '', right: result.right, total: result.total, view, suggestions }),
   );

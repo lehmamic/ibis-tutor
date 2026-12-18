@@ -3,6 +3,7 @@ import { kidScene } from '../../domain/representations/kidScene.ts';
 import { sceneOf } from '../../domain/representations/resolve.ts';
 import type { KidScene } from '../../domain/representations/types.ts';
 import type { WorksheetRecord } from '../../domain/worksheets/types.ts';
+import { NO_SCHOOL_WAY, type SchoolWayOf } from '../../domain/workspace/schoolWays.ts';
 
 export type SheetFigure =
   | { kind: 'scene'; scene: KidScene }
@@ -19,6 +20,7 @@ export type SheetItem = {
   answer: SheetAnswer;
   solution: string;
   explain?: string;
+  schoolWay?: string;
 };
 
 export type WorksheetPrintView = {
@@ -63,9 +65,10 @@ const tipsFor = (test: boolean, code: string): string[] =>
 
 export function worksheetView(
   sheet: Pick<WorksheetRecord, 'title' | 'code' | 'tasks' | 'test'>,
-  print: { subjectName: string; minutes?: number },
+  print: { subjectName: string; minutes?: number; schoolWay?: SchoolWayOf },
 ): WorksheetPrintView {
   const test = !!sheet.test;
+  const schoolWay = print.schoolWay ?? NO_SCHOOL_WAY;
   return {
     title: sheet.title,
     subject: print.subjectName,
@@ -74,13 +77,17 @@ export function worksheetView(
     askSure: !test,
     ...(test && print.minutes ? { minutes: print.minutes } : {}),
     tips: tipsFor(test, sheet.code),
-    items: sheet.tasks.map((t) => ({
-      taskId: t.id,
-      question: t.question,
-      figure: figureOf(t),
-      answer: answerOf(t),
-      solution: t.solutions[0],
-      ...(t.explain ? { explain: t.explain } : {}),
-    })),
+    items: sheet.tasks.map((t) => {
+      const way = schoolWay(t.wordId ?? t.id);
+      return {
+        taskId: t.id,
+        question: t.question,
+        figure: figureOf(t),
+        answer: answerOf(t),
+        solution: t.solutions[0],
+        ...(t.explain ? { explain: t.explain } : {}),
+        ...(way ? { schoolWay: way } : {}),
+      };
+    }),
   };
 }

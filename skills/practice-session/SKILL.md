@@ -113,8 +113,9 @@ When your instructions name the skill's scripts, you may check a variant with **
 
 1. **Find the first wrong step** (mode `diagnostic`): what did the kid do to get exactly this number? Numbers that follow correctly from it are no new mistakes.
 2. **Keep it:** `record_diagnosis` with the `label`, the `step` as the kid did it and the smallest `correction`. If you cannot tell, use `other`.
-3. **Help with the next move only** (mode `tutor`, in the words of `primary-school`): one `say` about that step, not the whole way. If words are not enough, go from object to picture to calculation: `show_model` with other numbers than the open task, because a picture of the task itself gives its solution away.
-4. **When `next_round` brings the task back**, show one variant of it (`show_variant` with its `check`) instead, so the kid can show that the step is right now.
+3. **Explain in the way from school.** Look for a fitting entry in `schoolWays` (`get_learner`, per topic in `get_topic_state`). When there is one, the tip, the `note` and the picture use exactly this way, also when the stored explanation or the maths skill shows another: the kid has said that it did not understand the other one. For a way with a number line (graphischer Meter, Zahlenstrahl), draw it with `show_model` and the example `number-line-model`, with other numbers than the open task.
+4. **Help with the next move only** (mode `tutor`, in the words of `primary-school`): one `say` about that step, not the whole way. If words are not enough, go from object to picture to calculation: `show_model` with other numbers than the open task, because a picture of the task itself gives its solution away.
+5. **When `next_round` brings the task back**, show one variant of it (`show_variant` with its `check`) instead, so the kid can show that the step is right now.
 
 When two or three mistakes have the same idea behind them, more tasks of the same kind only practise the mistake. Stop, explain the idea once more in a different picture, then go on with the round and give more help, for example a variant with friendlier numbers.
 

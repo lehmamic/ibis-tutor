@@ -10,7 +10,9 @@ import type { IJobRepository } from '../abstractions/IJobRepository.ts';
 import type { ILearningRecordRepository } from '../abstractions/ILearningRecordRepository.ts';
 import type { ILearningStateRepository } from '../abstractions/ILearningStateRepository.ts';
 import type { IMaterialRepository } from '../abstractions/IMaterialRepository.ts';
+import type { IMaterialStore } from '../abstractions/IMaterialStore.ts';
 import type { IMissionRepository } from '../abstractions/IMissionRepository.ts';
+import type { INoteRepository } from '../abstractions/INoteRepository.ts';
 import type { IPlanSettings } from '../abstractions/IPlanSettings.ts';
 import type { IProgressRepository } from '../abstractions/IProgressRepository.ts';
 import type { ISelfRatingRepository } from '../abstractions/ISelfRatingRepository.ts';
@@ -36,6 +38,8 @@ export type WorksheetDeps = {
   ratings: Pick<ISelfRatingRepository, 'read'>;
   records: Pick<ILearningRecordRepository, 'read'>;
   missions: Pick<IMissionRepository, 'read'>;
+  notes: INoteRepository;
+  material: Pick<IMaterialStore, 'addUpload'>;
   materials: Pick<IMaterialRepository, 'list'>;
   sessions: ISessionRepository;
   content: IContentRepository;

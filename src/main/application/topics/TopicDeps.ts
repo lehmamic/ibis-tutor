@@ -7,6 +7,7 @@ import type { IJobRepository } from '../abstractions/IJobRepository.ts';
 import type { ILearningRecordRepository } from '../abstractions/ILearningRecordRepository.ts';
 import type { ILearningStateRepository } from '../abstractions/ILearningStateRepository.ts';
 import type { IMaterialRepository } from '../abstractions/IMaterialRepository.ts';
+import type { INoteRepository } from '../abstractions/INoteRepository.ts';
 import type { IRunningPractices } from '../abstractions/IRunningPractices.ts';
 import type { ISelfRatingRepository } from '../abstractions/ISelfRatingRepository.ts';
 import type { ISessionRepository } from '../abstractions/ISessionRepository.ts';
@@ -24,6 +25,7 @@ export type TopicDeps = {
   practices: Pick<IRunningPractices, 'peek'>;
   sessions: Pick<ISessionRepository, 'recent'>;
   ratings: Pick<ISelfRatingRepository, 'read'>;
+  notes: Pick<INoteRepository, 'read'>;
   records: Pick<ILearningRecordRepository, 'read'>;
   materials: IMaterialRepository;
   jobs: IJobRepository;

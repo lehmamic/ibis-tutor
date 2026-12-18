@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { PracticeAnswerView } from '../../../../shared/views/practice.ts';
 import { ANSWER_LENGTH } from '../../../domain/practice/checkTaskAnswer.ts';
 import type { AnswerOutcome } from '../../../domain/practice/types.ts';
+import { schoolWayOf } from '../../../domain/workspace/schoolWays.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { filledText, kidId, text } from '../../schemas.ts';
 import type { PracticeDeps } from '../PracticeDeps.ts';
@@ -27,15 +28,17 @@ export type SubmitAnswerResult = { outcome: AnswerOutcome; answer?: PracticeAnsw
 export const SubmitAnswerCommand = defineCommand<SubmitAnswerResult>()('SubmitAnswer', schema);
 
 export class SubmitAnswerCommandHandler implements RequestHandler<Input, SubmitAnswerResult> {
-  private readonly deps: Pick<PracticeDeps, 'practices'>;
+  private readonly deps: Pick<PracticeDeps, 'practices' | 'notes'>;
 
-  constructor(deps: Pick<PracticeDeps, 'practices'>) {
+  constructor(deps: Pick<PracticeDeps, 'practices' | 'notes'>) {
     this.deps = deps;
   }
 
   async handle({ kidId, kind, text, startedAt, shownId }: Input): Promise<SubmitAnswerResult> {
     const practice = await this.deps.practices.load(kidId, kind);
     const outcome = submitAnswer(practice, { text, startedAt, shownId });
-    return { outcome, ...(kind === 'alone' && practice ? { answer: practiceAnswerView(practice, outcome) } : {}) };
+    if (kind !== 'alone' || !practice) return { outcome };
+    const schoolWay = schoolWayOf((await this.deps.notes.read(kidId)).list());
+    return { outcome, answer: practiceAnswerView(practice, outcome, schoolWay) };
   }
 }

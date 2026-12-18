@@ -7,7 +7,7 @@ import { KidError } from '../KidError.ts';
 import { cleanTemplate } from '../representations/template.ts';
 import type { WorksheetDiagnosed } from './events.ts';
 import type { WorksheetRecord } from './types.ts';
-import { checkTitle, freeCode, scansOf, Worksheet } from './Worksheet.ts';
+import { checkTitle, freeCode, mathMistakes, scansOf, Worksheet } from './Worksheet.ts';
 
 const KID = 'kim';
 
@@ -388,4 +388,27 @@ test('the kid types what is on the sheet and the sheet judges it', () => {
     ['WorksheetReadingCorrected', 'WorksheetReadingCorrected'],
   );
   assert.ok(eventText(events[0]));
+});
+
+test('a wrong task on an added photo is diagnosed too, and a finished diagnosis stays', () => {
+  const sheet = Worksheet.restore(KID, { ...wrongMathSheet(), status: 'returned' });
+  const first = {
+    items: [
+      { n: 1, read: '35' },
+      { n: 2, read: '25' },
+      { n: 3, read: '27' },
+    ],
+  };
+  sheet.recordCheck(sheet.read(first), 's.json');
+  const diagnosis = { label: 'regrouping', step: '40 − 10' };
+  sheet.diagnose({ items: [{ n: 1, ...diagnosis }] }, MATHS);
+  assert.deepEqual(mathMistakes(sheet.state, MATHS), []);
+  sheet.addPages(['ws-m-scan-2.jpg']);
+  sheet.readAdded({ items: [{ n: 4, read: '55' }] });
+  assert.equal(sheet.state.diagnosed, undefined);
+  assert.deepEqual(
+    mathMistakes(sheet.state, MATHS).map(({ item }) => item.n),
+    [4],
+  );
+  assert.deepEqual(sheet.state.check![0].diagnosis, diagnosis);
 });

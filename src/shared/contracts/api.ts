@@ -28,7 +28,13 @@ import type { AgentChange, AgentView, PracticeAmountsChange, SettingsView, Updat
 import type { AgentJobKind, AgentTestResult, AgentUsage, AvatarAnswer, ToolsView } from '../views/setup.ts';
 import type { Topic, TopicStatus, TopicsView } from '../views/topics.ts';
 import type { TopicDetailsView, TopicStatsView } from '../views/topicStats.ts';
-import type { WorksheetListItem, WorksheetRecord, WorksheetResultView } from '../views/worksheets.ts';
+import type {
+  SheetFeedbackGivenView,
+  SheetFeedbackView,
+  WorksheetListItem,
+  WorksheetRecord,
+  WorksheetResultView,
+} from '../views/worksheets.ts';
 import type {
   Contact,
   ContactRole,
@@ -38,6 +44,7 @@ import type {
   MissionParts,
   Note,
   ReportedGap,
+  SheetFeedbackReason,
   SubjectPageView,
   SubjectWorkspace,
 } from '../views/workspace.ts';
@@ -192,6 +199,19 @@ export type IbisApi = {
     n: number,
     read: string,
   ) => Promise<Maybe<{ correct: boolean }>>;
+  giveSheetFeedback: (
+    id: string,
+    sheetId: string,
+    feedback: {
+      n?: number;
+      reason: SheetFeedbackReason;
+      text: string;
+      photo?: { name: string; bytes: ArrayBuffer }[];
+    },
+  ) => Promise<Maybe<SheetFeedbackGivenView>>;
+  sheetFeedback: (id: string, subjectId: string, topicId?: string) => Promise<Maybe<SheetFeedbackView[]>>;
+  changeSheetFeedback: (id: string, noteId: string, text: string) => Promise<Maybe<true>>;
+  removeSheetFeedback: (id: string, noteId: string) => Promise<Maybe<true>>;
   listLessons: (id: string, topicId: string) => Promise<Maybe<LessonListItem[]>>;
   getLesson: (id: string, lessonId: string) => Promise<Maybe<LessonView>>;
   answerLesson: (id: string, lessonId: string, block: number, answer: string) => Promise<Maybe<LessonFeedback>>;

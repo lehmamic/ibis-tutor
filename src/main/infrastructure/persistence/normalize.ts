@@ -6,6 +6,7 @@ import { RIGHT_IN_A_ROW, SECURE_BOX } from '../../domain/methods/FlashcardBox.ts
 import { FIRST_BOX } from '../../domain/methods/streakRule.ts';
 import { sceneOf } from '../../domain/representations/resolve.ts';
 import { LIMIT_KINDS, SELF_RATING_LEVELS } from '../../domain/topics/types.ts';
+import { SHEET_FEEDBACK_REASONS } from '../../domain/workspace/types.ts';
 
 type Entry = Record<string, unknown>;
 const isObject = (x: unknown): x is Entry => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -161,6 +162,26 @@ const missionEntry = (m: unknown) => {
   return typeof m.postponed === 'string' ? { postponed: m.postponed } : null;
 };
 
+const positive = (x: unknown): x is number => Number.isInteger(x) && (x as number) > 0;
+
+// Why the note stays without it: the text is still a note, only its effects are gone.
+const noteFeedback = (f: unknown) => {
+  if (!isObject(f) || !strings(f, 'sheetId', 'code') || !SHEET_FEEDBACK_REASONS.some((r) => r === f.reason)) return {};
+  const { reason, sheetId, code, n, taskId, question, level, photo } = f;
+  return {
+    feedback: {
+      reason,
+      sheetId,
+      code,
+      ...(positive(n) ? { n } : {}),
+      ...(typeof taskId === 'string' ? { taskId } : {}),
+      ...(typeof question === 'string' ? { question } : {}),
+      ...(positive(level) ? { level } : {}),
+      ...(typeof photo === 'string' ? { photo } : {}),
+    },
+  };
+};
+
 const CHECKS: { [N in KidFileName]: (value: unknown) => KidFiles[N] | null } = {
   'profile.json': (v) =>
     isObject(v) && typeof v.id === 'string'
@@ -295,7 +316,15 @@ const CHECKS: { [N in KidFileName]: (value: unknown) => KidFiles[N] | null } = {
     list(
       v,
       (n) => strings(n, 'id', 'text'),
-      (n) => ({ by: 'parents', created: '', updated: '', ...n }) as unknown as KidFiles['notes.json'][number],
+      ({ topicId, feedback, created, updated, ...n }) =>
+        ({
+          by: 'parents',
+          ...n,
+          created: typeof created === 'string' ? created : '',
+          updated: typeof updated === 'string' ? updated : '',
+          ...(typeof topicId === 'string' && topicId ? { topicId } : {}),
+          ...noteFeedback(feedback),
+        }) as unknown as KidFiles['notes.json'][number],
     ),
   'records.json': (v) =>
     list(

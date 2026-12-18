@@ -1,4 +1,4 @@
-# ADR-031: Every agent brings its own setup
+# ADR-032: Every agent brings its own setup
 
 ## Status
 

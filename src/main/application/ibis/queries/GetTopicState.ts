@@ -4,6 +4,7 @@ import type { LessonAdvice } from '../../../domain/lessons/lessonAdvice.ts';
 import { liveTopics, practiceScope } from '../../../domain/topics/scope.ts';
 import { canonical } from '../../../domain/topics/Topic.ts';
 import type { ResolvedLimit, TopicProps } from '../../../domain/topics/types.ts';
+import { type SchoolWay, schoolWays } from '../../../domain/workspace/schoolWays.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { learnerFacts } from '../../methods/learnerFacts.ts';
 import { STATE_SESSIONS, type TopicState, topicState } from '../../methods/topicState.ts';
@@ -24,7 +25,7 @@ const schema = z.object({
 });
 type Input = z.output<typeof schema>;
 
-export type TopicStateWithLesson = TopicState & { lesson: LessonAdvice | null };
+export type TopicStateWithLesson = TopicState & { lesson: LessonAdvice | null; schoolWays: SchoolWay[] };
 
 export const GetTopicStateQuery = defineQuery<TopicStateWithLesson[]>()('GetTopicState', schema);
 
@@ -36,12 +37,13 @@ export class GetTopicStateQueryHandler implements RequestHandler<Input, TopicSta
   }
 
   async handle({ kidId, args }: Input): Promise<TopicStateWithLesson[]> {
-    const [book, goals, content, sessions, lessons] = await Promise.all([
+    const [book, goals, content, sessions, lessons, notes] = await Promise.all([
       this.deps.topics.read(kidId),
       this.deps.goals.read(kidId),
       this.deps.record.read(kidId),
       this.deps.sessions.recent(kidId, STATE_SESSIONS),
       this.deps.lessons.read(kidId),
+      this.deps.notes.read(kidId),
     ]);
     const topics = book.list();
     const { asked, limit } = askedTopics(topics, goals, args);
@@ -57,7 +59,11 @@ export class GetTopicStateQueryHandler implements RequestHandler<Input, TopicSta
     };
     return asked.slice(0, MAX_TOPICS).map((t) => {
       const state = topicState(source, t, limit);
-      return { ...state, lesson: topicLesson(lessons, topics, { id: t.id, practised: state.practised }, state.blocks) };
+      return {
+        ...state,
+        lesson: topicLesson(lessons, topics, { id: t.id, practised: state.practised }, state.blocks),
+        schoolWays: schoolWays(notes.list(), topics, { subjectId: t.subject, topicId: t.id }),
+      };
     });
   }
 }

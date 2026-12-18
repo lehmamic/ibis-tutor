@@ -1587,22 +1587,38 @@ test('v24: worksheets stay as they are; the version only keeps an older app away
   assert.equal(await fs.readFile(sheetFile, 'utf8'), before, 'a second run changes nothing');
 });
 
-test('v25: the list of agents gets Antigravity, switched off; every other field stays; safe to run twice', async () => {
-  const settingsOf = async (home: string) => JSON.parse(await fs.readFile(path.join(home, 'settings.json'), 'utf8'));
-  const claude = { id: 'claude', enabled: true, model: 'opus', effort: 'high', future: 1 };
-  const antigravity = { id: 'antigravity', enabled: false };
+test('v25: notes and sheets stay as they are; the version only keeps an older app away from sheet feedback', async () => {
   const home = await tempDir('v25');
+  const notesFile = path.join(home, 'kids/kim/notes.json');
   await write(path.join(home, 'version.json'), { format: 24, app: '1.0.0-alpha.11', migrations: [] });
-  await write(path.join(home, 'settings.json'), { mode: 'kids', agents: [claude], future: 1 });
+  await write(notesFile, [{ id: 'n-1', text: 'Lernt am Morgen.', by: 'parents', created: 'd', updated: 'd' }]);
+  const before = await fs.readFile(notesFile, 'utf8');
 
   const report = await migrate({ home, appVersion: '1.0.0-alpha.12', migrations: MIGRATIONS.slice(0, 25), log: quiet });
   assert.equal(report.failed, undefined);
   assert.deepEqual([report.from, report.to], [24, 25]);
   assert.ok(report.backup, 'a backup is made first');
+  assert.equal(await fs.readFile(notesFile, 'utf8'), before);
+  await MIGRATIONS[24].run({ home, legacyHome: null, log: quiet });
+  assert.equal(await fs.readFile(notesFile, 'utf8'), before, 'a second run changes nothing');
+});
+
+test('v26: the list of agents gets Antigravity, switched off; every other field stays; safe to run twice', async () => {
+  const settingsOf = async (home: string) => JSON.parse(await fs.readFile(path.join(home, 'settings.json'), 'utf8'));
+  const claude = { id: 'claude', enabled: true, model: 'opus', effort: 'high', future: 1 };
+  const antigravity = { id: 'antigravity', enabled: false };
+  const home = await tempDir('v26');
+  await write(path.join(home, 'version.json'), { format: 25, app: '1.0.0-alpha.11', migrations: [] });
+  await write(path.join(home, 'settings.json'), { mode: 'kids', agents: [claude], future: 1 });
+
+  const report = await migrate({ home, appVersion: '1.0.0-alpha.12', migrations: MIGRATIONS.slice(0, 26), log: quiet });
+  assert.equal(report.failed, undefined);
+  assert.deepEqual([report.from, report.to], [25, 26]);
+  assert.ok(report.backup, 'a backup is made first');
   assert.deepEqual((await settingsOf(report.backup)).agents, [claude], 'the backup holds the old list');
   const migrated = { mode: 'kids', agents: [claude, antigravity], future: 1 };
   assert.deepEqual(await settingsOf(home), migrated);
-  await MIGRATIONS[24].run({ home, legacyHome: null, log: quiet });
+  await MIGRATIONS[25].run({ home, legacyHome: null, log: quiet });
   assert.deepEqual(await settingsOf(home), migrated, 'a second run changes nothing');
 
   const chosen = { ...antigravity, enabled: true, model: 'gemini-9-pro' };
@@ -1613,18 +1629,18 @@ test('v25: the list of agents gets Antigravity, switched off; every other field 
     { agents: [null] },
     { agents: [chosen, claude] },
   ]) {
-    const untouched = await tempDir('v25b');
+    const untouched = await tempDir('v26b');
     await write(path.join(untouched, 'settings.json'), settings);
-    await MIGRATIONS[24].run({ home: untouched, legacyHome: null, log: quiet });
+    await MIGRATIONS[25].run({ home: untouched, legacyHome: null, log: quiet });
     assert.deepEqual(await settingsOf(untouched), settings);
   }
 
-  const broken = await tempDir('v25c');
+  const broken = await tempDir('v26c');
   await write(path.join(broken, 'settings.json'), '{ broken');
-  await MIGRATIONS[24].run({ home: broken, legacyHome: null, log: quiet });
+  await MIGRATIONS[25].run({ home: broken, legacyHome: null, log: quiet });
   assert.equal(await fs.readFile(path.join(broken, 'settings.json'), 'utf8'), '{ broken');
 
-  const empty = await tempDir('v25d');
-  await MIGRATIONS[24].run({ home: empty, legacyHome: null, log: quiet });
+  const empty = await tempDir('v26d');
+  await MIGRATIONS[25].run({ home: empty, legacyHome: null, log: quiet });
   assert.equal(await exists(path.join(empty, 'settings.json')), false, 'a new folder gets no settings.json');
 });

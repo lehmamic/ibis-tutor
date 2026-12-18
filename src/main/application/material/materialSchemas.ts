@@ -72,3 +72,9 @@ export const materialUploads = z.unknown().transform((v, ctx): MaterialUpload[] 
   }
   return z.NEVER;
 });
+
+export const optionalPhoto = z
+  .unknown()
+  .optional()
+  .transform((v) => (v === undefined || (Array.isArray(v) && !v.length) ? undefined : v))
+  .pipe(materialUploads.optional());

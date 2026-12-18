@@ -846,7 +846,7 @@ const AGENT_ADAPTERS = 'infrastructure/agents/';
 // Why: only an agent adapter starts an agent, so a second agent needs no change outside its adapter (ADR-027).
 export const AGENT_PROCESS_EXCEPTIONS: Record<string, string> = {
   'infrastructure/setup/toolsEngine.ts':
-    'runs the installers, logins and Python of the setup; what to run comes from IAgentSetup (ADR-031)',
+    'runs the installers, logins and Python of the setup; what to run comes from IAgentSetup (ADR-032)',
   'infrastructure/system/shellPath.ts': 'reads the PATH of the login shell; starts no agent',
   'infrastructure/skills/SandboxSkillScripts.ts': 'starts a skill script in sandbox-exec; starts no agent (ADR-029)',
 };

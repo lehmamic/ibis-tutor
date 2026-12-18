@@ -91,6 +91,10 @@ import {
   SetTopicStatusCommandHandler,
 } from '../src/main/application/topics/commands/SetTopicStatus.ts';
 import {
+  ChangeSheetFeedbackCommand,
+  ChangeSheetFeedbackCommandHandler,
+} from '../src/main/application/worksheets/commands/ChangeSheetFeedback.ts';
+import {
   ComposeWorksheetCommand,
   ComposeWorksheetCommandHandler,
 } from '../src/main/application/worksheets/commands/ComposeWorksheet.ts';
@@ -107,6 +111,10 @@ import {
   FailWorksheetCheckCommandHandler,
 } from '../src/main/application/worksheets/commands/FailWorksheetCheck.ts';
 import {
+  GiveSheetFeedbackCommand,
+  GiveSheetFeedbackCommandHandler,
+} from '../src/main/application/worksheets/commands/GiveSheetFeedback.ts';
+import {
   RecordSheetDiagnosisCommand,
   RecordSheetDiagnosisCommandHandler,
 } from '../src/main/application/worksheets/commands/RecordSheetDiagnosis.ts';
@@ -114,6 +122,10 @@ import {
   RecordWorksheetCheckCommand,
   RecordWorksheetCheckCommandHandler,
 } from '../src/main/application/worksheets/commands/RecordWorksheetCheck.ts';
+import {
+  RemoveSheetFeedbackCommand,
+  RemoveSheetFeedbackCommandHandler,
+} from '../src/main/application/worksheets/commands/RemoveSheetFeedback.ts';
 import { lessonHandlers } from '../src/main/presentation/handlers/lessonHandlers.ts';
 import { addDays } from '../src/shared/contracts/dates.ts';
 import type { Profile } from '../src/shared/views/kids.ts';
@@ -170,6 +182,9 @@ function world() {
       register(RecordSheetDiagnosisCommand, new RecordSheetDiagnosisCommandHandler(ws.worksheetDeps)),
       register(FailWorksheetCheckCommand, new FailWorksheetCheckCommandHandler(ws.worksheetDeps)),
       register(CorrectWorksheetReadingCommand, new CorrectWorksheetReadingCommandHandler(ws.worksheetDeps)),
+      register(ChangeSheetFeedbackCommand, new ChangeSheetFeedbackCommandHandler(ws.worksheetDeps)),
+      register(GiveSheetFeedbackCommand, new GiveSheetFeedbackCommandHandler(ws.worksheetDeps)),
+      register(RemoveSheetFeedbackCommand, new RemoveSheetFeedbackCommandHandler(ws.worksheetDeps)),
       ...lessonHandlers(lessonDeps(w)),
       ...outsideGoals(w, events, profiles),
     ],
@@ -187,6 +202,8 @@ function world() {
         w.sessions,
         w.progress,
         w.learning,
+        w.workspace.notes,
+        w.material,
         mw.store,
         w.library,
         mw.materials,
@@ -308,6 +325,27 @@ const readyLesson =
     w.lessons.files.set(KID, [{ ...newLesson('ls-1'), status: 'ready', progress: { solved } }]);
   };
 
+const checkedSheet = ({ mediator }: World) =>
+  mediator.send(RecordWorksheetCheckCommand, {
+    kidId: KID,
+    sheetId: 'ws-r',
+    answer: { items: [{ n: 1, read: 'mot1' }] },
+  });
+
+const sheetWithFeedback = ({ w }: World) => {
+  w.workspace.notes.files.set(KID, [
+    {
+      id: 'note-1',
+      subject: 'fr',
+      text: 'Mit dem Zahlenstrahl.',
+      by: 'kid',
+      feedback: { reason: 'otherWay', sheetId: 'ws-r', code: 'A2B' },
+      created: TODAY,
+      updated: TODAY,
+    },
+  ]);
+};
+
 const SETUP: Record<string, (w: World) => Promise<unknown> | void> = {
   'lessons/AnswerLessonQuestion': readyLesson([]),
   'lessons/FinishLesson': readyLesson([1, 3]),
@@ -378,6 +416,9 @@ const SETUP: Record<string, (w: World) => Promise<unknown> | void> = {
       answer: { items: [{ n: 1, read: 'mot1' }] },
     });
   },
+  'worksheets/GiveSheetFeedback': checkedSheet,
+  'worksheets/ChangeSheetFeedback': sheetWithFeedback,
+  'worksheets/RemoveSheetFeedback': sheetWithFeedback,
   'worksheets/RecordSheetDiagnosis': async ({ w, mediator }) => {
     w.subjects.subjects.push(subject('ma', 'Mathe'));
     await mediator.send(RecordWorksheetCheckCommand, { kidId: KID, sheetId: MATH_SHEET, answer: MATH_READ });
@@ -593,6 +634,9 @@ const CASES: Record<string, Record<string, unknown>> = {
     sheetId: MATH_SHEET,
     answer: { items: [{ n: 1, label: 'regrouping', step: '40 − 10 statt 30 − 10' }] },
   },
+  'worksheets/GiveSheetFeedback': { sheetId: 'ws-r', n: 1, reason: 'tooHard' },
+  'worksheets/ChangeSheetFeedback': { noteId: 'note-1', text: 'Mit dem Meter.' },
+  'worksheets/RemoveSheetFeedback': { noteId: 'note-1' },
   'worksheets/FailWorksheetCheck': { sheetId: 'ws-r', error: 'Das Foto ist unscharf.' },
   'worksheets/CorrectWorksheetReading': { sheetId: 'ws-r', n: 2, read: 'mot2' },
   'lessons/AnswerLessonQuestion': { lessonId: 'ls-1', block: 1, answer: 'la mère' },

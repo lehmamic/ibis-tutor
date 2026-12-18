@@ -11,6 +11,7 @@ import type {
   Note,
   RecordKind,
   SubjectWorkspace,
+  WorkspaceNote,
   WorkspaceSource,
 } from '../../../../shared/views/workspace.ts';
 import { Check, Icon, Pencil, Plus, Trash2 } from '../../components/Icon.tsx';
@@ -795,7 +796,9 @@ function NotesSection({ ws, run }: { ws: SubjectWorkspace; run: Run }) {
   );
 }
 
-function NoteEntry({ note: n, ws, run }: { note: Note; ws: SubjectWorkspace; run: Run }) {
+const NOTE_AUTHORS: Record<Note['by'], string> = { ibis: 'Ibis', parents: 'Eltern', kid: 'Kind' };
+
+function NoteEntry({ note: n, ws, run }: { note: WorkspaceNote; ws: SubjectWorkspace; run: Run }) {
   const { profile } = useKid();
   const [editing, setEditing] = useState(false);
   if (editing)
@@ -808,9 +811,17 @@ function NoteEntry({ note: n, ws, run }: { note: Note; ws: SubjectWorkspace; run
     <Entry>
       <div>
         <EntryHead>
-          <Pill $tone={n.by === 'ibis' ? undefined : 'past'}>{n.by === 'ibis' ? 'Ibis' : 'Eltern'}</Pill>
+          <Pill $tone={n.by === 'ibis' ? undefined : 'past'}>{NOTE_AUTHORS[n.by]}</Pill>
+          {n.reason && <Pill $tone="warn">{n.reason}</Pill>}
           <Muted $small>
-            {scopeLabel(n.subject, ws.subject)} · {date(n.updated)}
+            {[
+              scopeLabel(n.subject, ws.subject),
+              ws.topics.find((t) => t.id === n.topicId)?.name,
+              n.feedback && `Blatt ${n.feedback.code}${n.feedback.n ? `, Aufgabe ${n.feedback.n}` : ''}`,
+              date(n.updated),
+            ]
+              .filter(Boolean)
+              .join(' · ')}
           </Muted>
         </EntryHead>
         <p>{n.text}</p>

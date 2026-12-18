@@ -5,6 +5,8 @@ import type { JobActivity } from '../../domain/material/jobProgress.ts';
 import type { Job } from '../../domain/material/types.ts';
 import type { FieldGuide } from '../../domain/representations/kidScene.ts';
 import type { ParamValues, RepresentationTemplate } from '../../domain/representations/types.ts';
+import type { DifficultyWish } from '../../domain/workspace/difficultyWish.ts';
+import type { SchoolWay } from '../../domain/workspace/schoolWays.ts';
 import type { IAgentWording } from './IAgentWording.ts';
 
 export type AgentOrder = (w: IAgentWording) => string;
@@ -22,7 +24,7 @@ export type AvatarOrder = { instructions: string; prompt: string };
 
 export type MaterialPrompt = {
   context: {
-    subjects: { id: string; name: string }[];
+    subjects: { id: string; name: string; schoolWays?: SchoolWay[] }[];
     topics: { id: string; subject: string; name: string; done?: true }[];
     goals: {
       id: string;
@@ -44,6 +46,9 @@ export type ExercisesPrompt = {
   subject: string;
   topic?: string;
   stumblingBlocks: string[];
+  schoolWays?: SchoolWay[];
+  difficulty?: DifficultyWish;
+  unclear?: { question?: string; text: string }[];
   words: [string, string][];
   earlierTasks: QuestionPart[][];
   sources: { title: string; summary: string }[];
@@ -63,6 +68,7 @@ export type SheetToDiagnose = {
   order: AgentOrder;
   sheetId: string;
   tasks: { n: number; question: string; solution: string; read: string; work?: string }[];
+  schoolWays?: SchoolWay[];
 };
 
 export type RevisionPrompt = {
@@ -95,6 +101,8 @@ export type LessonPrompt = {
   objective: string;
   focus?: string;
   reason: string;
+  schoolWays?: SchoolWay[];
+  schoolWayPhotos?: string[];
   objectives: string[];
   mission?: string;
   nextExam?: { title: string; date: string };
@@ -112,6 +120,8 @@ export type ReferencePrompt = {
   math: boolean;
   reason: string;
   focus?: string;
+  schoolWays?: SchoolWay[];
+  schoolWayPhotos?: string[];
   objectives: string[];
   age: number;
   grade?: string;

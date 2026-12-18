@@ -171,3 +171,26 @@ test('avatars.json reads a broken name or date as the default', () => {
     { id: 'av-1', picture: 'data:image/png;base64,AA', name: 'Mein Bild', source: 'photo', created: '' },
   ]);
 });
+
+test('notes.json reads a broken date as empty and keeps the note', () => {
+  const note = { id: 'n-1', text: 'Mit dem Meter.', by: 'kid' };
+  for (const broken of [null, 5, {}])
+    assert.deepEqual(normalizeKidFile('notes.json', [{ ...note, created: broken, updated: broken }], []), [
+      { ...note, created: '', updated: '' },
+    ]);
+});
+
+test('notes.json drops a broken feedback and keeps the note', () => {
+  const note = { id: 'n-1', text: 'Mit dem Meter.', by: 'kid', topicId: 'tp-a', created: 'd', updated: 'd' };
+  const feedback = { reason: 'otherWay', sheetId: 'ws-1', code: 'A2B', n: 2, level: 3, photo: 'heft.jpg' };
+  const read = (f: unknown) => normalizeKidFile('notes.json', [{ ...note, feedback: f }], [])[0];
+  assert.deepEqual(read(feedback), { ...note, feedback });
+  for (const broken of [null, 'x', { ...feedback, reason: 'magic' }, { ...feedback, code: 1 }])
+    assert.deepEqual(read(broken), note);
+  assert.deepEqual(read({ ...feedback, n: 'zwei', level: 0 }).feedback, {
+    reason: 'otherWay',
+    sheetId: 'ws-1',
+    code: 'A2B',
+    photo: 'heft.jpg',
+  });
+});

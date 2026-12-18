@@ -262,7 +262,7 @@ The sections [Setting up the agents](#setting-up-the-agents), [Python for the ma
 
 ## Setting up the agents
 
-An agent is the program that does Ibis' work. The app knows Claude Code and Antigravity (ADR-031). Ibis can work only with an agent that has an adapter; right now that is Claude Code. Antigravity is found, installed and logged in, but it cannot be chosen yet.
+An agent is the program that does Ibis' work. The app knows Claude Code and Antigravity (ADR-032). Ibis can work only with an agent that has an adapter; right now that is Claude Code. Antigravity is found, installed and logged in, but it cannot be chosen yet.
 
 At the start, the app checks every agent at the same time:
 

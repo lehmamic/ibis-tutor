@@ -8,7 +8,7 @@ import { readJson, writeJson } from '../storage.ts';
 import type { Migration } from './runner.ts';
 
 export const antigravityAgent: Migration = {
-  version: 25,
+  version: 26,
   name: 'the list of agents in settings.json names Antigravity, switched off',
   async run({ home, log }) {
     const file = path.join(home, 'settings.json');

@@ -44,6 +44,8 @@ import type { LearningRecord } from '../../src/main/domain/records/types.ts';
 import type { TopicEvent } from '../../src/main/domain/topics/events.ts';
 import { SelfRatings } from '../../src/main/domain/topics/SelfRatings.ts';
 import type { SelfRatingFile, TopicProps } from '../../src/main/domain/topics/types.ts';
+import { NoteBook } from '../../src/main/domain/workspace/NoteBook.ts';
+import type { Note } from '../../src/main/domain/workspace/types.ts';
 import type { Task } from '../../src/shared/views/content.ts';
 import type { Job } from '../../src/shared/views/material.ts';
 import { InMemoryContent } from './content.ts';
@@ -104,6 +106,7 @@ export function topicDeps(options: Parameters<typeof goalDeps>[0] = {}) {
   const states: ItemStates = {};
   const ratings = new InMemoryOneFile('ratings', SelfRatings.restore, (): SelfRatingFile => ({}));
   const records = new InMemoryOneFile('records', LearningRecordLog.restore, (): LearningRecord[] => []);
+  const notes = new InMemoryOneFile('notes', NoteBook.restore, (): Note[] => []);
   const deps: TopicDeps = {
     topics: world.topics,
     goals: world.goals,
@@ -114,6 +117,7 @@ export function topicDeps(options: Parameters<typeof goalDeps>[0] = {}) {
     practices: content.practices,
     sessions: content.sessionRepository,
     ratings,
+    notes,
     records,
     materials: content.materials,
     jobs: content.jobRepository,
@@ -125,7 +129,7 @@ export function topicDeps(options: Parameters<typeof goalDeps>[0] = {}) {
     new ContentFollowsTopicMerge(content.repository, content.jobRepository),
     new GoalsFollowTopicMerge(world.goals),
   ];
-  return { ...world, content, states, ratings, records, topicDeps: deps, eventHandlers };
+  return { ...world, content, states, ratings, notes, records, topicDeps: deps, eventHandlers };
 }
 
 export function topicMediator() {

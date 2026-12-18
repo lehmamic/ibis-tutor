@@ -7,6 +7,7 @@ import { inTopics, oneTopic, practiceScope, WHOLE_SUBJECT } from '../../domain/t
 import { canonical } from '../../domain/topics/Topic.ts';
 import { sheetAsked, sheetSize, testMinutes } from '../../domain/worksheets/sheetSize.ts';
 import { freeCode, SHEET_TASKS, Worksheet } from '../../domain/worksheets/Worksheet.ts';
+import { schoolWayOf } from '../../domain/workspace/schoolWays.ts';
 import { learnerFacts } from '../methods/learnerFacts.ts';
 import { nextRound, roundHolds } from '../methods/nextRound.ts';
 import { askedScope } from '../topics/scopeFor.ts';
@@ -92,7 +93,11 @@ export async function makeWorksheet(deps: WorksheetDeps, kidId: string, input: N
   await deps.files.addPdf(
     kidId,
     sheet.state,
-    worksheetView(sheet.state, { subjectName: subject.name, minutes: testMinutes(input.minutes) }),
+    worksheetView(sheet.state, {
+      subjectName: subject.name,
+      minutes: testMinutes(input.minutes),
+      schoolWay: schoolWayOf((await deps.notes.read(kidId)).list()),
+    }),
   );
   deps.worksheets.add(sheet);
   return sheet;
