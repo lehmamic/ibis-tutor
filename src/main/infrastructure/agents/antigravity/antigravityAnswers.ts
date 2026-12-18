@@ -1,10 +1,7 @@
 import type { AgentUsage, QuotaBucket } from '../../../../shared/views/setup.ts';
 import type { AgentModelChoice } from '../../../application/abstractions/IAgentSetup.ts';
 import { validModelName } from '../../../domain/agents/agents.ts';
-
-const objectOf = (value: unknown): Record<string, unknown> =>
-  value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
-const listOf = (value: unknown): Record<string, unknown>[] => (Array.isArray(value) ? value.map(objectOf) : []);
+import { listOf, objectOf } from '../shared/jsonFields.ts';
 
 export const readModels = (out: string): AgentModelChoice[] =>
   out

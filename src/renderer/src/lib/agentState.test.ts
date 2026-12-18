@@ -16,6 +16,7 @@ const tool = (id: string, label: string, limit?: AgentLimit): AgentTool => ({
   installCommand: '',
   updateCommand: '',
   updateInApp: true,
+  hasUsage: false,
   limit,
 });
 

@@ -1,4 +1,4 @@
-export type AgentId = 'claude' | 'antigravity';
+export type AgentId = 'claude' | 'antigravity' | 'codex';
 
 export type AgentToolState = 'checking' | 'missing' | 'tooOld' | 'loggedOut' | 'ready';
 
@@ -17,6 +17,7 @@ export type AgentTool = {
   installCommand: string;
   updateCommand: string;
   updateInApp: boolean;
+  hasUsage: boolean;
   limit?: AgentLimit;
 };
 

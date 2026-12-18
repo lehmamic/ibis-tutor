@@ -3,7 +3,10 @@ import { test } from 'node:test';
 
 import { agentOf, cleanAgents, defaultAgent, validModelName } from './agents.ts';
 
-const OFF = { id: 'antigravity', enabled: false };
+const OFF = [
+  { id: 'antigravity', enabled: false },
+  { id: 'codex', enabled: false },
+];
 
 test('agents: broken entries, unknown ids and duplicates are left out, never a crash', () => {
   assert.deepEqual(
@@ -14,20 +17,20 @@ test('agents: broken entries, unknown ids and duplicates are left out, never a c
       { id: 'claude', enabled: true, model: 'opus', effort: 'high', jobs: false },
       { id: 'claude', enabled: false, model: 'haiku' },
     ]),
-    [{ id: 'claude', enabled: true, model: 'opus', effort: 'high', jobs: false }, OFF],
+    [{ id: 'claude', enabled: true, model: 'opus', effort: 'high', jobs: false }, ...OFF],
   );
   assert.deepEqual(cleanAgents([{ id: 'claude', model: 'rm -rf /', effort: 'max', jobs: 'yes' }]), [
     { id: 'claude', enabled: true },
-    OFF,
+    ...OFF,
   ]);
 });
 
 test('agents: an empty or broken list still has one enabled agent', () => {
-  assert.deepEqual(cleanAgents(undefined), [{ id: 'claude', enabled: true }, OFF]);
-  assert.deepEqual(cleanAgents({ id: 'claude' }), [{ id: 'claude', enabled: true }, OFF]);
+  assert.deepEqual(cleanAgents(undefined), [{ id: 'claude', enabled: true }, ...OFF]);
+  assert.deepEqual(cleanAgents({ id: 'claude' }), [{ id: 'claude', enabled: true }, ...OFF]);
   assert.deepEqual(cleanAgents([{ id: 'claude', enabled: false, model: 'opus' }]), [
     { id: 'claude', enabled: true, model: 'opus' },
-    OFF,
+    ...OFF,
   ]);
 });
 

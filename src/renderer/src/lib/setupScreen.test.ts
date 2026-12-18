@@ -14,6 +14,7 @@ const agent = (id: string, state: AgentToolState): AgentTool => ({
   installCommand: '',
   updateCommand: '',
   updateInApp: true,
+  hasUsage: false,
 });
 const view = (
   claude: AgentToolState,

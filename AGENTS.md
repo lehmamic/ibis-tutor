@@ -46,6 +46,7 @@ For every Markdown document an agent writes or changes here.
   - Why: a skill steers Ibis in every conversation with the child, so it is checked with evals the way code is checked with tests.
 - Jobs and conversations reach the agent only through `IAgent` (ADR-027); only `src/main/infrastructure/agents/` starts agent processes and knows an agent's tool names and arguments.
 - Antigravity (`agy`, at least 1.6.0) runs only inside the app's sandbox and in a throwaway home per call, without the web (ADR 034; `src/main/infrastructure/agents/antigravity/`). Never print or copy its login files (`agents/antigravity` in the configuration folder of the app).
+- Codex (at least 0.179.0) runs only through `codex app-server` in the app's sandbox, without access to files: the app reads for it (`read_file`) (ADR 036; `src/main/infrastructure/agents/codex/`). Never print or copy its login files (`agents/codex` in the configuration folder of the app).
 - The roster (`src/main/infrastructure/agents/roster/`) is the `IAgent` every caller gets: it chooses the agent and changes it only when a quota is used up (ADR 035).
 - Every agent adapter passes the contract tests in `src/main/infrastructure/agents/agentContract.test.ts`.
 - Every Claude call runs with `--setting-sources project` and `--strict-mcp-config`: no skills, plugins, hooks, MCP servers or `CLAUDE.md` from the computer.
@@ -58,7 +59,7 @@ For every Markdown document an agent writes or changes here.
 - What the child does by hand raises a domain event so that Ibis learns about it (ADR 003; exceptions: [`docs/architecture.md`](docs/architecture.md#tests), `SILENT` and `QUIET` in `test/writingHandlersRaiseEvents.test.ts`).
 - `src/main/application/goals/planRules.ts` checks Ibis' plans.
 - Background jobs and running exercises survive a crash (job file before the start, `tutor/current.json`).
-- Live tests against the real Claude Code: `node scripts/live-ibis.ts`, `node scripts/live-file-access.ts` for the folders a job may read, `node scripts/live-antigravity.ts` for the Antigravity adapter (real `agy`), `node scripts/live-failover.ts` for the change of the agent when a quota is used up (both agents), `node scripts/live-skills.ts` for the skill store, `node scripts/live-skill-scripts.ts` for the skill scripts through `run_skill_script` (needs the app's Python), and `node scripts/live-representations.ts run <folder>` for the representation library (not part of `npm test`).
+- Live tests against the real Claude Code: `node scripts/live-ibis.ts`, `node scripts/live-file-access.ts` for the folders a job may read, `node scripts/live-antigravity.ts` for the Antigravity adapter (real `agy`), `node scripts/live-codex.ts` for the Codex adapter (real `codex`), `node scripts/live-failover.ts` for the change of the agent when a quota is used up (both agents), `node scripts/live-skills.ts` for the skill store, `node scripts/live-skill-scripts.ts` for the skill scripts through `run_skill_script` (needs the app's Python), and `node scripts/live-representations.ts run <folder>` for the representation library (not part of `npm test`).
 
 ## Data folder
 

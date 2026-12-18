@@ -119,7 +119,8 @@ git config blame.ignoreRevsFile .git-blame-ignore-revs   # git blame skips the f
 node scripts/live-ibis.ts  # plays a child against the real Claude Code (takes about 10 minutes), logs how long the child waits
 node scripts/live-file-access.ts  # checks with the real Claude Code that a job reads its own folder, material and scans, and nothing outside (macOS, needs Microsoft Edge)
 node scripts/live-antigravity.ts [files|security|practice]  # checks the Antigravity adapter with the real agy: material, a scan, a short practice, and what it must not read or do (macOS, needs agy 1.6.0 with a login in the configuration folder of the app, and Microsoft Edge)
-node scripts/live-failover.ts  # checks with the real Claude Code and the real agy that an order and a running practice go on with Antigravity when the quota of Claude counts as used up (macOS, about 1 minute)
+node scripts/live-codex.ts [files|security|practice|limits]  # the same for the Codex adapter with the real codex, plus a PDF, the models and the quota (macOS, needs codex 0.179.0 with a login in the configuration folder of the app, and Microsoft Edge)
+node scripts/live-failover.ts [antigravity|codex]  # checks with the real Claude Code and the real second agent (default Antigravity) that an order and a running practice go on with it when the quota of Claude counts as used up (macOS, about 1 minute)
 node scripts/live-skills.ts  # checks with the real Claude Code that every Ibis skill loads from the skill store, no skill of the user reaches it, and a maths script runs (macOS, needs the app's Python)
 node scripts/live-representations.ts sample <folder>  # writes a synthetic maths sheet (no private data) as a PNG into <folder>
 node scripts/live-representations.ts run <folder>     # one real material job per photo: library searches, drawings, images back to Claude, new templates, crops (needs rsvg-convert)
@@ -264,17 +265,17 @@ The sections [Setting up the agents](#setting-up-the-agents), [Python for the ma
 
 ## Setting up the agents
 
-An agent is the program that does Ibis' work. The app knows Claude Code and Antigravity (ADR-032). Both have an adapter. Antigravity works only on macOS, because it runs in the app's sandbox (ADR-034).
+An agent is the program that does Ibis' work. The app knows Claude Code, Antigravity and Codex (ADR-032). Each has an adapter. Antigravity and Codex work only on macOS, because they run in the app's sandbox (ADR-034, ADR-036).
 
 At the start, the app checks every agent at the same time:
 
-| | Claude Code | Antigravity |
-|---|---|---|
-| Version | `claude --version`, at least 2.1.38 | `agy --version`, at least 1.6.0 |
-| Login | `claude auth status --json` | `agy login --status` |
-| Home | the user's | Ibis' own: `agents/antigravity` in the configuration folder |
-| Models | a fixed list | `agy models` |
-| Quota | the limit a call reports | `agy usage --json`, on «Kontingent anzeigen» and when a call fails on the quota |
+| | Claude Code | Antigravity | Codex |
+|---|---|---|---|
+| Version | `claude --version`, at least 2.1.38 | `agy --version`, at least 1.6.0 | `codex --version`, at least 0.179.0 |
+| Login | `claude auth status --json` | `agy login --status` | `codex login status` (exit code) |
+| Home | the user's | Ibis' own: `agents/antigravity` in the configuration folder | Ibis' own: `agents/codex` in the configuration folder |
+| Models | a fixed list | `agy models` | `model/list` of `codex app-server` |
+| Quota | the limit a call reports | `agy usage --json`, on «Kontingent anzeigen» and when a call fails on the quota | `account/rateLimits/read` of `codex app-server`, on «Kontingent anzeigen» and when a call fails on the quota without a reset time |
 
 - An agent is missing, too old, not logged in or ready. These are states, not errors. A version that cannot be read does not count as too old.
 - The **active** agent is the first one in the settings that is switched on, has an adapter, is ready and whose quota is not used up. If there is none, it is the first one switched on that has an adapter.
@@ -305,9 +306,9 @@ The app changes to the next agent of the list by itself (ADR-035).
 
 | Action | What happens |
 |---|---|
-| **Install** | Starts only after «Ja, installieren» (yes, install). Runs the official installer, `curl -fsSL https://claude.ai/install.sh \| bash` or `curl -fsSL https://antigravity.google/cli/install.sh \| bash` (Windows: the `.ps1` of the same address). Needs no Homebrew, no Node and no administrator password, and puts the program into `~/.local/bin`. Whoever prefers to type it gets the command to copy, or opens it in the terminal (Mac: a `.command` file). |
-| **Update** | For a program that is too old: `claude update` or `agy update`. A program from Homebrew gets the `brew upgrade` command to copy instead. |
-| **Log in** | Starts `claude auth login` or `agy login`. The login page opens in the browser, then the app goes on by itself. If Claude's page shows a code, it is pasted into the app. If Antigravity's login fails, «Mit einem Code anmelden» (log in with a code) runs `agy login --no-browser`. The login also works in the terminal. |
+| **Install** | Starts only after «Ja, installieren» (yes, install). Runs the official installer, `curl -fsSL https://claude.ai/install.sh \| bash`, `curl -fsSL https://antigravity.google/cli/install.sh \| bash` or `curl -fsSL https://chatgpt.com/codex/install.sh \| sh` (Windows: the `.ps1` of the same address). Needs no Homebrew, no Node and no administrator password, and puts the program into `~/.local/bin`. Whoever prefers to type it gets the command to copy, or opens it in the terminal (Mac: a `.command` file). |
+| **Update** | For a program that is too old: `claude update`, `agy update` or `codex update`. A program from Homebrew gets the `brew upgrade` command to copy instead. |
+| **Log in** | Starts `claude auth login`, `agy login` or `codex login`. The login page opens in the browser, then the app goes on by itself. If Claude's page shows a code, it is pasted into the app. If Antigravity's login fails, «Mit einem Code anmelden» (log in with a code) runs `agy login --no-browser`. The login also works in the terminal. |
 
 ### Checks and errors
 
@@ -321,7 +322,7 @@ The app changes to the next agent of the list by itself (ADR-035).
 - Every Claude call is in the app log (area `claude`).
 - If Claude does not answer in the chat, the app checks right away. The Ibis column then says «Ibis kann nicht starten: Claude Code ist nicht angemeldet» (Ibis cannot start: Claude Code is not logged in) instead of just «Pause», and leads to the login with «Einrichten». When Claude is ready afterwards, Ibis greets again right away.
 
-`IBIS_TOOLS_FAKE=claude=ready,antigravity=loggedOut` shows states (`missing`, `tooOld`, `loggedOut`, `ready`) without asking the real programs (for screenshots). A plain value such as `ready` means Claude Code; an agent that is not named is missing.
+`IBIS_TOOLS_FAKE=claude=ready,antigravity=loggedOut,codex=ready` shows states (`missing`, `tooOld`, `loggedOut`, `ready`) without asking the real programs (for screenshots). A plain value such as `ready` means Claude Code; an agent that is not named is missing.
 
 ## Python for the math scripts
 
@@ -462,7 +463,7 @@ For testing and trying out, environment variables win over the settings.
 | Variable | Effect |
 |---|---|
 | `IBIS_HOME=<folder>` | other data folder |
-| `IBIS_CONFIG_DIR=<folder>` | other configuration folder (for `location.json`, Python, Antigravity's own home and the window's storage), so that tests do not touch the real one |
+| `IBIS_CONFIG_DIR=<folder>` | other configuration folder (for `location.json`, Python, the own homes of Antigravity and Codex and the window's storage), so that tests do not touch the real one |
 | `IBIS_TUTOR_MODEL=<model>` | fixed model of the Claude agent |
 | `IBIS_AUTO_UPDATE=on\|off` | automatic updates fixed on or off |
 | `IBIS_UPDATE_CHANNEL=stable\|prerelease` | fixed channel |

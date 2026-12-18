@@ -94,7 +94,9 @@ test('a conversation starts with the stand-in while the first agent is locked', 
 });
 
 test('without a ready agent the conversation ends with the reason, and no agent starts', async () => {
-  const { first, second, events, session } = talk({ states: { claude: 'missing', antigravity: 'loggedOut' } });
+  const { first, second, events, session } = talk({
+    states: { claude: 'missing', antigravity: 'loggedOut', codex: 'missing' },
+  });
   session.send('one');
   assert.deepEqual(events, []);
   await settle();

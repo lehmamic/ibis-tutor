@@ -13,17 +13,20 @@ export type RosterRoom = {
   usage: () => Promise<AgentUsage>;
 };
 
+const PROGRAMS: Record<AgentId, string> = { claude: 'Claude Code', antigravity: 'Antigravity', codex: 'Codex' };
+
 export function rosterOf(
   first: IAgent = new FakeAgent(),
   second: IAgent = new FakeAgent(),
   room: Partial<RosterRoom> = {},
+  third: IAgent = new FakeAgent(),
 ) {
   const state: RosterRoom = {
     list: [
       { id: 'claude', enabled: true },
       { id: 'antigravity', enabled: true },
     ],
-    states: { claude: 'ready', antigravity: 'ready' },
+    states: { claude: 'ready', antigravity: 'ready', codex: 'missing' },
     usage: async () => ({ known: false, buckets: [] }),
     ...room,
   };
@@ -31,11 +34,11 @@ export function rosterOf(
   const logger = new MemoryLogger();
   const rechecks = { count: 0 };
   const roster = new AgentRoster({
-    agents: { claude: first, antigravity: second },
+    agents: { claude: first, antigravity: second, codex: third },
     list: () => state.list,
     stateOf: (id) => state.states[id],
     limits,
-    programOf: (id) => (id === 'claude' ? 'Claude Code' : 'Antigravity'),
+    programOf: (id) => PROGRAMS[id],
     usage: () => state.usage(),
     recheck: () => void rechecks.count++,
     logger,
