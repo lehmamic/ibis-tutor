@@ -3,6 +3,7 @@ import { test } from 'node:test';
 
 import { TODAY } from '../../../../../test/fakes/goals.ts';
 import { ibisWorld, KID } from '../../../../../test/fakes/ibis.ts';
+import { FRENCH, listeningQuestion } from '../../../../../test/fakes/listening.ts';
 import { addDays } from '../../../../shared/contracts/dates.ts';
 import type { GoalProps, PlanStepProps } from '../../../domain/goals/types.ts';
 import { GetGoalReadinessQueryHandler } from './GetGoalReadiness.ts';
@@ -65,4 +66,24 @@ test('readiness per active goal: two exams of a subject share the learning state
     one.topics.map((t) => [t.topicId, t.total]),
     [['tp-a', 3]],
   );
+});
+
+test('listening questions add minutes to the final pass only while listening is on', async () => {
+  const w = ibisWorld();
+  w.goals.seed(KID, { goals: [exam('g-1', { scope: { topicIds: ['tp-a'], listening: true } }), exam('g-quiet')] });
+  const { content } = w.record;
+  const minutes = async () => {
+    const view = await new GetGoalReadinessQueryHandler(w.deps).handle({ kidId: KID });
+    return [view['g-1'].finalPassMinutes, view['g-quiet'].finalPassMinutes];
+  };
+  const hearing = (listening: boolean) =>
+    content.subjects.map((s) => (s.id === 'fr' ? { ...s, languages: [FRENCH], listening } : s));
+  const [without] = await minutes();
+  content.tasks = [...content.tasks, ...Array.from({ length: 20 }, (_, i) => listeningQuestion(`h-${i}`))];
+  content.subjects = hearing(false);
+  assert.deepEqual(await minutes(), [without, without]);
+  content.subjects = hearing(true);
+  const [on, quiet] = await minutes();
+  assert.ok(on > without);
+  assert.equal(quiet, without, 'the goal leaves listening out');
 });

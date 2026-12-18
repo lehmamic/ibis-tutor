@@ -27,10 +27,10 @@ const tasks = (...raw: unknown[]) => listeningTasks(raw, 1, () => 'page.jpg');
 test('each question of a listening text becomes a task that carries the whole text', () => {
   const made = tasks(text());
   assert.deepEqual(
-    made.map((t) => [t.kind, t.solutions, t.file, t.listen?.textId, t.listen?.questions]),
+    made.map((t) => [t.kind, t.solutions, t.file, t.listen?.textId]),
     [
-      ['choice', ['im Wald'], 'page.jpg', 'l1', 2],
-      ['word', ['Lou'], 'page.jpg', 'l1', 2],
+      ['choice', ['im Wald'], 'page.jpg', 'l1'],
+      ['word', ['Lou'], 'page.jpg', 'l1'],
     ],
   );
   assert.deepEqual(made[0].listen?.lines, [{ speaker: 'Lou', text: 'Je suis dans la forêt.' }]);

@@ -22,11 +22,11 @@ const withIbis = (task: Task, mode: 'learn' | 'test') => {
   return p;
 };
 
-test('an open dictation shows that there is something to hear, neither the text nor the solution', () => {
+test('an open dictation shows that there is something to hear and in which language, neither the text nor the solution', () => {
   const alone = practiceView(Practice.alone('kim', info(), [DICTATION]));
   const ibis = ibisView(withIbis(DICTATION, 'learn'), undefined);
   for (const view of [alone, ibis]) {
-    assert.deepEqual(view.task?.listen, {});
+    assert.deepEqual(view.task?.listen, { lang: 'fr-FR' });
     assert.equal(view.task?.answerLang, 'fr-FR');
     assert.doesNotMatch(JSON.stringify(view), /forêt|Wald/);
   }
@@ -41,7 +41,7 @@ test('once the task is over the text is there to read along', () => {
 test('a practice test counts the plays and never shows the text', () => {
   const p = withIbis(listeningQuestion('t1', { listen: { lang: 'fr-FR', lines: [{ text: 'Il pleut.' }] } }), 'test');
   p.hear();
-  assert.deepEqual(ibisView(p, undefined).task?.listen, { playsLeft: 2 });
+  assert.deepEqual(ibisView(p, undefined).task?.listen, { lang: 'fr-FR', playsLeft: 2 });
   p.answer('Lou');
   assert.doesNotMatch(JSON.stringify(ibisView(p, undefined)), /pleut/);
 });

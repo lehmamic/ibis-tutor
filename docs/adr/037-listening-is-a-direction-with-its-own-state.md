@@ -18,7 +18,7 @@ We will treat each way to hear a word as a learning item of its own, and hand th
 - **Directions:** `hear-write` (dictation) and `hear-meaning`. The state key is `<wordId>~<direction>`, built and read only in `domain/methods/direction.ts`. The plain word id stays the state for writing.
 - **When they count:** only with `Subject.listening`, which the parents turn on. A goal needs `scope.listening` in addition; a goal without it gets no listening. A direction enters a round only after the word was practised in writing.
 - **Listening text:** each question is a normal task with `listen`. Questions with the same `textId` stay together in a round.
-- **Text on demand:** a view only says that a task can be heard. The command `Listen` returns the text and the language, counts the plays and refuses the fourth one in a practice test. The transcript comes into the view after the last question of the text.
+- **Text on demand:** a view only says that a task can be heard. The command `Listen` returns the text and the language, counts the plays and refuses the fourth one in a practice test. The transcript comes into the view after the last question of the text that this practice has; a round may hold only the due ones.
 - **Voices:** only voices with `localService`, ranked by the parents' choice, the region and the quality. Without a voice of the language the app says so and never uses another language.
 - **Event:** `Listen` raises no event, like the other steps of a practice ([ADR-005](005-practice-steps-raise-no-events.md), [ADR-010](010-ibis-practice-steps-raise-no-events.md)).
 - **Paper:** a worksheet never holds a listening item.

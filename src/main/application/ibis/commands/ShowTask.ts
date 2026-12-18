@@ -1,6 +1,8 @@
 import { z } from 'zod';
 
+import type { Task } from '../../../domain/content/types.ts';
 import { DIRECTIONS } from '../../../domain/languages/types.ts';
+import type { Practice } from '../../../domain/practice/Practice.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { audibleTasks, heardItems, listeningIn, taskToShow, wordToShow } from '../../methods/learningItems.ts';
 import { kidId, token } from '../../schemas.ts';
@@ -16,6 +18,14 @@ export const showTaskArgs = {
 
 export const NOT_AUDIBLE =
   'This word has no listening direction: listening is off for the subject or this practice, or the word has no foreign side.';
+
+// Why counted now: a round holds only the questions that are due, so the text must not wait for the others.
+function withQuestionsHere(task: Task, audible: readonly Readonly<Task>[], practice: Practice): Task {
+  const { listen } = task;
+  if (!listen?.textId) return task;
+  const here = audible.filter((t) => t.listen?.textId === listen.textId && (t.id === task.id || practice.hasMet(t.id)));
+  return { ...task, listen: { ...listen, questions: here.length } };
+}
 
 const schema = z.object({ kidId, token, args: z.object(showTaskArgs) });
 type Input = z.output<typeof schema>;
@@ -41,11 +51,12 @@ export class ShowTaskCommandHandler implements RequestHandler<Input, ShownTask> 
       ? content.words.find((w) => w.id === args.wordId && practice.allows(w, 'word', topics))
       : undefined;
     if (args.direction && word && !heardItems({ words: [word], subjects }).length) throw new Error(NOT_AUDIBLE);
+    const audible = audibleTasks(content.tasks, subjects);
     const found = args.taskId
-      ? audibleTasks(content.tasks, subjects).find((t) => t.id === args.taskId && practice.allows(t, 'task', topics))
+      ? audible.find((t) => t.id === args.taskId && practice.allows(t, 'task', topics))
       : undefined;
     const task = found
-      ? taskToShow(found, subjects)
+      ? withQuestionsHere(taskToShow(found, subjects), audible, practice)
       : word && wordToShow(word, args.direction, { words: content.words, subjects });
     if (!task) throw new Error('Not found. Use an id from next_round or list_tasks.');
     const shown = putTask(practice, task);

@@ -225,6 +225,10 @@ export class Practice extends Entity {
     return this.#current;
   }
 
+  get held(): Readonly<Run> | null {
+    return this.#held;
+  }
+
   get waitsForKid(): boolean {
     const c = this.#current;
     return (
@@ -310,6 +314,10 @@ export class Practice extends Entity {
 
   markListed(ids: readonly string[]): void {
     for (const id of ids) this.#listed.add(id);
+  }
+
+  hasMet(id: string): boolean {
+    return this.#listed.has(id) || this.recentItems.includes(id);
   }
 
   allows(item: ScopeItem & { id: string; subject: string }, kind: ItemKind, topics: readonly TopicProps[]): boolean {

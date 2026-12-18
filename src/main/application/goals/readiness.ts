@@ -4,6 +4,7 @@ import { minutesFor } from '../../domain/practice/amounts.ts';
 import { liveTopics, practiceScope, scopeItems } from '../../domain/topics/scope.ts';
 import type { PracticeScope, TopicProps } from '../../domain/topics/types.ts';
 import { learnerFacts } from '../methods/learnerFacts.ts';
+import { audibleTasks, listeningIn } from '../methods/learningItems.ts';
 import { STATE_SESSIONS, type TopicState, topicState, type TopicStateSource } from '../methods/topicState.ts';
 import type { PracticeDeps } from '../practice/PracticeDeps.ts';
 
@@ -54,8 +55,9 @@ export async function readinessOf(
     goals.map((goal) => {
       const scope = practiceScope(topics, undefined, goal);
       const states = scopeTopics(topics, goal.subject, scope).map((t) => topicState(source, t, scope));
+      const audible = audibleTasks(content.tasks, listeningIn(content.subjects, scope));
       const items = {
-        tasks: scopeItems(topics, goal.subject, scope, content.tasks, 'task').length,
+        tasks: scopeItems(topics, goal.subject, scope, audible, 'task').length,
         words: scopeItems(topics, goal.subject, scope, content.words, 'word').length,
       };
       const readiness = goalReadiness({

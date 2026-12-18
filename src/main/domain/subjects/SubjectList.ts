@@ -2,7 +2,7 @@ import { Entity } from '../Entity.ts';
 import { KidError } from '../KidError.ts';
 import type { Subject } from '../kids/types.ts';
 import { bareProfile } from '../languages/cleanLanguageProfile.ts';
-import { ofLanguage, sameLanguage } from '../languages/languageTag.ts';
+import { isForeign, ofLanguage, sameLanguage } from '../languages/languageTag.ts';
 import type { LanguageProfile, LanguageTag } from '../languages/types.ts';
 import { sameName } from '../topics/Topic.ts';
 import type { SubjectAdded } from './events.ts';
@@ -129,7 +129,7 @@ export class SubjectList extends Entity {
       languages.push(own ? { ...own, tag } : bareProfile(tag));
     }
     subject.languages = languages;
-    if (!languages.length) delete subject.listening;
+    if (!languages.some((l) => isForeign(l.tag))) delete subject.listening;
     return this.byId(subjectId)!;
   }
 

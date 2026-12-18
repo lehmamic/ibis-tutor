@@ -14,6 +14,7 @@ const engine = (): SpeechSynthesis | undefined => globalThis.speechSynthesis;
 
 let voices = NO_VOICES;
 let speaking = '';
+let waiting = '';
 let run = 0;
 // Why kept: Chromium drops an utterance nobody holds on to, and its end is never reported.
 const held = new Set<SpeechSynthesisUtterance>();
@@ -47,8 +48,11 @@ function setSpeaking(id: string): void {
 }
 
 export function stopSpeaking(id?: string): void {
-  if (!speaking || (id !== undefined && id !== speaking)) return;
+  const current = speaking || waiting;
+  if (!current || (id !== undefined && id !== current)) return;
   run++;
+  waiting = '';
+  if (!speaking) return;
   engine()?.cancel();
   setSpeaking('');
 }
@@ -90,8 +94,10 @@ export type SpeakRequest = SpokenText & { id: string; voice?: string; slow?: boo
 export async function speak({ id, lang, lines, voice: chosen, slow }: SpeakRequest): Promise<Spoken> {
   stopSpeaking();
   const mine = ++run;
+  waiting = id;
   await voicesReady();
   if (mine !== run) return 'stopped';
+  waiting = '';
   const [voice] = rankVoices(voices, lang, chosen);
   if (!voice) return 'noVoice';
   setSpeaking(id);
@@ -121,6 +127,8 @@ const SPEAKING_FAILED = 'Das Vorlesen hat nicht geklappt. Versuch es nochmals.';
 
 export type Speaker = {
   speaking: boolean;
+  // Why asked on its own: a practice test counts a play only when there is a voice for it.
+  missingVoice: (lang: LanguageTag) => Promise<string>;
   // Why a text: what keeps the child from hearing it, empty when all went well or was stopped.
   say: (text: SpokenText, slow?: boolean) => Promise<string>;
   stop: () => void;
@@ -132,14 +140,22 @@ export function useSpeaker(subjectId?: string): Speaker {
   const now = useSyncExternalStore(subscribe, () => speaking);
   const stop = useCallback(() => stopSpeaking(id), [id]);
   useEffect(() => stop, [stop]);
+  const profileFor = (lang: LanguageTag) =>
+    profileOf(subjects.find((s) => s.id === subjectId)?.languages, lang) ??
+    profileOf(
+      subjects.flatMap((s) => s.languages ?? []),
+      lang,
+    );
+  const noVoiceFor = (lang: LanguageTag) => noVoiceText(profileFor(lang)?.name || languageName(lang));
+  const missingVoice = async (lang: LanguageTag) => {
+    await voicesReady();
+    return rankVoices(voices, lang).length ? '' : noVoiceFor(lang);
+  };
   const say = async (text: SpokenText, slow?: boolean) => {
-    const own = subjects.find((s) => s.id === subjectId)?.languages;
-    const all = subjects.flatMap((s) => s.languages ?? []);
-    const profile = profileOf(own, text.lang) ?? profileOf(all, text.lang);
-    const voice = profile?.voice;
+    const voice = profileFor(text.lang)?.voice;
     const spoken = await speak({ ...text, id, ...(voice ? { voice } : {}), ...(slow ? { slow } : {}) });
-    if (spoken === 'noVoice') return noVoiceText(profile?.name || languageName(text.lang));
+    if (spoken === 'noVoice') return noVoiceFor(text.lang);
     return spoken === 'failed' ? SPEAKING_FAILED : '';
   };
-  return { speaking: now === id, say, stop };
+  return { speaking: now === id, missingVoice, say, stop };
 }

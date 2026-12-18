@@ -1,6 +1,9 @@
 import { z } from 'zod';
 
 import { KidError } from '../../../domain/KidError.ts';
+import { ofLanguage } from '../../../domain/languages/languageTag.ts';
+import { resultLanguages } from '../../../domain/languages/resultLanguages.ts';
+import type { LanguageProfile } from '../../../domain/languages/types.ts';
 import { MATERIAL_GONE } from '../../../domain/material/MaterialEntry.ts';
 import type { MaterialEntry as MaterialView } from '../../../domain/material/types.ts';
 import { subjectStillUsed } from '../../../domain/subjects/subjectUse.ts';
@@ -48,6 +51,10 @@ export class CorrectMaterialCommandHandler implements RequestHandler<Input, Mate
         done.tag,
       );
     if (done.approved && done.moving) {
+      const ofMaterial = (x: { materialId?: string }) => x.materialId === input.materialId;
+      const moved = { words: content.words.filter(ofMaterial), tasks: content.tasks.filter(ofMaterial) };
+      const known = subjects.byId(done.before)?.languages ?? [];
+      subjects.learnLanguages(job.subjectId, movedLanguages(moved, known, job.result?.languages ?? []));
       const jobs = (await this.deps.jobs.loadAll(kidId)).map((j) => j.state);
       const left = subjects.materialLeft(done.before, job.subjectId);
       if (
@@ -72,4 +79,16 @@ export class CorrectMaterialCommandHandler implements RequestHandler<Input, Mate
     }
     return entry.view();
   }
+}
+
+// Why both sources: material approved before the app knew languages names them only at its words and tasks.
+// Why the profile of the old subject first: the one of the job is bare when the subject knew the language.
+function movedLanguages(
+  moved: Parameters<typeof resultLanguages>[0],
+  known: readonly LanguageProfile[],
+  ofJob: readonly LanguageProfile[],
+): LanguageProfile[] {
+  const described = [...known, ...ofJob.filter((l) => !ofLanguage(known, l.tag))];
+  const named = resultLanguages(moved, described);
+  return [...named, ...described.filter((l) => ofLanguage(ofJob, l.tag) && !ofLanguage(named, l.tag))];
 }

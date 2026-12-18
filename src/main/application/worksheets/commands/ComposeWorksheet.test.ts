@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { TODAY } from '../../../../../test/fakes/goals.ts';
+import { subject } from '../../../../../test/fakes/subjects.ts';
 import { sheetTask, worksheetMediator } from '../../../../../test/fakes/worksheets.ts';
+import { checkTaskAnswer } from '../../../domain/practice/checkTaskAnswer.ts';
 import { ComposeWorksheetCommand } from './ComposeWorksheet.ts';
 
 const KID = 'kim';
@@ -73,4 +75,24 @@ test('a full sheet with extra variants of one task drops tasks from the end and 
     tasks.filter((t) => t.id.startsWith('t-1~w')).map((t) => t.id),
     ['t-1~w1', 't-1~w2', 't-1~w3'],
   );
+});
+
+test('a variant on a sheet is marked by the rules of its language, like the task it comes from', async () => {
+  const { w, ws, mediator } = worksheetMediator();
+  w.actor.actor = 'ibis';
+  const russian = { tag: 'ru-RU', name: 'Russisch', equalLetters: [['ё', 'е']] };
+  w.subjects.subjects = [subject('fr', 'Russisch', { languages: [russian] })];
+  w.content.repository.tasks = [1, 2, 3, 4].map((i) => sheetTask(i, { answerLang: 'ru-RU' }));
+  const made = await mediator.send(ComposeWorksheetCommand, {
+    kidId: KID,
+    sheet: {
+      subject: 'fr',
+      wholeSubject: true,
+      variants: [{ baseTaskId: 't-1', question: ['der Igel'], solutions: ['ёжик'], hint: '', explain: '' }],
+    },
+  });
+  const tasks = ws.worksheets.files.get(made.id)!.tasks;
+  const variant = tasks.find((t) => t.id === 't-1~w1')!;
+  assert.deepEqual(variant.rules, tasks.find((t) => t.id === 't-2')!.rules);
+  assert.equal(checkTaskAnswer(variant, 'ежик').ok, true);
 });

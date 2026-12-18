@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { ibisWorld, KID } from '../../../../../test/fakes/ibis.ts';
-import { FRENCH } from '../../../../../test/fakes/listening.ts';
+import { FRENCH, listeningQuestion } from '../../../../../test/fakes/listening.ts';
 import { ActInPracticeCommand } from './ActInPractice.ts';
 import { FinishSessionCommand } from './FinishSession.ts';
+import { ListPracticeTasksCommand } from './ListPracticeTasks.ts';
 import { NOT_AUDIBLE, ShowTaskCommand } from './ShowTask.ts';
 
 test('a shown task goes to the screen without its solution, and Claude gets the solution', async () => {
@@ -61,4 +62,36 @@ test('Ibis shows a word by ear: the screen holds no text, Ibis knows it, and the
   assert.deepEqual(episode.view.task?.listen?.transcript?.lines, [{ text: 'la mère' }]);
   await w.tool(FinishSessionCommand, { summary: 'Gut gehört.' });
   assert.deepEqual(Object.keys(w.record.content.states), ['w-a~hear-write']);
+});
+
+function threeQuestions(mode: 'learn' | 'test' = 'learn') {
+  const w = ibisWorld();
+  w.record.content.subjects = [{ id: 'fr', name: 'Französisch', languages: [FRENCH], listening: true }] as never;
+  w.record.content.tasks = ['q1', 'q2', 'q3'].map((id) => listeningQuestion(id));
+  const ask = async (taskId: string) => {
+    await w.tool(ShowTaskCommand, { taskId });
+    await w.as('kid').send(ActInPracticeCommand, { kidId: KID, action: { type: 'answer', text: 'Lou' } });
+  };
+  return { w, ask, start: () => w.start({ subjectId: 'fr', topicId: 'tp-a', mode }) };
+}
+
+test('the text of a listening comprehension shows after the one question this practice has', async () => {
+  const { ask, start } = threeQuestions();
+  const episode = await start();
+  await ask('q2');
+  assert.deepEqual(episode.view.task?.listen?.transcript?.lines, [{ speaker: 'Lou', text: 'Il pleut.' }]);
+});
+
+test('with every question listed the text waits for the last one, and a practice test never shows it', async () => {
+  for (const mode of ['learn', 'test'] as const) {
+    const { w, ask, start } = threeQuestions(mode);
+    const episode = await start();
+    await w.tool(ListPracticeTasksCommand, { limit: 10 });
+    for (const id of ['q1', 'q2']) {
+      await ask(id);
+      assert.equal(episode.view.task?.listen?.transcript, undefined);
+    }
+    await ask('q3');
+    assert.equal(!!episode.view.task?.listen?.transcript, mode === 'learn');
+  }
 });

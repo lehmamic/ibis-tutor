@@ -9,6 +9,7 @@ export function listenPart(practice: Practice): { listen?: ListenView } {
   const transcript = practice.info.mode === 'test' ? undefined : practice.transcript;
   return {
     listen: {
+      lang: listen.lang,
       ...(listen.title ? { title: listen.title } : {}),
       ...(playsLeft === undefined ? {} : { playsLeft }),
       ...(transcript ? { transcript: { lang: transcript.lang, lines: transcript.lines } } : {}),

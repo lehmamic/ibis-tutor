@@ -9,9 +9,8 @@ test('a stored listening text is read with its known fields; a broken one is non
     lines: [{ speaker: 'Lou', text: 'Bonjour' }],
     textId: 'l1',
     title: 'Au bois',
-    questions: 2,
   };
-  assert.deepEqual(storedListen({ ...listen, future: 1 }), listen);
+  assert.deepEqual(storedListen({ ...listen, questions: 2, future: 1 }), listen);
   assert.deepEqual(storedListen({ lang: 'fr_fr', lines: [null, { text: 'Bonjour' }] }), {
     lang: 'fr-FR',
     lines: [{ text: 'Bonjour' }],

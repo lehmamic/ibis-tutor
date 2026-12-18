@@ -516,9 +516,12 @@ function EditGoal({ goal, onDone }: { goal: Goal; onDone: (message: string) => v
   const newTopics = newTopicsOf(fresh, subject);
   // Why: topics go only when changed here (both sides resolved now), so a topic added or merged meanwhile stays.
   const openedNow = useTopicsOf(opened, goal.subject);
-  const topicsChanged = subject !== goal.subject || chosen.join() !== openedNow.join() || newTopics.length > 0;
+  const subjectChanged = subject !== goal.subject;
+  const topicsChanged = subjectChanged || chosen.join() !== openedNow.join() || newTopics.length > 0;
   const [listening, setListening] = useState(goal.scope.listening ?? false);
-  const listeningChanged = listening !== (goal.scope.listening ?? false);
+  const hasListening = !!subjects.find((s) => s.id === subject)?.listening;
+  // Why again for a new subject: a goal that moves drops its listening unless the form sends it.
+  const sendsListening = subjectChanged ? listening && hasListening : listening !== (goal.scope.listening ?? false);
   const limitChanged = limit.trim() !== (goal.scope.limit?.text ?? '');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState('');
@@ -534,12 +537,12 @@ function EditGoal({ goal, onDone }: { goal: Goal; onDone: (message: string) => v
           ...(dateChanged ? { date } : {}),
           subject,
           aim: aim.trim(),
-          ...(topicsChanged || limitChanged || listeningChanged
+          ...(topicsChanged || limitChanged || sendsListening
             ? {
                 scope: {
                   ...(topicsChanged ? { topicIds: chosen } : {}),
                   ...(limitChanged ? { limit: { text: limit.trim() } } : {}),
-                  ...(listeningChanged ? { listening } : {}),
+                  ...(sendsListening ? { listening } : {}),
                 },
                 newTopics,
               }

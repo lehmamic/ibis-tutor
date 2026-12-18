@@ -34,7 +34,6 @@ export const listeningQuestion = (id: string, over: Partial<Task> = {}): Task =>
     lang: 'fr-FR',
     textId: 'l1',
     title: 'Au bois',
-    questions: 2,
     lines: [{ speaker: 'Lou', text: 'Il pleut.' }],
   },
   ...over,

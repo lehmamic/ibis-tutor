@@ -31,3 +31,15 @@ test('a practice test gets no help by ear', async () => {
   await w.start({ subjectId: 'fr', mode: 'test' });
   await assert.rejects(w.tool(SpeakCommand, { text: 'Bonjour', lang: 'fr-FR' }), { message: NO_SPEAKING_IN_TEST });
 });
+
+test('the solution of a task that waits behind a shown solution is not read aloud', async () => {
+  const w = ibisWorld();
+  const episode = await w.start();
+  await w.tool(ShowTaskCommand, { taskId: 'a1' });
+  for (const text of ['x', 'y', 'z'])
+    await w.as('kid').send(ActInPracticeCommand, { kidId: KID, action: { type: 'answer', text } });
+  const next = await w.tool(ShowTaskCommand, { wordId: 'w-a' });
+  assert.equal(next.held, true);
+  await assert.rejects(w.tool(SpeakCommand, { text: 'la mère', lang: 'fr-FR' }), { message: SPEAKS_THE_SOLUTION });
+  assert.deepEqual(episode.spoken, []);
+});

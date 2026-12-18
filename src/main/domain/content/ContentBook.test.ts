@@ -247,3 +247,10 @@ test('words keep their tags, an untagged answer takes the main language, and tex
     ['job-1-l1', 'job-2-l1'],
   );
 });
+
+test('an untagged answer to a question in the main language stays untagged', () => {
+  const book = ContentBook.restore('kim', { words: [], tasks: [] });
+  const words = [{ question: 'la mère', answer: 'die Mutter', questionLang: 'fr-CH' }];
+  book.addFromJob(job({ result: { ...job().result!, words } }), ids(), 'fr-FR');
+  assert.deepEqual([book.words[0].questionLang, book.words[0].answerLang], ['fr-CH', undefined]);
+});

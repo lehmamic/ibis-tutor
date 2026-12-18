@@ -47,7 +47,6 @@ export function listeningTasks(
         ...(title ? { title } : {}),
         lang,
         lines,
-        questions: questions.length,
       };
       const file = fileOf(text);
       return questions.map((q) => ({ ...q, listen, ...(file ? { file } : {}) }));

@@ -110,6 +110,16 @@ test('the parents order, add and remove languages; a kept one keeps its rules', 
   assert.throws(() => l.changeLanguages('gone', []), { message: SUBJECT_GONE });
 });
 
+test('listening goes off with the last foreign language, because its switch is gone too', () => {
+  const languages = [
+    { tag: 'de-CH', name: 'Deutsch' },
+    { tag: 'fr-FR', name: 'Französisch' },
+  ];
+  const l = list(subject('fr', 'Französisch', { languages, listening: true }));
+  assert.equal(l.changeLanguages('fr', ['fr-FR', 'de-CH']).listening, true);
+  assert.equal(l.changeLanguages('fr', ['de-CH']).listening, undefined);
+});
+
 test('a voice belongs to a language of the subject and can be given back', () => {
   const l = list(subject('gr', 'Altes Dorf', { languages: [GREEK] }));
   assert.equal(l.chooseVoice('gr', 'el-GR', 'Melina').languages?.[0].voice, 'Melina');

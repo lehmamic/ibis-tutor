@@ -1,9 +1,9 @@
 import type { ContentBook } from '../../domain/content/ContentBook.ts';
-import type { SubjectRef } from '../../domain/content/mathContent.ts';
 import type { Task } from '../../domain/content/types.ts';
 import { makeVariant, type VariantInput } from '../../domain/content/variant.ts';
 import { GOAL_GONE } from '../../domain/goals/Goal.ts';
 import { KidError } from '../../domain/KidError.ts';
+import type { Subject } from '../../domain/kids/types.ts';
 import type { SubjectList } from '../../domain/subjects/SubjectList.ts';
 import { inTopics, oneTopic, practiceScope, WHOLE_SUBJECT } from '../../domain/topics/scope.ts';
 import { canonical } from '../../domain/topics/Topic.ts';
@@ -12,6 +12,7 @@ import { sheetAsked, sheetSize, testMinutes } from '../../domain/worksheets/shee
 import { freeCode, SHEET_TASKS, Worksheet } from '../../domain/worksheets/Worksheet.ts';
 import { schoolWayOf } from '../../domain/workspace/schoolWays.ts';
 import { learnerFacts } from '../methods/learnerFacts.ts';
+import { taskToShow } from '../methods/learningItems.ts';
 import { nextRound, roundHolds } from '../methods/nextRound.ts';
 import { askedScope } from '../topics/scopeFor.ts';
 import { withSheetArea } from './sheetArea.ts';
@@ -128,7 +129,7 @@ function fitted(round: readonly Task[], variants: readonly SheetVariant[]): Task
   return kept;
 }
 
-function withVariants(round: readonly Task[], variants: readonly SheetVariant[], subject: SubjectRef): Task[] {
+function withVariants(round: readonly Task[], variants: readonly SheetVariant[], subject: Subject): Task[] {
   const made = variants.map((v, i) => {
     const base = round.find((t) => t.id === v.baseTaskId && !t.wordId);
     if (!base)
@@ -137,12 +138,15 @@ function withVariants(round: readonly Task[], variants: readonly SheetVariant[],
       );
     return {
       baseId: base.id,
-      task: {
-        ...makeVariant(base, v, subject),
-        id: base.id + '~w' + (i + 1),
-        subject: base.subject,
-        ...(base.topicId ? { topicId: base.topicId } : {}),
-      },
+      task: taskToShow(
+        {
+          ...makeVariant(base, v, subject),
+          id: base.id + '~w' + (i + 1),
+          subject: base.subject,
+          ...(base.topicId ? { topicId: base.topicId } : {}),
+        },
+        [subject],
+      ),
     };
   });
   const first = new Map([...made].reverse().map((v) => [v.baseId, v.task]));

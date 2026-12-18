@@ -35,6 +35,7 @@ export type HeardText = SpokenText & { playsLeft?: number };
 
 // Why no text in it: the window never holds the solution of an open task; it gets the text only to play it.
 export type ListenView = {
+  lang: LanguageTag;
   title?: string;
   playsLeft?: number;
   transcript?: SpokenText;

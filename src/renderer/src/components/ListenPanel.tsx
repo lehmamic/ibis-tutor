@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { failed } from '../../../shared/contracts/api.ts';
 import type { ListenView, SpokenText } from '../../../shared/views/languages.ts';
@@ -20,17 +20,37 @@ const playsText = (left: number): string =>
 
 export function ListenPanel({ listen, subjectId, kind, shownId }: Props) {
   const { profile } = useKid();
-  const { speaking, say, stop } = useSpeaker(subjectId);
+  const { speaking, missingVoice, say, stop } = useSpeaker(subjectId);
   const [heard, setHeard] = useState<number | undefined>(undefined);
   const [note, setNote] = useState('');
   const left = heard ?? listen.playsLeft;
   const { transcript } = listen;
-  const play = async (slow: boolean) => {
-    setNote('');
+  const asking = useRef(false);
+  const open = useRef(true);
+  useEffect(() => {
+    open.current = true;
+    return () => void (open.current = false);
+  }, []);
+  const fetchText = async (): Promise<SpokenText | undefined> => {
+    const missing = await missingVoice(listen.lang);
+    if (!open.current) return undefined;
+    if (missing) return void setNote(missing);
     const text = await ibis.listen(profile.id, kind, shownId);
-    if (failed(text)) return setNote(text.error);
+    if (!open.current) return undefined;
+    if (failed(text)) return void setNote(text.error);
     setHeard(text.playsLeft);
-    setNote(await say({ lang: text.lang, lines: text.lines }, slow));
+    return { lang: text.lang, lines: text.lines };
+  };
+  const play = async (slow: boolean) => {
+    if (asking.current) return;
+    asking.current = true;
+    setNote('');
+    try {
+      const text = await fetchText();
+      if (text) void say(text, slow).then(setNote);
+    } finally {
+      asking.current = false;
+    }
   };
   return (
     <ListenBox role="group" aria-label="Hören">

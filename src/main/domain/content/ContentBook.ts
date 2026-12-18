@@ -1,4 +1,5 @@
 import { Entity } from '../Entity.ts';
+import { sameLanguage } from '../languages/languageTag.ts';
 import type { LanguageTag } from '../languages/types.ts';
 import type { Job } from '../material/types.ts';
 import { solutionLine } from '../representations/kidScene.ts';
@@ -39,7 +40,7 @@ export class ContentBook extends Entity {
 
   // Why each file is checked on its own (by jobId, never by title): after a half saved approval (the app stopped in
   // between, the job still waits) a second approval adds only what is missing.
-  // Why a main language: a foreign word nobody tagged is in the language of its subject.
+  // Why a main language: a foreign word nobody tagged is in the language of its subject, unless its question already is.
   addFromJob(job: Readonly<Job>, newId: (prefix: 'w' | 't') => string, mainLanguage?: LanguageTag): void {
     const result = job.result;
     if (!result) return;
@@ -51,7 +52,7 @@ export class ContentBook extends Entity {
     };
     if (!this.#words.some(fromJob(job)))
       result.words.forEach((w) => {
-        const answerLang = w.answerLang ?? mainLanguage;
+        const answerLang = w.answerLang ?? (sameLanguage(w.questionLang, mainLanguage) ? undefined : mainLanguage);
         this.#words.push({
           id: newId('w'),
           subject: job.subjectId,
