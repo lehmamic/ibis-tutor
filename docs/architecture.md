@@ -913,6 +913,9 @@ flowchart LR
 
 - A task whose template has answer blocks has kind `representation`; its `solutions` are computed (`solutionLine`).
 - A variant keeps the template and gets new `values` (`makeVariant`).
+- `sceneOf` resolves equal template and values once and keeps the scene in memory (`domain/representations/SceneCache.ts`); the least recently used scene goes first above the limit.
+  - Why the key is the content and not the object: every read of `tasks.json` creates new objects. Changed content gives another key, so a scene is never stale.
+  - Callers share the cached scene and must not change it.
 - A task saved with the older `graphic` (free SVG) still shows it; Claude can no longer send one.
 - The pattern templates in `skills/representations/references/examples/` are tested in `test/representationExamples.test.ts`.
 

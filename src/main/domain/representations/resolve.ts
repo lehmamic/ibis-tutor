@@ -1,10 +1,14 @@
 import { own } from './expressionSyntax.ts';
 import { RepresentationError } from './RepresentationError.ts';
+import { SceneCache } from './SceneCache.ts';
 import { SceneResolver } from './SceneResolver.ts';
 import { cleanTemplate } from './template.ts';
 import type { Param, ParamValues, Representation, Scene } from './types.ts';
 
 export { onCircle, SCENE_LIMITS } from './geometry.ts';
+
+const MAX_CACHED_SCENES = 2000;
+const cachedScenes = new SceneCache(MAX_CACHED_SCENES);
 
 export function checkValues(params: Readonly<Record<string, Param>>, values: unknown): ParamValues {
   if (!values || typeof values !== 'object' || Array.isArray(values))
@@ -46,6 +50,10 @@ export function resolveRepresentation(representation: Representation): Scene {
 export function sceneOf(representation: unknown): Scene | null {
   if (!representation || typeof representation !== 'object') return null;
   const { template, values } = representation as { template?: unknown; values?: unknown };
+  return cachedScenes.get(JSON.stringify([template, values]), () => sceneOrNull(template, values));
+}
+
+function sceneOrNull(template: unknown, values: unknown): Scene | null {
   try {
     return resolveRepresentation({ template: cleanTemplate(template), values: values as ParamValues });
   } catch (e) {
