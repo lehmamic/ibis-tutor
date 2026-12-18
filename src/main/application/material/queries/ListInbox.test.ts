@@ -167,3 +167,14 @@ test('before approval the kid sees no text of the page, not even its title', asy
   assert.equal(forKid[0].title, 'Quelle zu Brüche');
   assert.ok(!JSON.stringify(forKid).includes('Seitentitel'));
 });
+
+test('the card shows the parents only a language the subject does not know yet', async () => {
+  const { w, mediator } = setup();
+  const greek = { tag: 'el-GR', name: 'Griechisch', letters: ['ά'] };
+  const job = waitingJob('job-1');
+  w.jobs.files.set('job-1', { ...job, result: { ...job.result!, languages: [greek] } });
+  const shown = async () => (await mediator.send(ListInboxQuery, { kidId: KID }))[0].newLanguages;
+  assert.deepEqual(await shown(), [greek]);
+  w.subjects.subjects[0].languages = [greek];
+  assert.equal(await shown(), undefined);
+});

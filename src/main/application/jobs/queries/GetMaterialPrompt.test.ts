@@ -53,3 +53,16 @@ test('each subject carries the ways from school', async () => {
   const [fr] = (await ask(w)).context.subjects;
   assert.deepEqual(fr.schoolWays, [{ topicId: 'tp-a', topic: 'tp-a', way: STEP_WAY }]);
 });
+
+test('each subject names its languages, and says which one still lacks its rules', async () => {
+  const w = jobMediator({ status: 'running', file: 'material/scan.pdf' });
+  w.subjects.subjects[0].languages = [
+    { tag: 'el-GR', name: 'Griechisch', letters: ['ά'] },
+    { tag: 'it-IT', name: 'Italienisch' },
+  ];
+  const [subject] = (await ask(w)).context.subjects;
+  assert.deepEqual(subject.languages, [
+    { tag: 'el-GR', described: true },
+    { tag: 'it-IT', described: false },
+  ]);
+});

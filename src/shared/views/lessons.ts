@@ -73,6 +73,7 @@ export type LessonBlockView =
       kind: 'choice' | 'number' | 'word';
       question: QuestionPart[];
       choices?: string[];
+      answerLang?: LanguageTag;
       solved: boolean;
       source: string;
     }

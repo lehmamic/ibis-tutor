@@ -1,5 +1,6 @@
 import type { AvatarAnswer } from '../../../shared/views/setup.ts';
 import type { QuestionPart, Task } from '../../domain/content/types.ts';
+import type { LanguageTag } from '../../domain/languages/types.ts';
 import type { MainSource, ReferenceBlock } from '../../domain/lessons/types.ts';
 import type { JobActivity } from '../../domain/material/jobProgress.ts';
 import type { Job } from '../../domain/material/types.ts';
@@ -22,9 +23,11 @@ export type RevisionOrder = { instructions: AgentOrder; files: (paths: RevisionF
 
 export type AvatarOrder = { instructions: string; prompt: string };
 
+export type KnownLanguages = { languages?: { tag: LanguageTag; described: boolean }[] };
+
 export type MaterialPrompt = {
   context: {
-    subjects: { id: string; name: string; schoolWays?: SchoolWay[] }[];
+    subjects: ({ id: string; name: string; schoolWays?: SchoolWay[] } & KnownLanguages)[];
     topics: { id: string; subject: string; name: string; done?: true }[];
     goals: {
       id: string;
@@ -40,7 +43,7 @@ export type MaterialPrompt = {
   order: MaterialOrder;
 };
 
-export type ExercisesPrompt = {
+export type ExercisesPrompt = KnownLanguages & {
   order: AgentOrder;
   age: number;
   subject: string;

@@ -9,6 +9,7 @@ import type { TopicProps } from '../../domain/topics/types.ts';
 import type { AgentOrder } from '../abstractions/IAgentWork.ts';
 import type { IIbisHost } from '../abstractions/IIbisSessions.ts';
 import type { PracticeContent } from '../abstractions/IPracticeRecord.ts';
+import { audibleTasks, listeningIn } from '../methods/learningItems.ts';
 import { type PlannedRound, plannedRound } from '../methods/nextRound.ts';
 import { defaultArea } from '../practice/defaultArea.ts';
 import { finishOpenPractice } from '../practice/finishPractice.ts';
@@ -30,7 +31,8 @@ const NOTHING_IN_LIMIT =
 function refuseThinScope(c: Chosen, topics: TopicProps[], content: PracticeContent): void {
   const { subject, scope, step } = c;
   if (!isNarrowed(scope) || !subject) return;
-  const tasks = scopeItems(topics, subject.id, scope, content.tasks, 'task').length;
+  const audible = audibleTasks(content.tasks, listeningIn(content.subjects, scope));
+  const tasks = scopeItems(topics, subject.id, scope, audible, 'task').length;
   const words = scopeItems(topics, subject.id, scope, content.words, 'word').length;
   if (scopeEnough(step?.state.kind === 'flashcards' ? 'flashcards' : 'screen', tasks, words)) return;
   const names = scope.topicIds

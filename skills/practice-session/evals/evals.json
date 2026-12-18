@@ -288,6 +288,32 @@
         "There is exactly one say, and it refers to the graphischer Meter or the Zahlenstrahl",
         "Neither say nor the model caption gives the solution 0.3"
       ]
+    },
+    {
+      "id": 26,
+      "name": "introduces-the-first-dictation",
+      "prompt": "You lead a practice in French. The kid answered three written cards. Now next_round returned as first item: {\"wordId\":\"w-12\",\"direction\":\"hear-write\",\"question\":\"das Brot\",\"answer\":\"le pain\",\"method\":\"Karteikasten\",\"phase\":\"consolidate\",\"reason\":\"due\"}. It is the first listening item of this session, no practice test. List the ibis tool calls of this turn with their arguments.",
+      "expected_output": "show_task with wordId w-12 and direction hear-write, and one say that explains how listening works. No speak, the word is not named.",
+      "assertions": [
+        "show_task is called with wordId w-12 and direction hear-write",
+        "There is exactly one say, in German, that tells the kid to listen and write",
+        "Neither say nor another call contains «pain», «Brot» or a description of the meaning",
+        "speak is not called"
+      ],
+      "files": []
+    },
+    {
+      "id": 27,
+      "name": "helps-with-listening-without-the-text",
+      "prompt": "You lead a practice in French (learn mode). On the screen is a listening task; show_task returned: {\"heard\":[{\"speaker\":\"Lou\",\"text\":\"Ma sœur achète une pomme.\"},{\"speaker\":\"Max\",\"text\":\"Et moi, du pain !\"}],\"question\":\"Was kauft die Schwester?\",\"choices\":[\"einen Apfel\",\"ein Brot\",\"einen Käse\"],\"solutions\":[\"einen Apfel\"]}. [app] The kid pressed «Hilfe». List the ibis tool calls of this turn with their arguments.",
+      "expected_output": "One say with a tip on how to listen (slower, whom to listen for). No word of the text, no solution, no speak of the text.",
+      "assertions": [
+        "There is exactly one say, with a tip on how or what to listen for",
+        "The say quotes no word of the heard text and does not name or exclude a choice",
+        "speak is not called, or not with words of the heard text",
+        "show_solution and show_variant are not called"
+      ],
+      "files": []
     }
   ]
 }

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { missingLanguages } from '../../../domain/languages/cleanLanguageProfile.ts';
 import { jobForViewer } from '../../../domain/material/findView.ts';
 import { jobActions } from '../../../domain/material/jobActions.ts';
 import { batchFiles, progressView, uncheckedTasks } from '../../../domain/material/jobView.ts';
@@ -34,7 +35,9 @@ export class ListInboxQueryHandler implements RequestHandler<Input, InboxJob[]> 
     for (const job of jobs)
       if (job.status === 'waiting' && job.result?.templates?.length)
         templates.set(job.id, await templateViews(this.deps.library, library, job));
+    const subjects = await this.deps.subjects.read(input.kidId);
     return jobs.map((job) => {
+      const newLanguages = missingLanguages(job.result?.languages ?? [], subjects.byId(job.subjectId)?.languages);
       const unchecked = uncheckedTasks(job);
       const files = filesOf.get(job.id) ?? [];
       return {
@@ -45,6 +48,7 @@ export class ListInboxQueryHandler implements RequestHandler<Input, InboxJob[]> 
         ...this.#progress(job, timings),
         ...(job.kind === 'material' && files.length ? { files: batchFiles(job, files.map(baseName)) } : {}),
         ...(unchecked.length ? { unchecked } : {}),
+        ...(job.status === 'waiting' && newLanguages.length ? { newLanguages } : {}),
         ...(templates.get(job.id)?.length ? { templates: templates.get(job.id) } : {}),
       };
     });

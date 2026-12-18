@@ -12,7 +12,7 @@ import {
 } from '../../../domain/topics/scope.ts';
 import type { PracticeScope } from '../../../domain/topics/types.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
-import { type LearningContent, learningItems, listeningIn } from '../../methods/learningItems.ts';
+import { audibleTasks, type LearningContent, learningItems, listeningIn } from '../../methods/learningItems.ts';
 import { learningSummary, type SummarySource } from '../../methods/learningSummary.ts';
 import { kidId } from '../../schemas.ts';
 import { topicActivity } from '../topicActivity.ts';
@@ -26,20 +26,31 @@ type Deps = Pick<
 const schema = z.object({ kidId });
 type Input = z.output<typeof schema>;
 
-const USES: Record<ScopeUse, ScopeUse> = { sheet: 'sheet', screen: 'screen', flashcards: 'flashcards', mixed: 'mixed' };
+const SCREEN_USES = { screen: 'screen', flashcards: 'flashcards', mixed: 'mixed' } as const;
+const PAPER_USES = { sheet: 'sheet' } as const;
 
 type Kid = LearningContent & SummarySource;
 
 function area(kid: Kid, subject: string, scope: PracticeScope): PracticeScopeView {
-  const { topics, tasks, words } = kid;
+  const { topics, words } = kid;
+  const subjects = listeningIn(kid.subjects, scope);
+  const tasks = audibleTasks(kid.tasks, subjects);
+  const onPaper = kid.tasks.filter((t) => !t.listen);
   const inside = {
     tasks: scopeItems(topics, subject, scope, tasks, 'task'),
     words: scopeItems(topics, subject, scope, words, 'word'),
-    subjects: listeningIn(kid.subjects, scope),
+    subjects,
   };
   const counts = { tasks: inside.tasks.length, words: inside.words.length };
-  const ways = scopeWays(topics, subject, scope, USES, tasks, words);
-  const view = (use: ScopeUse) => ({ enough: scopeEnough(use, counts.tasks, counts.words), ...ways[use] });
+  const ways = {
+    ...scopeWays(topics, subject, scope, SCREEN_USES, tasks, words),
+    ...scopeWays(topics, subject, scope, PAPER_USES, onPaper, words),
+  };
+  const paperTasks = scopeItems(topics, subject, scope, onPaper, 'task').length;
+  const view = (use: ScopeUse) => ({
+    enough: scopeEnough(use, use === 'sheet' ? paperTasks : counts.tasks, counts.words),
+    ...ways[use],
+  });
   return {
     subject,
     topicIds: scope.topicIds,

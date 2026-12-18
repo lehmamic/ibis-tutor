@@ -2,7 +2,7 @@ import type { GoalProps } from '../../domain/goals/types.ts';
 import { minutesFor } from '../../domain/practice/amounts.ts';
 import { inTopics, practiceScope, scopeItems } from '../../domain/topics/scope.ts';
 import type { TopicProps } from '../../domain/topics/types.ts';
-import { learningItems, listeningIn } from '../methods/learningItems.ts';
+import { audibleTasks, learningItems, listeningIn } from '../methods/learningItems.ts';
 import type { GoalDeps } from './GoalDeps.ts';
 import { scopeTopics } from './readiness.ts';
 
@@ -31,7 +31,8 @@ export async function scopeNeeds(
     deps.subjects.read(kidId),
   ]);
   const scope = practiceScope(topics, undefined, goal);
-  const tasks = scopeItems(topics, goal.subject, scope, content.tasks, 'task');
+  const listening = listeningIn(subjects.list(), scope);
+  const tasks = scopeItems(topics, goal.subject, scope, audibleTasks(content.tasks, listening), 'task');
   const words = scopeItems(topics, goal.subject, scope, content.words, 'word');
   const today = deps.clock.today();
   const gaps = scopeTopics(topics, goal.subject, scope).map((topic) => {
@@ -40,7 +41,7 @@ export async function scopeNeeds(
     const items = learningItems({
       tasks: own(tasks),
       words: own(words),
-      subjects: listeningIn(subjects.list(), scope),
+      subjects: listening,
     });
     const summary = deps.methods.ofTopic(topic).summary(items, learning.states, today);
     return { id: topic.id, never: summary.total - summary.practised, due: summary.due };

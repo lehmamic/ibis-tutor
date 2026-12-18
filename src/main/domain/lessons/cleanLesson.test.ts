@@ -148,3 +148,16 @@ test('missing blocks are reported, not built', () => {
   );
   assert.deepEqual(draft.missing, [{ block: 'Uhr', why: 'Für die Uhrzeit fehlt ein Bild.' }]);
 });
+
+test('a wholly foreign block keeps its language, a German or unknown one gets none', () => {
+  const langOf = (lang: unknown) => (cleanBlock({ ...text, lang }, ctx) as { lang?: string }).lang;
+  assert.deepEqual(['fr_FR', 'de-CH', 'Französisch', undefined].map(langOf), [
+    'fr-FR',
+    undefined,
+    undefined,
+    undefined,
+  ]);
+  assert.equal((cleanBlock({ ...example, lang: 'fr-FR' }, ctx) as { lang?: string }).lang, 'fr-FR');
+  const word = { ...question, kind: 'word', solutions: ['la mère'], answerLang: 'fr-FR' };
+  assert.equal((cleanBlock(word, ctx) as { answerLang?: string }).answerLang, 'fr-FR');
+});

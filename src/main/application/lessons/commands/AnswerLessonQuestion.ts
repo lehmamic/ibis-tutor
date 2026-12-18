@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import type { LessonFeedback } from '../../../../shared/views/lessons.ts';
+import { withRules } from '../../../domain/content/pick.ts';
 import { checkAnswer } from '../../../domain/practice/checkAnswer.ts';
 import { RuleError } from '../../../domain/RuleError.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
@@ -20,9 +21,9 @@ type Input = z.output<typeof schema>;
 export const AnswerLessonQuestionCommand = defineCommand<LessonFeedback>()('AnswerLessonQuestion', schema);
 
 export class AnswerLessonQuestionCommandHandler implements RequestHandler<Input, LessonFeedback> {
-  private readonly deps: Pick<LessonDeps, 'lessons'>;
+  private readonly deps: Pick<LessonDeps, 'lessons' | 'subjects'>;
 
-  constructor(deps: Pick<LessonDeps, 'lessons'>) {
+  constructor(deps: Pick<LessonDeps, 'lessons' | 'subjects'>) {
     this.deps = deps;
   }
 
@@ -32,10 +33,13 @@ export class AnswerLessonQuestionCommandHandler implements RequestHandler<Input,
     const question = lesson.blocks[block];
     if (question?.type !== 'question')
       throw new RuleError('Diese Frage gibt es nicht.', 'Unknown question in this lesson.');
-    const correct = checkAnswer(
-      { kind: question.kind, solutions: question.solutions, subject: lesson.subject },
-      answer,
-    ).ok;
+    const { kind, solutions, answerLang } = question;
+    const languages = (await this.deps.subjects.read(kidId)).byId(lesson.subject)?.languages;
+    const task = withRules(
+      { kind, solutions, subject: lesson.subject, ...(answerLang ? { answerLang } : {}) },
+      languages,
+    );
+    const correct = checkAnswer(task, answer).ok;
     book.answer(lessonId, block, correct);
     const open = book.openQuestion(book.ready(lessonId)) ?? null;
     return correct ? { correct, explain: question.explain, open } : { correct, open };
