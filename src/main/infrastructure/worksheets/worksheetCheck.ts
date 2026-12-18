@@ -12,7 +12,7 @@ export async function readScan(
   kidId: string,
   sheet: SheetToRead,
   agent: IAgent,
-  listen: Pick<AgentTask, 'signal' | 'onEvent'> = {},
+  listen: Pick<AgentTask, 'jobId' | 'signal' | 'onEvent'> = {},
   appTools?: AppToolAccess,
   onFiles: (files: string[], pages: number) => Promise<void> = async () => {},
 ): Promise<AgentReply> {

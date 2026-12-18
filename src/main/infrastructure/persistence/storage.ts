@@ -5,6 +5,7 @@ import path from 'node:path';
 import type { KidFileName, KidFiles } from '../../../shared/contracts/kidFiles.ts';
 import type { Profile, Session } from '../../domain/kids/types.ts';
 import { appLogger } from '../system/SwitchableLogger.ts';
+import { noteFileRead, noteFileWritten } from '../system/toolTrace.ts';
 import { resolveHome } from './location.ts';
 import { normalizeKidFile } from './normalize.ts';
 
@@ -156,12 +157,14 @@ export async function readKidFile<N extends KidFileName>(
   fallback: KidFiles[N],
 ): Promise<KidFiles[N]> {
   if (!ALLOWED_FILES.includes(name)) throw new Error('File not allowed: ' + name);
+  noteFileRead(name);
   return normalizeKidFile(name, await readJson<unknown>(path.join(kidFolder(id), name), fallback), fallback);
 }
 
 export async function writeKidFile<N extends KidFileName>(id: string, name: N, content: KidFiles[N]): Promise<void> {
   if (!ALLOWED_FILES.includes(name)) throw new Error('File not allowed: ' + name);
   await writeJson(path.join(kidFolder(id), name), content);
+  noteFileWritten(name);
 }
 
 export async function listKids(): Promise<Profile[]> {

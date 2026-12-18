@@ -22,7 +22,7 @@ const TASK: AgentTask = {
   effort: 'high',
 };
 
-const APP_TOOLS = { url: 'http://127.0.0.1:1/mcp', token: 'secret' };
+const APP_TOOLS = { url: 'http://127.0.0.1:1/mcp', token: 'secret', callId: 'e1' };
 
 function agentWith(call: () => ClaudeCallSettings, skillScripts = true) {
   const asked: AskOptions[] = [];
@@ -114,6 +114,7 @@ test('a conversation runs in the kid folder, reads files, loads skills with thei
   const { agent, conversations } = agentWith(() => ({ model: 'sonnet' }));
   agent.converse(conversation('talk'));
   assert.equal(conversations[0].folder, kidFolder('kid-a'));
+  assert.equal(conversations[0].kidId, 'kid-a');
   assert.deepEqual(conversations[0].access, {
     readFiles: true,
     skills: true,

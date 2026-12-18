@@ -30,7 +30,7 @@ export type AgentCapabilities = {
 
 export type AppToolName = 'find_representations' | 'draw_representation' | 'run_skill_script';
 
-export type AppToolAccess = { url: string; token: string; tools?: readonly AppToolName[] };
+export type AppToolAccess = { url: string; token: string; callId: string; tools?: readonly AppToolName[] };
 
 export type AgentAccess = {
   readFiles?: boolean;
@@ -56,6 +56,7 @@ export type AgentEvent =
 
 export type AgentTask = {
   kind: AgentCallKind;
+  jobId?: string;
   instructions: string;
   prompt: string;
   folder: string;

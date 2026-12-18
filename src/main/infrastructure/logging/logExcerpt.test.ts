@@ -99,3 +99,17 @@ test('without chosen entries the excerpt is the usual one', () => {
   const records = withKeys(lines.map(parsedRecord).filter((r) => r !== null));
   assert.equal(excerptOfKeys(records, [], NOW), logExcerpt(lines, NOW));
 });
+
+test('the text of a conversation never gets into an excerpt, also when its entry was chosen', () => {
+  const lines = [
+    line(3, 'info', 'call.started'),
+    line(2, 'debug', 'call.sent', { content: 'MARKER' }),
+    line(1, 'warn', 'odd.warn', { content: 'MARKER' }),
+  ];
+  const records = withKeys(lines.map(parsedRecord).filter((r) => r !== null));
+  const keys = records.map((r) => r.key);
+  for (const excerpt of [excerptOfKeys(records, keys, NOW), logExcerpt(lines, NOW)]) {
+    assert.match(excerpt, /call\.started$/);
+    assert.doesNotMatch(excerpt, /MARKER|call\.sent|odd\.warn/);
+  }
+});

@@ -670,6 +670,7 @@ Every rule of the ADRs, of this document and of `AGENTS.md` has one kind of chec
 | No `console.*` in `src/main` | [Logging](#logging) | Architecture test | `checkNoConsole` |
 | A swallowed error logs a `warn` or has a `// Why silent:` comment | [Swallowed errors](#swallowed-errors) | Architecture test (one-line forms), Review (longer `catch`) | `checkSilentCatches`, `REVIEW.md` |
 | The log holds no content, names or raw kid ids | [Privacy](#privacy) | Other test (redactor), Review (new fields) | `test/logging.test.ts`, `REVIEW.md` |
+| Text of a conversation is written only at debug and never leaves in an excerpt or the saved log | [ADR-033](adr/033-agent-texts-in-the-log-only-in-debug.md) | Other test, Review (text in other fields) | `infrastructure/logging/logEntry.test.ts`, `logExcerpt.test.ts`, `FileLogFiles.test.ts`, `infrastructure/agents/claude/claudeConversation.test.ts`, `infrastructure/ibis/ToolCallLog.test.ts`; `REVIEW.md` |
 | No secrets, no private details from notebooks, the child is never named | `AGENTS.md` "Security" | Review | `REVIEW.md` |
 
 ### UI, language and content
@@ -1296,7 +1297,8 @@ Correlation:
 
 - Entries of one job share a `correlationId` (the job id).
 - Entries of one practice are linked by `kid` (the pseudonym) and `kind`, since a kid runs one practice per kind at a time.
-- Each Claude call gets its own `correlationId` (`claude-…`).
+- One agent call has one `correlationId`, shared by its `claude` entries and the `ibis` entries of its tools and scripts: the id of its episode (a talk, a practice or a job's `call-…`). A call without Ibis tools (avatar, source search, test call) gets its own (`claude-…`).
+- `jobId` on `call.started` and `call.finished` leads to the entries of the job; a conversation carries `kid` instead.
 
 ### How to log
 
@@ -1315,6 +1317,8 @@ Correlation:
 | `jobs` | start, end, failures |
 | `updates` | updates, also the messages of `electron-updater` |
 | `events` | events that could not be saved |
+| `claude` | every agent call: what it is for, the skills it loaded, the files it read, its tokens ([Claude calls](#claude-calls)) |
+| `ibis` | every call of an Ibis tool and every skill script ([Tools and scripts](#tools-and-scripts)); conversation failures |
 | `crash` | unhandled errors and rejections of the main process |
 | `renderer` | errors of the window: `window.onerror`, unhandled promises and React render errors, sent through `window.ibis` → `ReportRendererError`, at most 20 per minute; never through the IPC of `electron-log` |
 
@@ -1326,23 +1330,26 @@ Correlation:
 
 ### Privacy
 
-- The log holds no content of the child (answers, wishes, prompts, material text), no names, no tokens.
+- Above `debug` the log holds no content of the child (answers, wishes, prompts, material text), no names, no tokens.
+- Text of a conversation goes only into the field `content` of a `debug` entry ([ADR-033](adr/033-agent-texts-in-the-log-only-in-debug.md)). `toLogRecord` redacts it and cuts it to 2000 characters; at any other level it writes `[hidden]`.
+- Entries with `content` never get into a feedback excerpt (`logExcerpt.ts`), also when chosen, or into the saved log (`FileLogFiles.exportTo`).
+- Names a model chose (skill, script, tool) are logged only when they match the pattern of such a name, else as `invalid`. Names of the child's files are never logged.
 - Fields take only plain values, so no request input or task lands in the log. The requests behavior never logs the input.
 - `LogRedactor` replaces kid ids (they start with the first name) by `kid-<HMAC>`, also inside paths (`kids/<id>/`).
 - The HMAC uses a random key per install (`log-key` in the config folder, never in the data folder, the log or the saved log). Why: a pseudonym cannot be computed back from a first name.
 - The redactor learns the exact ids from the kid folders before the migrations run, from every `kid` field and kid folder path it sees, and from each new kid. The id pattern is only a fallback.
 - It also replaces the data folder by `<data>`, the home folder by `~`, and tokens or passwords by `[secret]`.
-- Strings are cut to 300 characters.
+- Other strings are cut to 300 characters.
 - A library error that quotes a snippet of a file can still slip through in its first line; it is cut short.
 
 ### Feedback
 
-«Fehler melden» (report a problem) attaches an excerpt (`infrastructure/logging/logExcerpt.ts`): the last 20 warnings and errors and every entry of the last 10 minutes, at most 200 lines, one readable line each, already redacted. See README, «Feedback».
+«Fehler melden» (report a problem) attaches an excerpt (`infrastructure/logging/logExcerpt.ts`): the last 20 warnings and errors and every entry of the last 10 minutes, at most 200 lines, one readable line each, already redacted, without conversation texts. See README, «Feedback».
 
 ### Parents' access
 
 - In the settings, «Protokoll» (log) → «Log öffnen» (open log) opens the folder.
-- «Log sichern …» (save log) writes all parts, oldest first, into one `.jsonl` file to pass on.
+- «Log sichern …» (save log) writes all parts, oldest first, into one `.jsonl` file to pass on, without conversation texts.
 - The menu **Hilfe** (help) has the same two and «Protokoll anzeigen …» (show log).
 - The renderer asks for the parents' password first when the lock is closed (`components/LogMenu.tsx`).
 
@@ -1393,19 +1400,52 @@ Every `claude` process the app starts is logged in one place, `infrastructure/ag
 
 | Entry | Level | Fields |
 |---|---|---|
-| `call.started` | info | `kind` = `avatar`, `material`, `exercises`, `worksheetCheck`, `test`, `talk` or `practice`; `agent`; `model` or `default`; `effort` or `default` |
-| `turn.finished` | debug | one per turn of a conversation: `ok`, `durationMs` |
+| `call.started` | info | `kind` (an `AgentCallKind` such as `material` or `lesson`, or `talk`, `practice`); `agent`; `model` or `default`; `effort` or `default`; `jobId` or `kid`; the access it got as booleans: `readFiles`, `skills`, `scripts`, `web`, `appTools` |
+| `skill.loaded` | info | `skill`, `ok`; written when the result of the load arrives |
+| `file.read` | info | `place` = `skills`, `kid` or `other`; `file` only for `skills` (path in the skill store); `ok` |
+| `call.sent` | debug | `part` = `instructions` or `prompt`; `length`; `content` |
+| `call.answered` | debug | one per single call or turn: `length`, `content` |
+| `turn.finished` | debug | one per turn of a conversation: `ok`, `durationMs`, the tokens of the turn |
 | `call.limit` | warn | one per `rate_limit_event` that is not `allowed`: `level` = `warning` or `exhausted`; `resetsAt` as an ISO time when Claude Code sends it |
-| `call.finished` | info for `ok` and `cancelled`, warn for the rest | `durationMs`; `firstEventMs` and `resolvedModel` for a single call (`askClaude`) that got that far; `exitCode`, `outcome` = `ok`, `cancelled`, `notFound`, `notLoggedIn`, `timeout` or `failed`; `signal` when a signal ended the process; `spawnCode` when it did not start (`ENOENT`, or `folderMissing` when the working folder is missing; no path); `stderrTail`, the last 300 characters of `stderr` without terminal colours |
+| `call.finished` | info for `ok` and `cancelled`, warn for the rest | `durationMs`; the fields of `call.started`; `firstEventMs` and `resolvedModel` when the call got that far; `inputTokens`, `cacheReadTokens`, `cacheWriteTokens`, `outputTokens` and `turns`, summed over a conversation; `toolCalls` and `toolErrors`; `exitCode`, `outcome` = `ok`, `cancelled`, `notFound`, `notLoggedIn`, `timeout` or `failed`; `signal` when a signal ended the process; `spawnCode` when it did not start (`ENOENT`, or `folderMissing` when the working folder is missing; no path); `stderrTail`, the last 300 characters of `stderr` without terminal colours |
 
 - `model` is what the app asks for, often an alias such as `sonnet`. `resolvedModel` is the model id the installed Claude Code chose for it, read from its `init` event, so it is also there after a timeout. An old Claude Code resolves an alias to an old model.
 - `firstEventMs` is the time until Claude Code's first event, its own `init`. It shows that the program runs, not that the model answered or that the login works.
 - An avatar is drawn with `--effort low` (`AgentWork.ts`). Why: at its default effort an older Sonnet can think longer than the 90 s limit before it writes the first character of the SVG. A lesson is written with `--effort high` (`AgentWork.ts`). Every other call takes the effort of the agent settings (`ClaudeAgent.ts`, for jobs and conversations), or the default of Claude Code when none is set.
 - An avatar answer without a usable SVG is `call.finished outcome=ok` followed by the warn `avatar.badAnswer` (`AgentWork.ts`).
-- The prompt, the instructions and Claude's answer are never logged. The child's avatar wish travels only as an argument of the process.
+- The prompt, the instructions and Claude's answer are logged only at debug ([Privacy](#privacy)). In a talk Ibis speaks through the tool `say`, so what the child reads is in `tool.input`, not in `call.answered`.
+- Claude Code caches the prompt, so most of what is sent counts as `cacheWriteTokens` or `cacheReadTokens`, not as `inputTokens`.
 - The outcome comes from `failureOf.ts` (fixed codes; the window turns them into German text).
 - A call that hits its time limit or is cancelled gets `SIGTERM`, then `SIGKILL` after 3 s, and its promise ends at once.
 - `IBIS_CLAUDE_LOG` (whole conversations with Claude) stays a separate developer tool and is not part of this log.
+
+### Tools and scripts
+
+`IbisServer` logs every `tools/call` request in one place, `infrastructure/ibis/ToolCallLog.ts`, so a new tool needs no logging of its own. `SandboxSkillScripts` logs the scripts.
+
+| Entry | Level | Fields |
+|---|---|---|
+| `tool.finished` | info | `kid`; `kind` = `talk`, `practice` or `job`; `tool`; `access` = `write`, `read` or `none`; `filesRead` and `filesWritten` (names of the kid's JSON files); `bytesIn`, `bytesOut`, `durationMs`, `ok` |
+| `tool.input`, `tool.output` | debug | `tool`, `length`, `content`; a picture only as its type |
+| `script.finished` | info, warn after a timeout | `skill`, `script`, `args` (count), `exitCode`, `timedOut`, `durationMs`, `stdoutBytes`, `stderrBytes`, `files` and `images` (counts) |
+| `script.failed` | warn | `skill`, `script`, `args` (count), `durationMs`, the error: refused, not available or not started |
+| `mcp.request.failed` | warn | a request the server could not handle; for broken JSON only `reason`, because the error quotes the text |
+
+- A refused tool call is `info` with `ok: false`. Why: it goes back to Claude, which corrects it.
+- An exit code other than 0 is `info`. Why: a maths script uses it to say that a check failed.
+- The files come from `infrastructure/system/toolTrace.ts`: `readKidFile` and `writeKidFile` note their file in the running tool call (`AsyncLocalStorage`). Files with another way to the disk (`sessions/`, `inbox/`, `worksheets/`, `material/`) are not listed.
+- A tool call whose agent goes away before the answer is logged with `ok: false`.
+
+### Following one call
+
+In the log viewer, the chip on an entry shows only its call. To check from the log that:
+
+| Question | Look for |
+|---|---|
+| `teach` reads and writes its files through the tools | `skill.loaded skill=teach ok=true`, then `tool.finished tool=add_learning_record access=write filesWritten=records.json ok=true` |
+| the maths skill runs its scripts | `skill.loaded skill=solve-math-rigorously ok=true`, then `script.finished script=math_verify.py exitCode=0` and `tool.finished tool=run_skill_script ok=true` |
+| what was sent and answered | with `IBIS_DEBUG`: `call.sent`, `call.answered`, `tool.input`, `tool.output` |
+| which agent ran, when and for what | `call.started agent=claude kind=lesson jobId=…` and its `call.finished` |
 
 ## Startup
 

@@ -236,13 +236,13 @@ Limits of the URL:
 
 ## Log viewer
 
-The app writes a log: JSON lines, `main.log` plus up to four older parts, names and texts of the child hidden. The menu **Hilfe** has three entries for it. Each needs the parents' password; in mode «Erwachsene» they are open.
+The app writes a log: JSON lines, `main.log` plus up to four older parts, names and texts of the child hidden. Only with `IBIS_DEBUG` it also holds the texts of the conversations with the agent; feedback and «Protokoll sichern …» leave those entries out (ADR-033). The menu **Hilfe** has three entries for it. Each needs the parents' password; in mode «Erwachsene» they are open.
 
 | Entry | Effect |
 |---|---|
 | **«Protokoll anzeigen …»** (show log) | Opens the log viewer in a window of its own. |
 | **«Protokoll im Finder zeigen»** (show log in Finder) | Opens the log folder. |
-| **«Protokoll sichern …»** (save log) | Writes all parts into one `.jsonl` file. |
+| **«Protokoll sichern …»** (save log) | Writes all parts into one `.jsonl` file, without the conversation texts of a debug log. |
 
 The log viewer:
 
@@ -457,7 +457,7 @@ For testing and trying out, environment variables win over the settings.
 | `IBIS_PYTHON_FAKE=missing\|noPackages\|ready` | Python counts as missing, without packages or ready (see [Python for the math scripts](#python-for-the-math-scripts)) |
 | `IBIS_LOG_DIR=<folder>` | the app log goes there instead of the system's log folder (macOS `~/Library/Logs/Ibis Tutor/`) |
 | `IBIS_VIEW=<page>` | the main window opens with this page hash, e.g. `plan` or `log-viewer` (the log viewer; with `IBIS_SMOKE` for a screenshot of it) |
-| `IBIS_DEBUG=1` | the app log also writes `debug` entries (every request with its duration) |
+| `IBIS_DEBUG=1` | the app log also writes `debug` entries: every request with its duration, and the texts sent to and answered by the agent and its tools. These hold what the child wrote; they stay on this computer ([Log viewer](#log-viewer)) |
 | `IBIS_FSYNC=off` | writes do not wait for the disk (fsync); only for `npm test` (set in `test/test.env`), never for the app |
 | `IBIS_SMOKE=<picture.png>` | self-test: takes a screenshot once the first page has its data, writes the start times to `<picture.png>.startup.json`, prints one line `ibis startup: …` and quits; the window stays hidden (offscreen) and the app has no Dock icon, so it never takes the focus |
 | `IBIS_THEME=light\|dark` | with `IBIS_SMOKE`: forces the light or dark theme for the screenshot |

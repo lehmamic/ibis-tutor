@@ -51,6 +51,10 @@ const appToolRules = (appTools: AppToolAccess | undefined, scripts: boolean): st
   return names.map((name) => `${APP_TOOL_PREFIX}__${name}`);
 };
 
+// Why appTools: the scripts run through an app tool, so a call without the app's MCP server has no scripts.
+export const scriptsGranted = (access: AgentAccess = {}): boolean =>
+  !!access.skills && !!access.skillScripts && !!access.appTools;
+
 // Why only the tools that are not file tools are pre-allowed: see guardFiles.
 export function claudeTools(access: AgentAccess = {}): ClaudeTools {
   guardAccess(access);
@@ -59,8 +63,7 @@ export function claudeTools(access: AgentAccess = {}): ClaudeTools {
     ...(access.readFiles ? ['Read'] : []),
     ...(access.skills ? ['Skill'] : []),
   ];
-  // Why appTools: the scripts run through an app tool, so a call without the app's MCP server has no scripts.
-  const scripts = !!access.skills && !!access.skillScripts && !!access.appTools;
+  const scripts = scriptsGranted(access);
   return {
     tools,
     allowed: [...tools.filter((t) => !isFileTool(t)), ...appToolRules(access.appTools, scripts)],
@@ -89,6 +92,9 @@ export function scriptsNote(folder: string): string {
   ].join('\n');
 }
 
+export const withScriptsNote = (instructions: string, folder: string, scripts: boolean): string =>
+  scripts ? `${instructions}\n\n${scriptsNote(folder)}` : instructions;
+
 export function commonArgs(
   tools: string[],
   allowed: string[],
@@ -102,7 +108,7 @@ export function commonArgs(
   guardShell(tools);
   return [
     '--system-prompt',
-    scripts && !web ? `${instructions}\n\n${scriptsNote(folder)}` : instructions,
+    withScriptsNote(instructions, folder, scripts && !web),
     '--tools',
     tools.join(','),
     ...(allowed.length ? ['--allowedTools', allowed.join(',')] : []),

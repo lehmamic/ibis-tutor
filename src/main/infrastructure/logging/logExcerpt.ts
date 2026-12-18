@@ -1,5 +1,5 @@
 import type { LogRecord } from './logEntry.ts';
-import { type KeyedLogRecord, lineOf, parsedRecord } from './logRecords.ts';
+import { hasContent, type KeyedLogRecord, lineOf, parsedRecord } from './logRecords.ts';
 
 export const RECENT_MS = 10 * 60_000;
 export const PROBLEMS_KEPT = 20;
@@ -23,9 +23,10 @@ function usualRecords(records: LogRecord[], now: Date): Set<LogRecord> {
   return new Set([...problems, ...recent]);
 }
 
+// Why here: an excerpt goes into a public issue, so the text of a conversation never gets in, also when it was chosen.
 const linesOf = (records: LogRecord[], kept: Set<LogRecord>) =>
   records
-    .filter((r) => kept.has(r))
+    .filter((r) => kept.has(r) && !hasContent(r))
     .map(lineOf)
     .join('\n');
 

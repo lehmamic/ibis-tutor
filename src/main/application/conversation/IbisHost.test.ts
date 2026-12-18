@@ -34,7 +34,11 @@ function fakeHost(kidId: string) {
     agent,
     push: () => {},
     openPage: () => {},
-    server: { add: () => {}, remove: () => {}, appTools: () => ({ url: 'http://127.0.0.1/mcp', token: 't' }) },
+    server: {
+      add: () => {},
+      remove: () => {},
+      appTools: () => ({ url: 'http://127.0.0.1/mcp', token: 't', callId: 'e1' }),
+    },
     handOver: async (events) => void handedOver.push(events),
   };
   const host = new IbisHost(kidId, deps);

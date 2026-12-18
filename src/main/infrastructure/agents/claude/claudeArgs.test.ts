@@ -7,7 +7,7 @@ import { scratchFolder } from '../../skills/scratch.ts';
 import { SKILL_STORE } from '../skillStore.ts';
 import { appToolsArgs, claudeTools, commonArgs, FILE_TOOLS_ALLOWED, NO_SHELL, WEB_WITH_FILES } from './claudeArgs.ts';
 
-const APP_TOOLS = { url: 'http://127.0.0.1:7/mcp', token: 'secret' };
+const APP_TOOLS = { url: 'http://127.0.0.1:7/mcp', token: 'secret', callId: 'e1' };
 const LIBRARY = { ...APP_TOOLS, tools: ['find_representations', 'draw_representation'] as const };
 const SCRIPTS_ONLY = { ...APP_TOOLS, tools: [] };
 const SCRIPT_TOOL = 'mcp__ibis__run_skill_script';

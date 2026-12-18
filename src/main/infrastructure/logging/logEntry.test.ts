@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
+  HIDDEN_CONTENT,
+  MAX_CONTENT_LENGTH,
   MAX_FIELD_LENGTH,
   MAX_STACK_LINES,
   recordOfTransport,
@@ -153,4 +155,14 @@ test('a plain notice from electron-log becomes a log record instead of failing',
 test('our own record passes through the transport unchanged', () => {
   const record = toLogRecord({ time: TIME, level: 'info', area: 'jobs', event: 'job.started' }, redactor());
   assert.equal(recordOfTransport([record], 'info', redactor()), record);
+});
+
+test('the text of a conversation is written only at debug, redacted and cut, and hidden at every other level', () => {
+  const content = `${KID} ` + 'ab '.repeat(MAX_CONTENT_LENGTH);
+  const at = (level: 'debug' | 'info' | 'warn' | 'error') =>
+    toLogRecord({ time: TIME, level, area: 'claude', event: 'call.sent', fields: { content } }, redactor()).fields
+      .content;
+  assert.equal(String(at('debug')).length, MAX_CONTENT_LENGTH + 1);
+  assert.doesNotMatch(String(at('debug')), /levin/);
+  for (const level of ['info', 'warn', 'error'] as const) assert.equal(at(level), HIDDEN_CONTENT);
 });

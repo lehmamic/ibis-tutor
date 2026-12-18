@@ -3,9 +3,9 @@ import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
 import type { AgentAccess, AgentEvent, AgentSession } from '../../../application/abstractions/IAgent.ts';
 import type { ILogger } from '../../../application/abstractions/ILogger.ts';
 import type { ClaudeEffort } from './ClaudeAgentSetup.ts';
-import { accessArgs } from './claudeArgs.ts';
+import { accessArgs, scriptsGranted, withScriptsNote } from './claudeArgs.ts';
 import { startCall } from './ClaudeCallLog.ts';
-import { eventReader, isResult } from './claudeEvents.ts';
+import { eventReader, isResult, textOf } from './claudeEvents.ts';
 import {
   CLAUDE_COMMAND,
   endProcess,
@@ -21,6 +21,7 @@ import { lineReader } from './streamLines.ts';
 
 export type ConversationOptions = {
   kind: 'talk' | 'practice';
+  kidId: string;
   instructions: string;
   folder: string;
   access: AgentAccess;
@@ -36,7 +37,7 @@ const TURN_FAILED = 'Fehler';
 const STOPPED = 'Claude hat aufgehört.';
 
 export function startConversation(options: ConversationOptions): AgentSession {
-  const { kind, folder, model, effort, logger } = options;
+  const { kind, kidId, instructions, folder, access, model, effort, logger } = options;
   const args = [
     '-p',
     '--input-format',
@@ -44,23 +45,28 @@ export function startConversation(options: ConversationOptions): AgentSession {
     '--output-format',
     'stream-json',
     '--verbose',
-    ...accessArgs(options.access, folder, options.instructions),
+    ...accessArgs(access, folder, instructions),
   ];
   if (model) args.push('--model', model);
   if (effort) args.push('--effort', effort);
-  const call = startCall(kind, { model, effort }, logger);
+  const call = startCall({ kind, kidId, folder, access, model, effort }, logger);
   const onEvent = logLimit(call, options.onEvent);
   const events = eventReader(onEvent);
   let child: ChildProcessWithoutNullStreams;
   let stopped = false,
     stoppedByUs = false,
     errors = '',
+    answer = '',
     turnStarted = Date.now();
   const reader = lineReader((event) => {
+    call.event(event);
     events(event);
+    if (event.type === 'assistant') answer += textOf(event);
     if (!isResult(event)) return;
     const ok = !event.is_error;
-    call.turn(ok, Date.now() - turnStarted);
+    call.answered(answer || String(event.result || ''));
+    answer = '';
+    call.turn(ok, Date.now() - turnStarted, event);
     onEvent(ok ? { type: 'done', ended: false } : errorEvent('failed', String(event.result || TURN_FAILED), false));
   });
   const exit = (event: AgentEvent) => {
@@ -84,6 +90,7 @@ export function startConversation(options: ConversationOptions): AgentSession {
     queueMicrotask(() => exit(event));
     return { send: () => {}, cancel: () => {}, close: () => {} };
   }
+  call.sent('instructions', withScriptsNote(instructions, folder, scriptsGranted(access)));
   child.stdout.on('data', (chunk) => reader.push(chunk));
   child.stderr.on('data', (d) => {
     errors = (errors + d).slice(-STDERR_KEPT_CHARS);
@@ -113,6 +120,7 @@ export function startConversation(options: ConversationOptions): AgentSession {
     send(text) {
       if (stopped) return;
       turnStarted = Date.now();
+      call.sent('prompt', text);
       running.stdin.write(JSON.stringify({ type: 'user', message: { role: 'user', content: text } }) + '\n');
     },
     cancel() {

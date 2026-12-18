@@ -114,3 +114,17 @@ test('the excerpt of chosen entries holds them and the usual excerpt, and withou
   assert.equal(await files.excerptOf([], LATER), '2026-12-10T10:00:01.000Z WARN [jobs] b');
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('saving leaves out the text of a conversation, also a cut entry, and keeps every other line as it is', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ibis-log-content-'));
+  const kept = [entry('2026-12-10T10:00:00.000Z', 'info', 'call.started'), '{"cut', 'plain'];
+  const text = entry('2026-12-10T10:00:01.000Z', 'debug', 'call.sent', { content: 'MARKER' });
+  fs.writeFileSync(
+    path.join(dir, 'main.log'),
+    [kept[0], text, kept[1], text.slice(0, text.indexOf('MARKER') + 3), kept[2], ''].join('\n'),
+  );
+  const target = path.join(dir, 'saved.jsonl');
+  await new FileLogFiles(dir).exportTo(target);
+  assert.equal(fs.readFileSync(target, 'utf8'), [...kept, ''].join('\n'));
+  fs.rmSync(dir, { recursive: true, force: true });
+});

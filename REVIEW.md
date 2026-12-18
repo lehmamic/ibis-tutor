@@ -63,7 +63,7 @@ Naming, wording, small refactors, docs phrasing and test style are nits. Report 
 These rules have no test, so the review is the only guard (the rows marked Review in "Rule → check", `docs/architecture.md`):
 
 - UI: spacing only through the tokens in `src/renderer/src/theme/tokens.css`, colours the lint rule cannot see (named colours, inline `style`, values inside `${…}`) also only through tokens, no emojis as icons (`docs/design-system.md`).
-- Logging: a swallowed error in a longer `catch` logs a `warn` or has a `// Why silent:` comment; new log fields hold no content, names or raw kid ids (`docs/architecture.md`, "Logging").
+- Logging: a swallowed error in a longer `catch` logs a `warn` or has a `// Why silent:` comment; new log fields hold no content, names or raw kid ids; text of a conversation goes only into the field `content` of a `debug` entry (ADR-033; `docs/architecture.md`, "Logging").
 - Language: texts the child or the parents read are German with Swiss spelling (ss); everything else is English. Errors for the child are `KidError` (`src/main/domain/KidError.ts`); errors only Claude or the log see stay English.
 - Docs: when a structure or a rule changes, `docs/architecture.md`, the ADRs or `README.md` change with it.
 

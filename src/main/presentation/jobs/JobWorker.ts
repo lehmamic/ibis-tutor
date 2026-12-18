@@ -133,7 +133,7 @@ export class JobWorker implements IJobs {
     this.#running.set(key, cancel);
     const progress = this.#progress(kidId, job, notify);
     const running: Running = {
-      listener: { signal: cancel.signal, record: progress.record },
+      listener: { jobId, signal: cancel.signal, record: progress.record },
       progress,
       changed: () => notify(),
     };

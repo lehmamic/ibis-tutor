@@ -3,11 +3,15 @@ import type { AddressInfo } from 'node:net';
 
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
 
 import type { AppToolAccess } from '../../application/abstractions/IAgent.ts';
+import type { ILogger } from '../../application/abstractions/ILogger.ts';
 import type { PracticeEpisode } from '../../application/conversation/PracticeEpisode.ts';
 import type { TalkEpisode } from '../../application/conversation/TalkEpisode.ts';
+import { appLogger } from '../system/SwitchableLogger.ts';
 import type { JobEpisode } from './JobEpisode.ts';
+import { ToolCallLog } from './ToolCallLog.ts';
 
 type AnyEpisode = TalkEpisode | PracticeEpisode | JobEpisode;
 
@@ -27,9 +31,11 @@ export class IbisServer {
   private starting: Promise<void> | null = null;
   private port = 0;
   private readonly tools: RegisterTools;
+  private readonly logger: ILogger;
 
-  constructor(tools: RegisterTools) {
+  constructor(tools: RegisterTools, logger: ILogger = appLogger) {
     this.tools = tools;
+    this.logger = logger;
   }
 
   start(): Promise<void> {
@@ -39,7 +45,8 @@ export class IbisServer {
 
   private async listen(): Promise<void> {
     const server = http.createServer((req, res) => {
-      this.handle(req, res).catch(() => {
+      this.handle(req, res).catch((e: unknown) => {
+        this.logFailure(e);
         if (!res.headersSent) res.writeHead(500);
         res.end();
       });
@@ -49,6 +56,12 @@ export class IbisServer {
     server.unref();
     this.port = (server.address() as AddressInfo).port;
     this.http = server;
+  }
+
+  // Why a JSON error without its message: it quotes the text it could not read.
+  private logFailure(e: unknown): void {
+    if (e instanceof SyntaxError) this.logger.warn('ibis', 'mcp.request.failed', { reason: 'badJson' });
+    else this.logger.warn('ibis', 'mcp.request.failed', { reason: 'error' }, e);
   }
 
   stop(): void {
@@ -65,7 +78,7 @@ export class IbisServer {
   }
 
   appTools(session: AnyEpisode): AppToolAccess {
-    return { url: `http://127.0.0.1:${this.port}/mcp`, token: session.token };
+    return { url: `http://127.0.0.1:${this.port}/mcp`, token: session.token, callId: session.id };
   }
 
   private async handle(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
@@ -90,13 +103,24 @@ export class IbisServer {
     const mcp = new McpServer({ name: 'ibis', version: '1.0.0' });
     this.tools(mcp, { kind: session.kind, kidId: session.kidId, token: session.token });
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
+    const log = new ToolCallLog(session, this.logger);
+    logAnswers(transport, log);
     res.on('close', () => {
+      log.ended();
       void transport.close();
       void mcp.close();
     });
     await mcp.connect(transport);
-    await transport.handleRequest(req, res, body);
+    await log.run(body, () => transport.handleRequest(req, res, body));
   }
+}
+
+function logAnswers(transport: Transport, log: ToolCallLog): void {
+  const send = transport.send.bind(transport);
+  transport.send = (message, options) => {
+    log.answered(message);
+    return send(message, options);
+  };
 }
 
 function readBody(req: http.IncomingMessage): Promise<unknown | null> {

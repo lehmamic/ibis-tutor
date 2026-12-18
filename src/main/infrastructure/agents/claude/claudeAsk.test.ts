@@ -82,25 +82,31 @@ async function ask(
   return { answer, logger, tookMs: Date.now() - started };
 }
 
+const aboveDebug = (logger: MemoryLogger) => JSON.stringify(logger.entries.filter((e) => e.level !== 'debug'));
+
 const reasonOf = (answer: AgentReply) => (answer.ok ? 'ok' : (answer.setup ?? answer.kind));
 
 const activitiesOf = (events: AgentEvent[]): AgentActivity[] =>
   events.flatMap((e) => (e.type === 'activity' ? [e.activity] : []));
 
-test('a good answer is ok and logged as one call without the prompt', unixOnly, async () => {
+test('a good answer is ok and logged as one call, the prompt only at debug', unixOnly, async () => {
   const { answer, logger } = await ask('ok');
   assert.deepEqual(answer, { ok: true, text: '<svg></svg>' });
   assert.deepEqual(
-    logger.entries.map((e) => [e.area, e.event, e.fields?.outcome]),
+    logger.entries.map((e) => [e.level, e.event, e.fields?.part, e.fields?.content, e.fields?.outcome]),
     [
-      ['claude', 'call.started', undefined],
-      ['claude', 'call.finished', 'ok'],
+      ['info', 'call.started', undefined, undefined, undefined],
+      ['debug', 'call.sent', 'instructions', 'Draw.', undefined],
+      ['debug', 'call.sent', 'prompt', WISH, undefined],
+      ['debug', 'call.answered', undefined, '<svg></svg>', undefined],
+      ['info', 'call.finished', undefined, undefined, 'ok'],
     ],
   );
-  assert.equal(logger.entries[1].fields!.kind, 'avatar');
-  assert.equal(logger.entries[1].fields!.model, 'sonnet');
-  assert.equal(logger.entries[1].fields!.exitCode, 0);
-  assert.ok(!JSON.stringify(logger.entries).includes(WISH));
+  const end = logger.at('info')[1].fields!;
+  assert.equal(end.kind, 'avatar');
+  assert.equal(end.model, 'sonnet');
+  assert.equal(end.exitCode, 0);
+  assert.ok(!aboveDebug(logger).includes(WISH));
 });
 
 test(
@@ -117,8 +123,10 @@ test(
       { type: 'readDone', file: 'a.jpg' },
       { type: 'answer' },
     ]);
-    assert.equal(typeof logger.entries[1].fields!.firstEventMs, 'number');
-    assert.equal(logger.entries[1].fields!.resolvedModel, 'claude-sonnet-4-6');
+    const end = logger.at('info').at(-1)!.fields!;
+    assert.equal(typeof end.firstEventMs, 'number');
+    assert.equal(end.resolvedModel, 'claude-sonnet-4-6');
+    assert.equal(end.toolCalls, 1);
   },
 );
 
@@ -138,7 +146,7 @@ test(
       access: {
         readFiles: true,
         skills: true,
-        appTools: { url: 'http://127.0.0.1:1/mcp', token: 'secret', tools: ['find_representations'] },
+        appTools: { url: 'http://127.0.0.1:1/mcp', token: 'secret', callId: 'e1', tools: ['find_representations'] },
       },
     });
     const text = answer.ok ? answer.text : '';
@@ -206,7 +214,7 @@ test('a login problem is notLoggedIn, with the end of stderr in the log', unixOn
   const end = logger.at('warn')[0].fields!;
   assert.equal(end.exitCode, 1);
   assert.equal(end.stderrTail, 'Not logged in. Please run /login');
-  assert.ok(!JSON.stringify(logger.entries).includes(WISH));
+  assert.ok(!aboveDebug(logger).includes(WISH));
 });
 
 test('a plain text error on stdout is kept and still recognised as a login problem', unixOnly, async () => {
@@ -267,6 +275,7 @@ test('a conversation killed by a signal is logged as a failure, not ok', unixOnl
     const exit = await new Promise<AgentEvent>((resolve) => {
       startConversation({
         kind: 'talk',
+        kidId: 'kim',
         instructions: 'Talk.',
         folder: os.tmpdir(),
         access: {},
@@ -295,6 +304,7 @@ test('a conversation gets the model and the effort of the settings', unixOnly, a
     await new Promise<void>((resolve) => {
       startConversation({
         kind: 'talk',
+        kidId: 'kim',
         instructions: 'Talk.',
         folder: os.tmpdir(),
         access: {},
@@ -322,6 +332,7 @@ test(
     await new Promise<void>((resolve) => {
       startConversation({
         kind: 'practice',
+        kidId: 'kim',
         instructions: 'Practise.',
         folder: os.tmpdir(),
         access: {},
@@ -350,6 +361,7 @@ test('cancel ends a conversation at once, calmly, and reports no end', unixOnly,
   const logger = new MemoryLogger();
   const cancelled = startConversation({
     kind: 'talk',
+    kidId: 'kim',
     instructions: 'Talk.',
     folder: os.tmpdir(),
     access: {},

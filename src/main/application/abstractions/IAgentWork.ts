@@ -133,6 +133,7 @@ export type ReferencePrompt = {
 };
 
 export type JobListener = {
+  jobId: string;
   signal: AbortSignal;
   record(activity: JobActivity): Promise<void>;
 };
