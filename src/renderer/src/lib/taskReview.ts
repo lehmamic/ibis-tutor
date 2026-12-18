@@ -1,4 +1,5 @@
 import type { QuestionPart, TaskCheck } from '../../../shared/views/content.ts';
+import type { Listen } from '../../../shared/views/languages.ts';
 import type { InboxJob, MaterialResult } from '../../../shared/views/material.ts';
 
 type ReviewTask = MaterialResult['tasks'][number];
@@ -22,6 +23,19 @@ function rank({ task, unchecked }: ReviewItem): number {
 
 export function reviewOrder(tasks: readonly ReviewTask[], unchecked: readonly number[] = []): ReviewItem[] {
   return tasks.map((task, i) => ({ task, unchecked: unchecked.includes(i) })).sort((a, b) => rank(a) - rank(b));
+}
+
+export type ReviewText = { id: string; listen: Listen; tasks: MaterialResult['tasks'] };
+
+export function listeningTexts(tasks: MaterialResult['tasks']): ReviewText[] {
+  const texts = new Map<string, ReviewText>();
+  tasks.forEach((task, i) => {
+    if (!task.listen) return;
+    const id = task.listen.textId ?? String(i);
+    const text = texts.get(id) ?? { id, listen: task.listen, tasks: [] };
+    texts.set(id, { ...text, tasks: [...text.tasks, task] });
+  });
+  return [...texts.values()];
 }
 
 export const needsReview = (job: Pick<InboxJob, 'status' | 'result' | 'unchecked'>): boolean =>

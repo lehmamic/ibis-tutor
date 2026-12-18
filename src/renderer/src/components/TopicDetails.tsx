@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { failed } from '../../../shared/contracts/api.ts';
+import type { Direction } from '../../../shared/views/languages.ts';
 import type { ItemAnswerView, TopicDetailsView, TopicItemView } from '../../../shared/views/topicStats.ts';
 import { ibis, useKid } from '../store.tsx';
 import { Fold } from './Fold.tsx';
@@ -14,6 +15,11 @@ const MODES: Record<ItemAnswerView['mode'], string> = {
   practiceTest: 'Probetest',
   tutor: 'mit Ibis',
   worksheet: 'Arbeitsblatt',
+};
+
+const DIRECTIONS: Record<Direction, string> = {
+  'hear-write': 'hören → schreiben',
+  'hear-meaning': 'hören → Bedeutung',
 };
 
 const date = (iso: string) => new Date(iso).toLocaleDateString('de-CH');
@@ -71,7 +77,10 @@ function Item({ item }: { item: TopicItemView }) {
   const right = item.answers.filter((a) => a.correct).length;
   return (
     <ItemRow>
-      <span>{item.question || item.id}</span>
+      <span>
+        {item.question || item.id}
+        {item.direction && <Pill $tone="past">{DIRECTIONS[item.direction]}</Pill>}
+      </span>
       <Muted $small>
         {item.box === null ? 'nie geübt' : `Fach ${item.box} im Karteikasten`}
         {item.answers.length ? ` · ${right} von ${item.answers.length} richtig` : ''}

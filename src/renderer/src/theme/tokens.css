@@ -191,6 +191,8 @@
   --state-swatch: 12px;
   --box-col-h: 56px;
   --box-col-min: 44px;
+  --answer-min: 200px;
+  --key-space-max: 320px;
   --choice-min: 120px;
   --stat-min: 96px;
   --coach-min: 64px;

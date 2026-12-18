@@ -91,24 +91,6 @@ export const Feedback = styled.div<{ $ok: boolean }>`
   gap: 4px;
   background: ${({ $ok }) => ($ok ? 'var(--good-soft)' : 'var(--bad-soft)')};
 `;
-export const Accents = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1-5);
-  button {
-    min-width: var(--control-h);
-    padding: var(--space-1-5) 8px;
-    font-size: var(--text-lg);
-    border-radius: var(--radius-sm);
-    border: 1.5px solid var(--line);
-    background: var(--paper);
-    color: var(--ink);
-    cursor: pointer;
-  }
-`;
-
-export const ACCENTS = ['é', 'è', 'ê', 'à', 'ç', 'œ', 'ë', 'ï', 'ô', 'ü', 'ä', 'ö', "'"];
-
 const popIn = keyframes`
   from { opacity: 0; transform: translateY(4px) scale(0.98); }
   to { opacity: 1; transform: none; }

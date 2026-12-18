@@ -22,6 +22,7 @@ import { ParentsTopicReference } from '../../components/TopicReference.tsx';
 import { Button, ErrorText, Field, Muted, Pill, Row, Sheet, Spread, Stack } from '../../components/ui.styled.tsx';
 import { ibis, useKid } from '../../store.tsx';
 import { Parts } from '../subjects.styled.tsx';
+import { LanguagesSection } from './LanguagesSection.tsx';
 import { KidChip, KidChips } from './parents.styled.tsx';
 import { Detail, Entry, EntryForm, EntryHead, FrameBox, MissionColumns, TopicBlock } from './SubjectsTab.styled.tsx';
 
@@ -113,6 +114,9 @@ function Workspace({ subject }: { subject: Subject }) {
       {error && <ErrorText role="alert">{error}</ErrorText>}
       <MissionSection ws={ws} run={run} />
       <MethodsSection ws={ws} run={run} />
+      <Section title="Sprachen und Hören">
+        <LanguagesSection subject={subject} />
+      </Section>
       <LessonsSection ws={ws} />
       <TopicStateSection ws={ws} />
       <RecordsSection records={ws.records} run={run} />

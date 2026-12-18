@@ -79,6 +79,7 @@ import {
   Week,
   WeekHead,
 } from './pages.styled.tsx';
+import { Switch } from './parents/parents.styled.tsx';
 
 export function Plan() {
   const { profile, goals, planView } = useKid();
@@ -448,6 +449,18 @@ function GoalScopeLines({ goal }: { goal: PlanGoalView }) {
   );
 }
 
+// Why only with a subject that has it: the parents decide there whether the child practises by ear at all.
+function ListeningField({ subject, on, onChange }: { subject: string; on: boolean; onChange: (on: boolean) => void }) {
+  const { subjects } = useKid();
+  if (!subjects.find((s) => s.id === subject)?.listening) return null;
+  return (
+    <Switch>
+      <input type="checkbox" role="switch" checked={on} onChange={(e) => onChange(e.target.checked)} />
+      Auch mit den Ohren üben: Diktat und Hörverstehen
+    </Switch>
+  );
+}
+
 function ScopeFields({
   kind,
   limit,
@@ -504,6 +517,8 @@ function EditGoal({ goal, onDone }: { goal: Goal; onDone: (message: string) => v
   // Why: topics go only when changed here (both sides resolved now), so a topic added or merged meanwhile stays.
   const openedNow = useTopicsOf(opened, goal.subject);
   const topicsChanged = subject !== goal.subject || chosen.join() !== openedNow.join() || newTopics.length > 0;
+  const [listening, setListening] = useState(goal.scope.listening ?? false);
+  const listeningChanged = listening !== (goal.scope.listening ?? false);
   const limitChanged = limit.trim() !== (goal.scope.limit?.text ?? '');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState('');
@@ -519,11 +534,12 @@ function EditGoal({ goal, onDone }: { goal: Goal; onDone: (message: string) => v
           ...(dateChanged ? { date } : {}),
           subject,
           aim: aim.trim(),
-          ...(topicsChanged || limitChanged
+          ...(topicsChanged || limitChanged || listeningChanged
             ? {
                 scope: {
                   ...(topicsChanged ? { topicIds: chosen } : {}),
                   ...(limitChanged ? { limit: { text: limit.trim() } } : {}),
+                  ...(listeningChanged ? { listening } : {}),
                 },
                 newTopics,
               }
@@ -568,6 +584,7 @@ function EditGoal({ goal, onDone }: { goal: Goal; onDone: (message: string) => v
           onFresh={setFresh}
           onTyping={setTyping}
         />
+        <ListeningField subject={subject} on={listening} onChange={setListening} />
         <ScopeFields kind={goal.kind} limit={limit} aim={aim} onLimit={setLimit} onAim={setAim} />
         <Row>
           <Button type="submit" $small>
@@ -696,6 +713,7 @@ function Calendar() {
 function NewGoal({ onDone }: { onDone: () => void }) {
   const { profile, subjects, reload } = useKid();
   const [kind, setKind] = useState<'exam' | 'topic'>('exam');
+  const [listening, setListening] = useState(true);
   const [subject, setSubject] = useState(subjects[0]?.id ?? '');
   const [title, setTitle] = useState('');
   const [date, setDate] = useState(addDays(today(), 7));
@@ -704,6 +722,7 @@ function NewGoal({ onDone }: { onDone: () => void }) {
   const [topicIds, setTopicIds] = useState<string[]>([]);
   const [fresh, setFresh] = useState<NewTopic[]>([]);
   const [typing, setTyping] = useState('');
+  const hasListening = !!subjects.find((s) => s.id === subject)?.listening;
   const chosen = useTopicsOf(topicIds, subject);
   const [error, setError] = useState('');
   return (
@@ -719,7 +738,11 @@ function NewGoal({ onDone }: { onDone: () => void }) {
             title: title.trim() || (kind === 'exam' ? 'Prüfung' : 'Vorhaben'),
             date: kind === 'exam' || date ? date : undefined,
             aim: aim.trim(),
-            scope: { topicIds: chosen, ...(limit.trim() ? { limit: { text: limit.trim() } } : {}) },
+            scope: {
+              topicIds: chosen,
+              ...(limit.trim() ? { limit: { text: limit.trim() } } : {}),
+              ...(listening && hasListening ? { listening } : {}),
+            },
             newTopics: newTopicsOf(fresh, subject),
           });
           if (failed(r)) return setError(r.error);
@@ -790,6 +813,7 @@ function NewGoal({ onDone }: { onDone: () => void }) {
             onFresh={setFresh}
             onTyping={setTyping}
           />
+          <ListeningField subject={subject} on={listening} onChange={setListening} />
           <ScopeFields kind={kind} limit={limit} aim={aim} onLimit={setLimit} onAim={setAim} />
           <div>
             <Button type="submit" disabled={!subject}>

@@ -62,6 +62,7 @@ import { askParents, goTo, ibis, useAdults, useKid } from '../store.tsx';
 import { useTopicStats } from '../topicStats.ts';
 import { PlanHead, SheetRow, TodayColumns } from './pages.styled.tsx';
 import { GoalCard } from './Plan.tsx';
+import { LanguagesSheet } from './subject/LanguagesSheet.tsx';
 import {
   GlossarySheet,
   MissionSheet,
@@ -329,6 +330,7 @@ function SubjectPage({ subject }: { subject: Subject }) {
       {page && (
         <Grid>
           <SubjectReferences subjectId={subject.id} />
+          <LanguagesSheet subject={subject} />
           <GlossarySheet page={page} />
           <SourcesSheet page={page} />
           <RecordsSheet page={page} />

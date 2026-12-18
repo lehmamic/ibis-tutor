@@ -3,19 +3,22 @@ import { useEffect, useState } from 'react';
 import { failed } from '../../../shared/contracts/api.ts';
 import type { PracticeStart, TutorAction } from '../../../shared/contracts/inputs.ts';
 import type { TutorTaskView, TutorView } from '../../../shared/views/ibis.ts';
+import { AnswerField } from '../components/AnswerField.tsx';
 import { FormDiff } from '../components/FormDiff.tsx';
 import { ArrowRight, Check, Icon, Lightbulb, Send, Star, Timer, X } from '../components/Icon.tsx';
+import { ListenPanel } from '../components/ListenPanel.tsx';
 import { Graphic, Ibis } from '../components/Pictures.tsx';
 import { FigureForm } from '../components/representation/FigureForm.tsx';
 import { Representation } from '../components/representation/Representation.tsx';
 import { Difficulty, RewardParts } from '../components/Rewards.tsx';
 import { SchoolWay } from '../components/SchoolWay.tsx';
+import { QuestionParts, SpeakButton } from '../components/SpeakButton.tsx';
+import { ChoiceCell } from '../components/speech.styled.tsx';
 import { Button, Dot, Eyebrow, Muted, Notice, Row, Sheet, Spread, Stack } from '../components/ui.styled.tsx';
 import { practicePage } from '../lib/practicePage.ts';
+import { noVoiceText, useSpeaker } from '../lib/speech.ts';
 import { goTo, ibis, useIbisView, useKid, useRewards } from '../store.tsx';
 import {
-  ACCENTS,
-  Accents,
   AnswerLine,
   AskRow,
   Choices,
@@ -145,6 +148,7 @@ function Screen({ view, act }: { view: TutorView; act: (a: TutorAction) => void 
         </Notice>
       )}
       {view.status !== 'failed' && <Coach view={view} busy={busy} />}
+      <IbisVoice view={view} />
       {view.status === 'done' ? (
         <End view={view} />
       ) : view.task ? (
@@ -196,6 +200,23 @@ function Coach({ view, busy }: { view: TutorView; busy: boolean }) {
   );
 }
 
+// Why outside the component: the page is drawn anew when the child comes back, and nothing is read aloud twice.
+const spoken = new Set<string>();
+
+function IbisVoice({ view }: { view: TutorView }) {
+  const { say } = useSpeaker(view.subject?.id);
+  const [note, setNote] = useState('');
+  const { speech } = view;
+  const key = speech && `${view.id}/${speech.id}`;
+  useEffect(() => {
+    if (!speech || !key || spoken.has(key)) return;
+    spoken.add(key);
+    void say(speech).then((result) => setNote(result === 'noVoice' ? noVoiceText(speech.lang) : ''));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- each text is read aloud once, by its number
+  }, [key]);
+  return note ? <Muted $small>{note}</Muted> : null;
+}
+
 function Ask({ act }: { act: (a: TutorAction) => void }) {
   const [question, setQuestion] = useState('');
   return (
@@ -233,6 +254,14 @@ function TaskCard({ view, act, busy }: { view: TutorView; act: (a: TutorAction) 
     }
   };
 
+  const solutionSound = task.solution && (
+    <SpeakButton
+      lang={task.answerLang}
+      lines={[{ text: task.solution ?? '' }]}
+      what="Lösung"
+      subjectId={view.subject?.id}
+    />
+  );
   return (
     <Sheet>
       <Spread>
@@ -240,16 +269,17 @@ function TaskCard({ view, act, busy }: { view: TutorView; act: (a: TutorAction) 
         {task.level > 0 && <Difficulty level={task.level} />}
       </Spread>
       <QuestionText>
-        {task.question.map((part, i) =>
-          typeof part === 'string' ? (
-            part
-          ) : (
-            <span key={i} className="big" lang={part.lang}>
-              {part.big}
-            </span>
-          ),
-        )}
+        <QuestionParts parts={task.question} subjectId={view.subject?.id} />
       </QuestionText>
+      {task.listen && (
+        <ListenPanel
+          key={task.shownId}
+          listen={task.listen}
+          subjectId={view.subject?.id}
+          kind="ibis"
+          shownId={task.shownId}
+        />
+      )}
       {task.graphic && <Graphic graphic={task.graphic} />}
       {task.representation && task.kind !== 'representation' && <Representation scene={task.representation} locked />}
       {task.model && (
@@ -272,10 +302,13 @@ function TaskCard({ view, act, busy }: { view: TutorView; act: (a: TutorAction) 
           {task.choices?.map((c) => {
             const mark = choiceMark(task, c);
             return (
-              <button key={c} type="button" disabled={over} data-state={mark} onClick={() => send(c)}>
-                {mark && <Icon of={mark === 'right' ? Check : X} size={18} />}
-                {c}
-              </button>
+              <ChoiceCell key={c}>
+                <button type="button" disabled={over} data-state={mark} onClick={() => send(c)}>
+                  {mark && <Icon of={mark === 'right' ? Check : X} size={18} />}
+                  {c}
+                </button>
+                <SpeakButton lang={task.answerLang} lines={[{ text: c }]} subjectId={view.subject?.id} />
+              </ChoiceCell>
             );
           })}
         </Choices>
@@ -286,37 +319,17 @@ function TaskCard({ view, act, busy }: { view: TutorView; act: (a: TutorAction) 
             send(answer);
           }}
         >
-          <Stack $gap="8px">
-            <Row>
-              <div style={{ flex: 1, minWidth: 200 }}>
-                <input
-                  autoFocus
-                  value={answer}
-                  disabled={over}
-                  onChange={(e) => setAnswer(e.target.value)}
-                  aria-label="Antwort"
-                  autoComplete="off"
-                  spellCheck={false}
-                  inputMode={task.kind === 'number' ? 'decimal' : 'text'}
-                />
-              </div>
-              {!over && <Button type="submit">Prüfen</Button>}
-            </Row>
-            {task.kind === 'word' && !over && (
-              <Accents role="group" aria-label="Sonderzeichen">
-                {ACCENTS.map((ch) => (
-                  <button
-                    key={ch}
-                    type="button"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => setAnswer(answer + ch)}
-                  >
-                    {ch}
-                  </button>
-                ))}
-              </Accents>
-            )}
-          </Stack>
+          <AnswerField
+            autoFocus
+            value={answer}
+            onChange={setAnswer}
+            kind={task.kind === 'number' ? 'number' : 'word'}
+            subjectId={view.subject?.id}
+            answerLang={task.answerLang}
+            disabled={over}
+          >
+            {!over && <Button type="submit">Prüfen</Button>}
+          </AnswerField>
         </form>
       )}
 
@@ -328,7 +341,10 @@ function TaskCard({ view, act, busy }: { view: TutorView; act: (a: TutorAction) 
       )}
       {task.state === 'right' && (
         <Feedback $ok>
-          <strong>Richtig!{task.note && ` ${task.note}`}</strong>
+          <strong>
+            Richtig!{task.note && ` ${task.note}`}
+            {solutionSound}
+          </strong>
           {task.diff && <FormDiff diff={task.diff} />}
           {task.explain && <span>{task.explain}</span>}
           <SchoolWay way={task.schoolWay} />
@@ -347,6 +363,7 @@ function TaskCard({ view, act, busy }: { view: TutorView; act: (a: TutorAction) 
           <AnswerLine $ok>
             <Icon of={Check} size={18} />
             <strong>Lösung: {task.solution}</strong>
+            {solutionSound}
           </AnswerLine>
           {task.explain && <span>{task.explain}</span>}
           <SchoolWay way={task.schoolWay} />
