@@ -42,3 +42,4 @@ The status of an ADR is exactly one of `Proposed`, `Accepted`, `Deprecated` or `
 | [ADR-034](034-antigravity-runs-in-the-apps-sandbox.md) | Antigravity runs in the app's sandbox, in a throwaway home per call | ![Accepted](https://img.shields.io/badge/-Accepted-green) |
 | [ADR-035](035-the-roster-chooses-the-agent.md) | The roster chooses the agent and changes it when a quota is used up | ![Accepted](https://img.shields.io/badge/-Accepted-green) |
 | [ADR-036](036-homework-photos-hold-no-solutions.md) | A homework photo is transcribed without solutions, and Ibis may use it before the approval | ![Accepted](https://img.shields.io/badge/-Accepted-green) |
+| [ADR-037](037-codex-through-its-app-server.md) | Codex works through its app-server, and the app reads files for it | ![Accepted](https://img.shields.io/badge/-Accepted-green) |

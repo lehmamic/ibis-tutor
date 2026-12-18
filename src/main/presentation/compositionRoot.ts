@@ -361,6 +361,9 @@ import { AntigravityAgent } from '../infrastructure/agents/antigravity/Antigravi
 import { antigravityAgentSetup } from '../infrastructure/agents/antigravity/AntigravityAgentSetup.ts';
 import { ClaudeAgent } from '../infrastructure/agents/claude/ClaudeAgent.ts';
 import { claudeAgentSetup } from '../infrastructure/agents/claude/ClaudeAgentSetup.ts';
+import { CodexAgent } from '../infrastructure/agents/codex/CodexAgent.ts';
+import { codexAgentSetup } from '../infrastructure/agents/codex/CodexAgentSetup.ts';
+import { codexSandboxFor } from '../infrastructure/agents/codex/codexSandbox.ts';
 import { type Programs, programs as computer } from '../infrastructure/agents/programs.ts';
 import { AgentLimits } from '../infrastructure/agents/roster/AgentLimits.ts';
 import { AgentRoster } from '../infrastructure/agents/roster/AgentRoster.ts';
@@ -525,12 +528,14 @@ const skillScripts = new SandboxSkillScripts({
 });
 
 const allowsScripts = () => skillScripts.available();
-// Why Antigravity only with its sandbox: outside of it the agent could read and write every file of the user (ADR-034).
+// Why Antigravity and Codex only with their sandbox: outside of it an agent could read and write every file of the
+// user (ADR-034, ADR-037).
 const agentAdapters: Partial<Record<AgentId, IAgent>> = {
   claude: withForcedLimit('claude', new ClaudeAgent({ skillScripts: allowsScripts })),
   ...(sandboxFor()
     ? { antigravity: withForcedLimit('antigravity', new AntigravityAgent({ skillScripts: allowsScripts })) }
     : {}),
+  ...(codexSandboxFor() ? { codex: withForcedLimit('codex', new CodexAgent({ skillScripts: allowsScripts })) } : {}),
 };
 const runnableAgents = Object.keys(agentAdapters) as AgentId[];
 const agentLimits = new AgentLimits();
@@ -595,7 +600,11 @@ const setupPrograms: Programs = {
   run: (cmd, args, timeoutMs, env) => pluggedPrograms.run(cmd, args, timeoutMs, env),
   which: (name) => pluggedPrograms.which(name),
 };
-const agentSetups = [claudeAgentSetup(process.env, setupPrograms), antigravityAgentSetup({ programs: setupPrograms })];
+const agentSetups = [
+  claudeAgentSetup(process.env, setupPrograms),
+  antigravityAgentSetup({ programs: setupPrograms }),
+  codexAgentSetup({ programs: setupPrograms }),
+];
 const updates: IUpdates = { current: () => updater };
 
 export const ibisTools = toolsFor(mediatorFor('ibis'));

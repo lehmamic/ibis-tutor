@@ -10,6 +10,7 @@ const storage = await import(main + 'infrastructure/persistence/storage.ts');
 const { installSkillStore } = await import(main + 'infrastructure/agents/skillStore.ts');
 const { ClaudeAgent } = await import(main + 'infrastructure/agents/claude/ClaudeAgent.ts');
 const { AntigravityAgent } = await import(main + 'infrastructure/agents/antigravity/AntigravityAgent.ts');
+const { CodexAgent } = await import(main + 'infrastructure/agents/codex/CodexAgent.ts');
 const { AgentLimits } = await import(main + 'infrastructure/agents/roster/AgentLimits.ts');
 const { AgentRoster } = await import(main + 'infrastructure/agents/roster/AgentRoster.ts');
 const { withForcedLimit } = await import(main + 'infrastructure/agents/roster/forcedLimit.ts');
@@ -32,6 +33,7 @@ import type { PracticeState } from '../src/main/domain/practice/types.ts';
 import type { IbisView } from '../src/shared/views/ibis.ts';
 
 const KID = 'kim-live';
+const NEXT = process.argv[2] === 'codex' ? 'codex' : 'antigravity';
 const FORCED = 'claude=60';
 const ANSWERS_WANTED = 2;
 const PRACTICE_MS = 240_000;
@@ -59,6 +61,7 @@ const agents = {
     call: () => ({ model: 'gemini-4-hydrogen', effort: 'low' }),
     runtime: { logger },
   }),
+  codex: new CodexAgent({ call: () => ({ model: 'gpt-6.2-sol', effort: 'low' }), runtime: { logger } }),
 };
 
 function roster() {
@@ -67,7 +70,7 @@ function roster() {
     agents,
     list: () => [
       { id: 'claude', enabled: true },
-      { id: 'antigravity', enabled: true },
+      { id: NEXT, enabled: true },
     ],
     stateOf: () => 'ready',
     limits,
@@ -97,7 +100,7 @@ async function order(): Promise<void> {
       if (event.type === 'activity' && event.activity.type === 'agent') used.push(event.activity.agent);
     },
   });
-  check(used.join() === 'claude,antigravity', 'an order moves on to Antigravity', used.join());
+  check(used.join() === `claude,${NEXT}`, `an order moves on to ${NEXT}`, used.join());
   check(reply.ok && Array.isArray(JSON.parse(reply.text).words), 'its answer is JSON', JSON.stringify(reply));
   check(!!limits.lockedUntil('claude'), 'Claude is locked until the reset', limits.lockedUntil('claude'));
   delete process.env.IBIS_LIMIT_FAKE;
@@ -203,7 +206,7 @@ async function practice(): Promise<void> {
           log('   the quota of Claude is used up from here on');
         } else {
           resultsAtSwitch = p?.results.length ?? 0;
-          check(used.at(-1) === 'antigravity', 'the next task comes from Antigravity', used.join());
+          check(used.at(-1) === NEXT, `the next task comes from ${NEXT}`, used.join());
           check(host.practice() === episode, 'it is the same practice');
         }
         answered++;

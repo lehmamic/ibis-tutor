@@ -5,6 +5,7 @@ export type LogArea =
   | 'startup'
   | 'claude'
   | 'antigravity'
+  | 'codex'
   | 'jobs'
   | 'practice'
   | 'migrations'

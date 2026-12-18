@@ -198,7 +198,7 @@ test('a job keeps its agent; a name this version does not know is dropped, the t
   };
   const switched = { ...timing, agent: 'antigravity' as const, insteadOf: 'claude' as const };
   await saveJob(kid, job('job-1', { status: 'failed', timing: switched }));
-  await saveJob(kid, job('job-2', { status: 'failed', timing: { ...timing, agent: 'codex' as never } }));
+  await saveJob(kid, job('job-2', { status: 'failed', timing: { ...timing, agent: 'robot' as never } }));
   const jobs = new JsonJobRepository(new JsonSubjectRepository());
   assert.deepEqual((await jobs.read(kid, 'job-1'))?.timing, switched);
   assert.deepEqual((await jobs.read(kid, 'job-2'))?.timing, timing);

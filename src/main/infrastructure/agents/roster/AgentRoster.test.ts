@@ -4,6 +4,8 @@ import { mock, test } from 'node:test';
 import { FAKE_CAPABILITIES, FakeAgent, type FakeReply, replyWith } from '../../../../../test/fakes/FakeAgent.ts';
 import { rosterOf } from '../../../../../test/fakes/rosterOf.ts';
 import type { AgentEvent, AgentTask } from '../../../application/abstractions/IAgent.ts';
+import type { AgentId } from '../../../domain/agents/types.ts';
+import { withForcedLimit } from './forcedLimit.ts';
 
 const HOUR_MS = 3_600_000;
 const inAnHour = () => new Date(Date.now() + HOUR_MS).toISOString();
@@ -194,11 +196,11 @@ test('an order refused because no agent is ready asks the setup to look again, a
     new FakeAgent(replyWith('done')),
     new FakeAgent(replyWith('done'), { ...FAKE_CAPABILITIES, web: false }),
   );
-  state.states = { claude: 'loggedOut', antigravity: 'missing' };
+  state.states = { claude: 'loggedOut', antigravity: 'missing', codex: 'missing' };
   assert.equal((await roster.ask(order().task)).ok, false);
   assert.equal(rechecks.count, 1);
 
-  state.states = { claude: 'ready', antigravity: 'ready' };
+  state.states = { claude: 'ready', antigravity: 'ready', codex: 'missing' };
   assert.equal((await roster.ask(order().task)).ok, true);
   limits.lock('claude');
   limits.lock('antigravity');
@@ -228,4 +230,38 @@ test('an agent without jobs gets no job, but a conversation', async () => {
     onEvent: () => {},
   });
   assert.deepEqual([first.asked.length, second.asked.length, first.sessions.length], [0, 1, 1]);
+});
+
+test('with a forced limit on Claude the next agent of the list gets the order and the conversation', async () => {
+  const orders: [list: AgentId[], next: 'codex' | 'antigravity'][] = [
+    [['claude', 'codex'], 'codex'],
+    [['claude', 'antigravity', 'codex'], 'antigravity'],
+    [['claude', 'codex', 'antigravity'], 'codex'],
+  ];
+  for (const [ids, next] of orders) {
+    const [claude, antigravity, codex] = [0, 1, 2].map(() => new FakeAgent(replyWith('done')));
+    const list = ids.map((id) => ({ id, enabled: true }));
+    const states = { claude: 'ready', antigravity: 'ready', codex: 'ready' } as const;
+    const forced = withForcedLimit('claude', claude, () => 'claude=60');
+    const { roster } = rosterOf(forced, antigravity, { list, states }, codex);
+    const session = roster.converse({
+      kind: 'practice',
+      kidId: 'kim',
+      instructions: 'Practise.',
+      appTools: { url: '', token: '', callId: 'e1' },
+      recap: () => 'recap',
+      onEvent: () => {},
+    });
+    session.send('one');
+    await settle();
+    assert.equal((await roster.ask(order().task)).ok, true);
+    const [used, unused] = next === 'codex' ? [codex, antigravity] : [antigravity, codex];
+    assert.deepEqual(used.sessions[0].sent, ['recap\n\none'], ids.join());
+    assert.equal(used.asked.length, 1, ids.join());
+    assert.deepEqual(
+      [claude, unused].map((a) => a.asked.length + a.sessions.length),
+      [0, 0],
+      ids.join(),
+    );
+  }
 });

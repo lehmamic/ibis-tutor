@@ -303,6 +303,7 @@ export function checkKidPathsOwned(mainDir: string, owned = kidPathOwners()): st
 export const AGENT_WORKING_FOLDERS = [
   'infrastructure/agents/claude/ClaudeAgent.ts',
   'infrastructure/agents/antigravity/AntigravityAgent.ts',
+  'infrastructure/agents/codex/CodexAgent.ts',
   'infrastructure/jobs/AgentWork.ts',
   'infrastructure/worksheets/worksheetCheck.ts',
   'infrastructure/skills/SandboxSkillScripts.ts',
@@ -787,6 +788,12 @@ export const INFRASTRUCTURE_TEXTS: Record<string, string> = {
     'errors of an Antigravity call (too slow, cancelled, no JSON, unknown)',
   'infrastructure/agents/antigravity/agyConversation.ts': 'the error when an Antigravity conversation stops',
   'infrastructure/agents/antigravity/agyEvents.ts': 'the error when agy gives none',
+  'infrastructure/agents/codex/codexServer.ts': 'errors when Codex does not start (not installed, not starting)',
+  'infrastructure/agents/codex/codexRun.ts':
+    'errors of the Codex process for the parents (not logged in, only on the Mac, no web, a forbidden tool)',
+  'infrastructure/agents/codex/codexAsk.ts': 'errors of a Codex call (too slow, cancelled, no JSON, unknown)',
+  'infrastructure/agents/codex/codexConversation.ts': 'the error when a Codex conversation stops',
+  'infrastructure/agents/codex/codexEvents.ts': 'the error when Codex gives none',
   'infrastructure/jobs/AgentWork.ts': 'errors when a file is gone or an answer cannot be read',
   'infrastructure/worksheets/worksheetCheck.ts': 'the error when the photo of a sheet is gone',
   'infrastructure/persistence/location.ts': 'errors when the data folder is moved',

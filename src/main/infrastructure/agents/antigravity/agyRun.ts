@@ -10,12 +10,14 @@ import { appLogger } from '../../system/SwitchableLogger.ts';
 import type { AgentCall } from '../shared/agentCallLog.ts';
 import type { CallFailure } from '../shared/agentFailure.ts';
 import { ERROR_CHARS, spawnCodeOf, type SpawnError, startError } from '../shared/agentProcess.ts';
+import { passedOn } from '../shared/passedOn.ts';
+import { redact } from '../shared/redact.ts';
 import { lineReader } from '../shared/streamLines.ts';
 import { skillStoreDir } from '../skillStore.ts';
 import { agyArgs, type AgyEffort, withNotes } from './agyArgs.ts';
 import { openEpisode, removeEpisode, sweepEpisodes } from './agyEpisode.ts';
 import { agyEventReader, type AgyResult } from './agyEvents.ts';
-import { agyFailure, redact } from './agyFailure.ts';
+import { agyFailure } from './agyFailure.ts';
 import { type AgyProgram, findAgy } from './agyProgram.ts';
 import { type Confine, sandboxFor } from './agySandbox.ts';
 import { antigravityHome, LOGIN_TOKEN } from './antigravityHome.ts';
@@ -68,11 +70,8 @@ const NOT_STARTING = 'Antigravity startet nicht.';
 const LOGIN_READ = 'Antigravity wollte seine Anmeldung lesen und wurde beendet.';
 const STDERR_KEPT_CHARS = 65_536;
 
-const PASSED_ON = ['LANG', 'LC_ALL', 'HTTP_PROXY', 'HTTPS_PROXY', 'NO_PROXY', 'http_proxy', 'https_proxy', 'no_proxy'];
-
 const environment = (home: string, tmp: string): NodeJS.ProcessEnv => ({
-  ...Object.fromEntries(PASSED_ON.flatMap((name) => (process.env[name] ? [[name, process.env[name]]] : []))),
-  PATH: '/usr/bin:/bin',
+  ...passedOn(),
   HOME: home,
   TMPDIR: tmp,
   AGY_CLI_DISABLE_AUTO_UPDATE: 'true',

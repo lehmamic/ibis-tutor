@@ -25,6 +25,11 @@ test('a ready agent is proposed first, then an installed one, then Claude', () =
     );
 });
 
+test('Codex is proposed when only Codex is logged in', () => {
+  const stateOf = (id: AgentId): AgentState => (id === 'codex' ? 'ready' : 'loggedOut');
+  assert.equal(proposeAgent(stateOf, [...BOTH, 'codex']), 'codex');
+});
+
 test('an agent that cannot run Ibis is never proposed', () => {
   assert.equal(
     proposeAgent((id) => (id === 'claude' ? 'missing' : 'ready'), ['claude']),

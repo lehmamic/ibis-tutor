@@ -1,3 +1,5 @@
+import type { AgentId } from '../../../shared/views/setup.ts';
+
 export type AgentTexts = { maker: string; account: string; installNote: string; loginPage: string };
 
 const CLAUDE: AgentTexts = {
@@ -15,4 +17,14 @@ const ANTIGRAVITY: AgentTexts = {
   loginPage: 'Im Browser hat sich die Anmeldeseite von Google geöffnet.',
 };
 
-export const agentTexts = (agentId: string): AgentTexts => (agentId === 'antigravity' ? ANTIGRAVITY : CLAUDE);
+const CODEX: AgentTexts = {
+  maker: 'Ein Programm von OpenAI.',
+  account:
+    'Ibis braucht ein ChatGPT-Konto, zum Beispiel ChatGPT Plus. Die Anmeldung gilt nur für Ibis Tutor, nicht für dein eigenes Codex.',
+  installNote: 'Ibis Tutor lädt Codex von chatgpt.com und installiert es für deinen Benutzer auf diesem Computer.',
+  loginPage: 'Im Browser hat sich die Anmeldeseite von OpenAI geöffnet.',
+};
+
+const TEXTS: Record<AgentId, AgentTexts> = { claude: CLAUDE, antigravity: ANTIGRAVITY, codex: CODEX };
+
+export const agentTexts = (agentId: string): AgentTexts => TEXTS[agentId as AgentId] ?? CLAUDE;

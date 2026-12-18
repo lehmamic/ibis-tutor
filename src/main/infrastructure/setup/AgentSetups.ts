@@ -163,6 +163,7 @@ export class AgentSetups {
       installCommand: setup.installStep().typed,
       updateCommand: update.typed,
       updateInApp: update.command !== null,
+      hasUsage: !!setup.usage,
       ...(limit ? { limit } : {}),
     };
   }

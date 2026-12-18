@@ -5,6 +5,14 @@ import path from 'node:path';
 import { test } from 'node:test';
 
 import { fakeAgy, openConfine } from '../../../../test/fakes/fakeAgy.ts';
+import {
+  codexFailed,
+  codexLimits,
+  type CodexScript,
+  codexTurn,
+  fakeCodex,
+  openCodex,
+} from '../../../../test/fakes/fakeCodex.ts';
 import { MemoryLogger } from '../../../../test/fakes/MemoryLogger.ts';
 import { useTempIbisHome } from '../../../../test/helpers/tempIbisHome.ts';
 import type { AgentEvent, AgentReply, IAgent } from '../../application/abstractions/IAgent.ts';
@@ -17,6 +25,7 @@ const { ClaudeAgent } = await import('./claude/ClaudeAgent.ts');
 const { askClaude } = await import('./claude/claudeAsk.ts');
 const { startConversation } = await import('./claude/claudeConversation.ts');
 const { AntigravityAgent } = await import('./antigravity/AntigravityAgent.ts');
+const { CodexAgent } = await import('./codex/CodexAgent.ts');
 
 const KID = 'kim';
 const PROMPT = 'a secret wish about a purple fox';
@@ -91,6 +100,32 @@ function antigravity(mode: Mode, logger: MemoryLogger): IAgent {
   });
 }
 
+const codexUsedUp = [codexLimits([100, RESET_S], [40, RESET_S + 60]), codexFailed('Used up', 'usageLimitExceeded')];
+
+const CODEX_SCRIPTS: Record<Exclude<Mode, 'missing'>, CodexScript> = {
+  json: { turns: [codexTurn('{"words":["chat","chien"]}')] },
+  turns: { turns: [codexTurn('Got it, 815.', 'a'), codexTurn('815.', 'b')] },
+  failedTurn: { turns: [[codexFailed('Overloaded', 'serverOverloaded')], codexTurn('815.')] },
+  usedUp: { turns: [codexUsedUp] },
+  usedUpTurn: { turns: [codexUsedUp] },
+  slow: { silent: true },
+  error: { turns: [[codexFailed('Overloaded', 'serverOverloaded')]] },
+  login: { turns: [[codexFailed('Please sign in', 'unauthorized')]] },
+};
+
+function codex(mode: Mode, logger: MemoryLogger): IAgent {
+  const fake = fakeCodex(mode === 'missing' ? {} : CODEX_SCRIPTS[mode]);
+  return new CodexAgent({
+    runtime: {
+      program: () => (mode === 'missing' ? null : fake.program),
+      confine: openCodex,
+      loginHome: fake.loginHome,
+      tmp: fake.tmp,
+      logger,
+    },
+  });
+}
+
 const reasonOf = (reply: AgentReply) => (reply.ok ? 'ok' : (reply.setup ?? reply.kind));
 const textsOf = (events: AgentEvent[]) => events.flatMap((e) => (e.type === 'text' ? [e.text.trim()] : []));
 const endsOf = (events: AgentEvent[]) => events.filter((e) => e.type === 'done' || e.type === 'error');
@@ -99,6 +134,7 @@ const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 for (const [name, agentWith] of [
   ['Claude', claude],
   ['Antigravity', antigravity],
+  ['Codex', codex],
 ] as const) {
   const ask = async (mode: Mode, more: { jobId?: string; timeLimitMs?: number; signal?: AbortSignal } = {}) => {
     const logger = new MemoryLogger();
@@ -282,12 +318,16 @@ for (const [name, agentWith] of [
   });
 }
 
-test('Claude: the reply and the turn say when the quota is back', unixOnly, async () => {
-  const reset = new Date(RESET_S * 1000).toISOString();
-  const task = { kind: 'test', instructions: 'Answer.', prompt: PROMPT, folder } as const;
-  const reply = await claude('usedUp', new MemoryLogger()).ask(task);
-  assert.equal(!reply.ok && reply.resetsAt, reset);
-});
+for (const [name, agentWith] of [
+  ['Claude', claude],
+  ['Codex', codex],
+] as const)
+  test(`${name}: the reply and the turn say when the quota is back`, unixOnly, async () => {
+    const reset = new Date(RESET_S * 1000).toISOString();
+    const task = { kind: 'test', instructions: 'Answer.', prompt: PROMPT, folder } as const;
+    const reply = await agentWith('usedUp', new MemoryLogger()).ask(task);
+    assert.equal(!reply.ok && reply.resetsAt, reset);
+  });
 
 test('Claude: after a refusal any error is a used-up quota, but not while paid overage goes on', unixOnly, async () => {
   for (const [more, kind] of [

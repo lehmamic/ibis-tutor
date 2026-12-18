@@ -121,7 +121,7 @@ export function currentText(kind: JobKind, progress: JobProgressView): string {
   return stepText(kind, progress.step, progress);
 }
 
-const AGENT_NAME: Record<AgentId, string> = { claude: 'Claude', antigravity: 'Antigravity' };
+const AGENT_NAME: Record<AgentId, string> = { claude: 'Claude', antigravity: 'Antigravity', codex: 'Codex' };
 
 export function agentText({ agent, insteadOf }: JobAgent): string | null {
   if (!agent) return null;

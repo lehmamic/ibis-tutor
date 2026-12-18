@@ -5,6 +5,7 @@ import { AGY_PATH, CLAUDE_PATH, fakeComputer, toolOf } from '../../../../test/fa
 import type { ToolsView } from '../../../shared/views/setup.ts';
 import { ANTIGRAVITY_INSTALL } from '../agents/antigravity/AntigravityAgentSetup.ts';
 import { CLAUDE_INSTALL } from '../agents/claude/ClaudeAgentSetup.ts';
+import { CODEX_INSTALL } from '../agents/codex/CodexAgentSetup.ts';
 import { AgentLimits } from '../agents/roster/AgentLimits.ts';
 import type { ToolsEngine } from './setupEngine.ts';
 import { createTools } from './tools.ts';
@@ -180,7 +181,7 @@ test('the macOS install fails when the download fails (pipefail), not only when 
   assert.match(started[0].args[1], /^set -o pipefail; curl /);
 });
 
-test('both agents are found with their state, the order follows the settings, and the ready one is proposed', async () => {
+test('the agents are found with their state, the order follows the settings, and the ready one is proposed', async () => {
   const { tools, state } = await fakeComputer('darwin', ['claude', 'antigravity']);
   state.order = [
     { id: 'antigravity', enabled: true },
@@ -194,6 +195,7 @@ test('both agents are found with their state, the order follows the settings, an
     [
       ['antigravity', 'ready', '1.6.0', AGY_PATH, true],
       ['claude', 'loggedOut', '2.1.50', CLAUDE_PATH, true],
+      ['codex', 'missing', undefined, undefined, false],
     ],
   );
   assert.equal(v.proposed, 'antigravity');
@@ -235,6 +237,39 @@ test('Antigravity logs in in its own home, installs in the home of the user', as
   assert.deepEqual([...new Set(agyHomes)], [agyHome]);
   await tools.terminal('antigravity', 'login');
   assert.deepEqual(terminal, [`HOME='${agyHome}' agy login`]);
+});
+
+test('first start: when only Codex is logged in, Codex is proposed', async () => {
+  const { tools, state } = await fakeComputer('darwin', ['claude', 'antigravity', 'codex']);
+  Object.assign(state, { installed: true, agy: { version: '1.6.0', loggedIn: false } });
+  state.codex = { version: '0.179.0', loggedIn: true };
+  const v = await tools.check();
+  assert.deepEqual([v.proposed, toolOf(v, 'codex').state, toolOf(v, 'codex').hasUsage], ['codex', 'ready', true]);
+});
+
+test('Codex logs in in its own home, installs and updates itself', async () => {
+  const { tools, state, started, opened, codexHome, terminal, last } = await fakeComputer();
+  tools.install('codex');
+  assert.deepEqual(started[0].args, ['-c', `set -o pipefail; ${CODEX_INSTALL.unix}`]);
+  state.codex = { version: '0.178.0', loggedIn: false };
+  await started[0].exit(0);
+  assert.equal(toolOf(last(), 'codex').state, 'tooOld');
+  tools.update('codex');
+  assert.deepEqual([started[1].cmd, ...started[1].args], ['codex', 'update']);
+  state.codex.version = '0.179.0';
+  await started[1].exit(0);
+  tools.login('codex', false);
+  assert.deepEqual([started[2].cmd, ...started[2].args], ['codex', 'login']);
+  assert.deepEqual(started[2].env, { CODEX_HOME: codexHome });
+  started[2].output('Server on http://localhost:1455.\nOpen https://auth.openai.com/oauth/authorize?x=1\n');
+  assert.equal(last().job?.codeWanted, false);
+  tools.openLoginPage();
+  assert.deepEqual(opened, ['https://auth.openai.com/oauth/authorize?x=1']);
+  state.codex.loggedIn = true;
+  await started[2].exit(0);
+  assert.equal(toolOf(last(), 'codex').state, 'ready');
+  await tools.terminal('codex', 'login');
+  assert.deepEqual(terminal, [`CODEX_HOME='${codexHome}' codex login`]);
 });
 
 test('Antigravity with a code: the link of Google, the code or the whole callback address', async () => {

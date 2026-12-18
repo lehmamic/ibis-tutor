@@ -1,11 +1,11 @@
 import path from 'node:path';
 
 import type { AgentEvent, AppToolName } from '../../../application/abstractions/IAgent.ts';
-import { AGENT_SKILLS } from '../skillStore.ts';
+import { type Fields, numberOf, objectOf, textOf } from '../shared/jsonFields.ts';
+import { redact } from '../shared/redact.ts';
+import { skillOf } from '../shared/skillFile.ts';
 import { CALL_APP_TOOL, READ_FILE } from './agyArgs.ts';
-import { limitReached, redact } from './agyFailure.ts';
-
-type Fields = Record<string, unknown>;
+import { limitReached } from './agyFailure.ts';
 
 export type AgyResult = { ok: true; structured?: unknown } | { ok: false; error: string };
 export type AgyEventReader = { take(event: Fields): AgyResult | null; lastText(): string };
@@ -18,18 +18,8 @@ export type AgyEventOptions = {
 const DRAW: AppToolName = 'draw_representation';
 const UNKNOWN_ERROR = 'Unbekannter Fehler';
 
-export const objectOf = (value: unknown): Fields =>
-  value && typeof value === 'object' && !Array.isArray(value) ? (value as Fields) : {};
-export const textOf = (value: unknown): string => (typeof value === 'string' ? value : '');
-const numberOf = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) ? value : 0);
-
 export const modelOfInit = (event: Fields): string | undefined =>
   event.event === 'init' ? textOf(objectOf(event.init).model) || undefined : undefined;
-
-export function skillOf(file: string, store: string): string | undefined {
-  const [name, skillFile, ...deeper] = path.relative(path.join(store, AGENT_SKILLS), file).split(path.sep);
-  return skillFile === 'SKILL.md' && !deeper.length ? name : undefined;
-}
 
 const inside = (file: string, folder: string): boolean => file.startsWith(folder + path.sep);
 
