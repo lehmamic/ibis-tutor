@@ -1,8 +1,21 @@
-export type ClaudeTool =
-  | { state: 'checking' }
-  | { state: 'missing'; problem?: string }
-  | { state: 'loggedOut'; version?: string; path?: string }
-  | { state: 'ready'; version?: string; account?: string; loginUnknown?: boolean; path?: string };
+export type AgentToolState = 'checking' | 'missing' | 'tooOld' | 'loggedOut' | 'ready';
+
+export type AgentTool = {
+  id: string;
+  label: string;
+  program: string;
+  runnable: boolean;
+  state: AgentToolState;
+  version?: string;
+  minVersion: string;
+  account?: string;
+  loginUnknown?: boolean;
+  path?: string;
+  problem?: string;
+  installCommand: string;
+  updateCommand: string;
+  updateInApp: boolean;
+};
 
 export type PythonTool =
   | { state: 'checking' }
@@ -12,33 +25,53 @@ export type PythonTool =
   | { state: 'noPackages'; version: string; update?: boolean }
   | { state: 'ready'; version: string };
 
+export type AgentJobKind = 'install' | 'update' | 'login';
+
+export type ToolsJobError =
+  | 'installFailed'
+  | 'notFoundAfterInstall'
+  | 'updateFailed'
+  | 'stillTooOld'
+  | 'programGone'
+  | 'loginNotArrived'
+  | 'loginFailed'
+  | 'pythonNotStarting'
+  | 'tooSlow'
+  | 'cancelled';
+
 export type ToolsJob = {
-  kind: 'install' | 'login' | 'python';
+  kind: AgentJobKind | 'python';
+  agentId?: string;
   running: boolean;
   ok?: boolean;
-  error?: string;
+  error?: ToolsJobError;
   output: string;
   url?: string;
   codeWanted?: boolean;
 };
 
 export type ToolsView = {
-  claude: ClaudeTool;
+  agents: AgentTool[];
+  active: string;
+  proposed: string;
   python: PythonTool;
   job: ToolsJob | null;
-  installCommand: string;
   terminal: boolean;
 };
 
-export const CLAUDE_FAILURES = ['notFound', 'notLoggedIn', 'timeout', 'cancelled', 'badAnswer', 'failed'] as const;
-export type ClaudeFailure = (typeof CLAUDE_FAILURES)[number];
+export type AgentFailure = 'notFound' | 'notLoggedIn' | 'timeout' | 'cancelled' | 'badAnswer' | 'failed';
 
-export type ClaudeAnswer = { ok: true; text: string } | { ok: false; error: string; reason: ClaudeFailure };
-
-export type AvatarAnswer = { ok: true; svg: string } | { ok: false; reason: ClaudeFailure };
+export type AvatarAnswer = { ok: true; svg: string } | { ok: false; reason: AgentFailure };
 
 export const AVATAR_EXPECTED_SECONDS = 40;
 export const AVATAR_TIME_LIMIT_SECONDS = 90;
 
-export type ClaudeTestResult =
-  { ok: true; durationMs: number } | { ok: false; reason: ClaudeFailure; durationMs: number };
+export type AgentLimit = { level: 'warning' | 'exhausted'; resetsAt?: string };
+
+export type AgentTestResult =
+  | { ok: true; durationMs: number; limit?: AgentLimit }
+  | { ok: false; reason: AgentFailure; durationMs: number; limit?: AgentLimit };
+
+export type QuotaBucket = { name: string; remaining: number; resetsAt?: string };
+
+export type AgentUsage = { known: boolean; buckets: QuotaBucket[] };

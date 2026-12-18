@@ -25,7 +25,7 @@ import type { PracticeAnswerView, PracticeEndView, PracticeView } from '../views
 import type { PracticeScopesView } from '../views/practiceScopes.ts';
 import type { RepresentationStats } from '../views/representations.ts';
 import type { AgentChange, AgentView, PracticeAmountsChange, SettingsView, UpdateView } from '../views/settings.ts';
-import type { AvatarAnswer, ClaudeTestResult, ToolsView } from '../views/setup.ts';
+import type { AgentJobKind, AgentTestResult, AgentUsage, AvatarAnswer, ToolsView } from '../views/setup.ts';
 import type { Topic, TopicStatus, TopicsView } from '../views/topics.ts';
 import type { TopicDetailsView, TopicStatsView } from '../views/topicStats.ts';
 import type {
@@ -118,13 +118,16 @@ export type IbisApi = {
   onUpdate: (fn: (view: UpdateView) => void) => () => void;
   tools: () => Promise<Maybe<ToolsView>>;
   checkTools: () => Promise<Maybe<ToolsView>>;
-  installClaude: () => Promise<Maybe<ToolsView>>;
-  loginClaude: () => Promise<Maybe<ToolsView>>;
+  installAgent: (agentId: string) => Promise<Maybe<ToolsView>>;
+  updateAgent: (agentId: string) => Promise<Maybe<ToolsView>>;
+  chooseAgent: (agentId: string) => Promise<Maybe<ToolsView>>;
+  agentUsage: (agentId: string) => Promise<Maybe<AgentUsage>>;
+  loginAgent: (agentId: string, withCode?: boolean) => Promise<Maybe<ToolsView>>;
   sendLoginCode: (code: string) => Promise<Maybe<ToolsView>>;
   openLoginPage: () => Promise<Maybe<true>>;
   cancelTools: () => Promise<Maybe<ToolsView>>;
-  testClaude: () => Promise<Maybe<ClaudeTestResult>>;
-  toolsInTerminal: (kind: 'install' | 'login') => Promise<Maybe<ToolsView>>;
+  testAgent: (agentId: string) => Promise<Maybe<AgentTestResult>>;
+  toolsInTerminal: (agentId: string, kind: AgentJobKind) => Promise<Maybe<ToolsView>>;
   installPython: () => Promise<Maybe<ToolsView>>;
   installXcodeTools: () => Promise<Maybe<ToolsView>>;
   openPythonDownload: () => Promise<Maybe<true>>;

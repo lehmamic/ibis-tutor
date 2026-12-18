@@ -28,7 +28,7 @@ test('sending opens the prefilled GitHub issue, saves the files and puts the scr
   const url = new URL(w.desk.opened[0]);
   assert.equal(url.origin + url.pathname, ISSUE_PAGE);
   assert.equal(url.searchParams.get('template'), 'feedback-bug.yml');
-  assert.match(url.searchParams.get('details')!, /Claude Code: 2\.1\.0/);
+  assert.match(url.searchParams.get('details')!, /Agent: Claude Code 2\.1\.0/);
   assert.match(url.searchParams.get('log')!, /slow/);
   assert.equal(url.searchParams.get('screenshot'), SCREENSHOT_IN_CLIPBOARD);
   assert.equal(w.desk.clipboard.image?.toString(), 'png');

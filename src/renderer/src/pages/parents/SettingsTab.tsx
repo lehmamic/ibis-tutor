@@ -18,7 +18,6 @@ import {
   type AmountView,
   type UpdateView,
 } from '../../../../shared/views/settings.ts';
-import { ClaudeSetup } from '../../components/ClaudeSetup.tsx';
 import {
   ChevronDown,
   ChevronUp,
@@ -35,7 +34,9 @@ import {
   TriangleAlert,
 } from '../../components/Icon.tsx';
 import { Select } from '../../components/Select.tsx';
+import { ToolsSetup } from '../../components/ToolsSetup.tsx';
 import { Button, ErrorText, Field, Muted, Notice, Row, Stack } from '../../components/ui.styled.tsx';
+import { useTools } from '../../lib/useTools.ts';
 import { useUpdates } from '../../lib/useUpdates.ts';
 import { ibis, useKid, useSettings } from '../../store.tsx';
 import {
@@ -72,9 +73,9 @@ export function SettingsTab({ onSettingsChanged }: { onSettingsChanged: () => Pr
 
       <Group
         title="Werkzeuge"
-        about="Die Programme, mit denen Ibis arbeitet. Claude Code braucht es, Python ist optional."
+        about="Die Programme, mit denen Ibis arbeitet. Einen Agent braucht es, Python ist optional."
       >
-        <ClaudeSetup afterLogin={<AgentsSetting />} />
+        <AgentsSetting />
         <SourceSearchSetting on={settings.sourceSearch} onChanged={onSettingsChanged} />
       </Group>
 
@@ -596,11 +597,13 @@ const changeOf = (a: AgentView): AgentChange => ({
 });
 
 function AgentsSetting() {
+  const [tools] = useTools();
   const [agents, setAgents] = useState<AgentView[] | null>(null);
   const [error, setError] = useState('');
+  const states = tools?.agents.map((agent) => `${agent.id} ${agent.state}`).join();
   useEffect(() => {
     void ibis.agents().then((r) => (failed(r) ? setError(r.error) : setAgents(r)));
-  }, []);
+  }, [states]);
 
   async function save(next: AgentView[]) {
     const r = await ibis.setAgents(next.map(changeOf));
@@ -609,27 +612,37 @@ function AgentsSetting() {
     setAgents(r);
   }
 
-  if (!agents) return error ? <ErrorText role="alert">{error}</ErrorText> : null;
-  const several = agents.length > 1;
-  const replace = (changed: AgentView) => save(agents.map((a) => (a.id === changed.id ? changed : a)));
-  const move = (index: number, step: number) => {
-    const next = [...agents];
-    [next[index], next[index + step]] = [next[index + step], next[index]];
-    return save(next);
+  const several = !!agents && agents.filter((agent) => agent.runnable).length > 1;
+  const settingOf = (id: string) => {
+    const index = agents?.findIndex((agent) => agent.id === id) ?? -1;
+    if (!agents || index < 0) return null;
+    const agent = agents[index];
+    const move = (step: number) => {
+      const next = [...agents];
+      [next[index], next[index + step]] = [next[index + step], next[index]];
+      return save(next);
+    };
+    return (
+      <AgentSetting
+        key={`${id} ${agent.model}`}
+        agent={agent}
+        several={several}
+        onChange={(changed) => save(agents.map((a) => (a.id === id ? changed : a)))}
+        onMove={several && agent.runnable ? move : undefined}
+        first={index === 0}
+        last={index === agents.length - 1}
+      />
+    );
   };
   return (
     <>
-      {agents.map((agent, index) => (
-        <AgentSetting
-          key={agent.id}
-          agent={agent}
-          several={several}
-          onChange={replace}
-          onMove={several ? (step) => move(index, step) : undefined}
-          first={index === 0}
-          last={index === agents.length - 1}
-        />
-      ))}
+      <ToolsSetup
+        afterAgent={(id) => {
+          const ready = tools?.agents.find((agent) => agent.id === id)?.state === 'ready';
+          const runnable = agents?.find((agent) => agent.id === id)?.runnable;
+          return ready || runnable ? settingOf(id) : null;
+        }}
+      />
       {error && <ErrorText role="alert">{error}</ErrorText>}
     </>
   );
@@ -658,11 +671,13 @@ function AgentSetting({
 
   return (
     <Setting
-      name={several && agent.isDefault ? `${agent.label} (Standard)` : agent.label}
+      name={several && agent.isDefault ? `Modell von ${agent.label} (Standard)` : `Modell von ${agent.label}`}
       hint={
-        several
-          ? 'Der erste eingeschaltete Agent ist der Standard. Ein Wechsel gilt ab dem nächsten Auftrag.'
-          : 'Ibis im Gespräch und beim Üben, Material lesen, Arbeitsblätter prüfen. Ein Wechsel gilt ab dem nächsten Auftrag.'
+        !agent.runnable
+          ? `Gilt, sobald Ibis mit ${agent.label} arbeiten kann.`
+          : several
+            ? 'Der erste eingeschaltete Agent ist der Standard. Ein Wechsel gilt ab dem nächsten Auftrag.'
+            : 'Ibis im Gespräch und beim Üben, Material lesen, Arbeitsblätter prüfen. Ein Wechsel gilt ab dem nächsten Auftrag.'
       }
       control={() => (
         <Select
@@ -676,28 +691,30 @@ function AgentSetting({
             void setModel(v);
           }}
           options={[
-            ...agent.models.map((m) => ({ value: m.id, label: `${m.label} (${m.hint})` })),
+            ...agent.models.map((m) => ({ value: m.id, label: m.hint ? `${m.label} (${m.hint})` : m.label })),
             { value: OTHER, label: 'Anderes Modell …' },
           ]}
         />
       )}
       detail={
         <>
-          <Row>
-            <Field>
-              Aufwand
-              <Select
-                aria-label={`Aufwand von ${agent.label}`}
-                value={agent.effort ?? AUTOMATIC}
-                small
-                onChange={(v) => void onChange({ ...agent, effort: v === AUTOMATIC ? null : (v as AgentEffortView) })}
-                options={[
-                  { value: AUTOMATIC, label: 'Automatisch (Ibis wählt pro Auftrag)' },
-                  ...agent.efforts.map((e) => ({ value: e, label: EFFORT_LABELS[e] })),
-                ]}
-              />
-            </Field>
-          </Row>
+          {agent.efforts.length > 0 && (
+            <Row>
+              <Field>
+                Aufwand
+                <Select
+                  aria-label={`Aufwand von ${agent.label}`}
+                  value={agent.effort ?? AUTOMATIC}
+                  small
+                  onChange={(v) => void onChange({ ...agent, effort: v === AUTOMATIC ? null : (v as AgentEffortView) })}
+                  options={[
+                    { value: AUTOMATIC, label: 'Automatisch (Ibis wählt pro Auftrag)' },
+                    ...agent.efforts.map((e) => ({ value: e, label: EFFORT_LABELS[e] })),
+                  ]}
+                />
+              </Field>
+            </Row>
+          )}
           {other && (
             <form
               onSubmit={(e) => {
@@ -712,7 +729,7 @@ function AgentSetting({
                     value={custom}
                     disabled={fixed}
                     onChange={(e) => setCustom(e.target.value)}
-                    placeholder="z.B. claude-sonnet-5-5"
+                    placeholder={`z.B. ${agent.models[0]?.id ?? agent.model}`}
                     maxLength={60}
                   />
                 </Field>

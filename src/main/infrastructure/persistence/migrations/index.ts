@@ -23,6 +23,7 @@ import { ownAvatars } from './022-own-avatars.ts';
 import { skillStore } from './023-skill-store.ts';
 import { worksheetFolder } from './024-worksheet-folder.ts';
 import { sheetFeedback } from './025-sheet-feedback.ts';
+import { antigravityAgent } from './026-antigravity-agent.ts';
 import type { Migration } from './runner.ts';
 
 export const MIGRATIONS: Migration[] = [
@@ -51,6 +52,7 @@ export const MIGRATIONS: Migration[] = [
   skillStore,
   worksheetFolder,
   sheetFeedback,
+  antigravityAgent,
 ];
 
 export type { Migration, MigrationReport } from './runner.ts';

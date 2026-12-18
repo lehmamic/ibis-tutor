@@ -29,7 +29,7 @@ const KINDS: { value: FeedbackKind; label: string }[] = [
 const DETAIL_LABELS: Record<TechDetailKey, string> = {
   app: 'App-Version',
   os: 'macOS',
-  claude: 'Claude Code',
+  claude: 'Agent von Ibis',
   page: 'Seite der App',
   channel: 'Kanal',
 };

@@ -18,9 +18,11 @@ import { SetWeekStartCommand } from '../../application/settings/commands/SetWeek
 import { UseDefaultFolderCommand } from '../../application/settings/commands/UseDefaultFolder.ts';
 import { GetAgentsQuery } from '../../application/settings/queries/GetAgents.ts';
 import { GetSettingsQuery } from '../../application/settings/queries/GetSettings.ts';
+import { CheckAgentUsageCommand } from '../../application/setup/commands/CheckAgentUsage.ts';
 import { CheckSetupCommand } from '../../application/setup/commands/CheckSetup.ts';
+import { ChooseAgentCommand } from '../../application/setup/commands/ChooseAgent.ts';
 import { RunSetupStepCommand } from '../../application/setup/commands/RunSetupStep.ts';
-import { TestClaudeCommand } from '../../application/setup/commands/TestClaude.ts';
+import { TestAgentCommand } from '../../application/setup/commands/TestAgent.ts';
 import { GetSetupQuery } from '../../application/setup/queries/GetSetup.ts';
 import { CheckForUpdatesCommand } from '../../application/updates/commands/CheckForUpdates.ts';
 import { InstallUpdateCommand } from '../../application/updates/commands/InstallUpdate.ts';
@@ -61,9 +63,18 @@ export function registerSettingsChannels(register: Register, mediator: Mediator)
 
   register('tools:get', () => mediator.send(GetSetupQuery, {}));
   register('tools:check', () => mediator.send(CheckSetupCommand, {}));
-  register('tools:test', () => mediator.send(TestClaudeCommand, {}));
-  for (const step of ['install', 'login', 'openLogin', 'cancel', 'python', 'xcode', 'pythonDownload'] as const)
+  register('tools:test', (agentId) => mediator.send(TestAgentCommand, { agentId: agentId as 'claude' }));
+  register('tools:usage', (agentId) => mediator.send(CheckAgentUsageCommand, { agentId: agentId as 'claude' }));
+  register('tools:choose', (agentId) => mediator.send(ChooseAgentCommand, { agentId: agentId as 'claude' }));
+  for (const step of ['install', 'update'] as const)
+    register('tools:' + step, (agentId) => mediator.send(RunSetupStepCommand, { step, agentId: agentId as 'claude' }));
+  register('tools:login', (agentId, withCode) =>
+    mediator.send(RunSetupStepCommand, { step: 'login', agentId: agentId as 'claude', withCode: withCode === true }),
+  );
+  for (const step of ['openLogin', 'cancel', 'python', 'xcode', 'pythonDownload'] as const)
     register('tools:' + step, () => mediator.send(RunSetupStepCommand, { step }));
   register('tools:code', (code) => mediator.send(RunSetupStepCommand, { step: 'code', code }));
-  register('tools:terminal', (kind) => mediator.send(RunSetupStepCommand, { step: 'terminal', kind }));
+  register('tools:terminal', (agentId, kind) =>
+    mediator.send(RunSetupStepCommand, { step: 'terminal', agentId: agentId as 'claude', kind: kind as 'login' }),
+  );
 }

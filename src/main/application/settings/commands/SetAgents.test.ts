@@ -12,7 +12,7 @@ test('the parents save the model and the effort of an agent; the list comes back
   w.actor.parentsOpen = true;
   const view = await w.mediator.send(SetAgentsCommand, { agents: [{ ...claude, model: 'opus', effort: 'high' }] });
   assert.deepEqual(w.state.saved.agents, [{ id: 'claude', enabled: true, model: 'opus', effort: 'high' }]);
-  assert.equal(view.length, 1);
+  assert.equal(view.length, 2);
   assert.equal(view[0].isDefault, true);
   assert.equal(view[0].model, 'opus');
   assert.equal(view[0].effort, 'high');
@@ -38,6 +38,26 @@ test('the schema refuses unknown or doubled agents, no enabled agent, a bad mode
   await refuse([{ ...claude, effort: 'max' }]);
   await refuse([]);
   assert.equal(w.state.saved.agents, undefined);
+});
+
+test('an agent Ibis cannot work with yet may be in the list, but not be the only one switched on', async () => {
+  const w = appMediator();
+  w.actor.parentsOpen = true;
+  const antigravity = { id: 'antigravity' as const, enabled: true };
+  await assert.rejects(
+    w.mediator.send(SetAgentsCommand, { agents: [{ ...claude, enabled: false }, antigravity] }),
+    /arbeiten kann, muss eingeschaltet/,
+  );
+  assert.equal(w.state.saved.agents, undefined);
+  const view = await w.mediator.send(SetAgentsCommand, { agents: [antigravity, claude] });
+  assert.deepEqual(
+    view.map((a) => [a.id, a.runnable, a.isDefault]),
+    [
+      ['antigravity', false, false],
+      ['claude', true, true],
+    ],
+  );
+  assert.deepEqual(w.state.setupSteps, ['agentsChanged']);
 });
 
 test('only the parents change the agents', async () => {

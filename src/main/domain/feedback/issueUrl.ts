@@ -29,7 +29,7 @@ export const FIELDS_OF: Record<FeedbackKind, IssueField[]> = {
 const DETAIL_LABELS: Record<TechDetailKey, string> = {
   app: 'App version',
   os: 'macOS',
-  claude: 'Claude Code',
+  claude: 'Agent',
   page: 'App page',
   channel: 'Update channel',
 };

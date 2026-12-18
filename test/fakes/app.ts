@@ -52,10 +52,18 @@ import { GetAgentsQuery, GetAgentsQueryHandler } from '../../src/main/applicatio
 import { GetSettingsQuery, GetSettingsQueryHandler } from '../../src/main/application/settings/queries/GetSettings.ts';
 import type { SettingsDeps } from '../../src/main/application/settings/SettingsDeps.ts';
 import {
+  CheckAgentUsageCommand,
+  CheckAgentUsageCommandHandler,
+} from '../../src/main/application/setup/commands/CheckAgentUsage.ts';
+import {
+  ChooseAgentCommand,
+  ChooseAgentCommandHandler,
+} from '../../src/main/application/setup/commands/ChooseAgent.ts';
+import {
   RunSetupStepCommand,
   RunSetupStepCommandHandler,
 } from '../../src/main/application/setup/commands/RunSetupStep.ts';
-import { TestClaudeCommand, TestClaudeCommandHandler } from '../../src/main/application/setup/commands/TestClaude.ts';
+import { TestAgentCommand, TestAgentCommandHandler } from '../../src/main/application/setup/commands/TestAgent.ts';
 import {
   InstallUpdateCommand,
   InstallUpdateCommandHandler,
@@ -66,6 +74,7 @@ import {
 } from '../../src/main/application/worksheets/commands/ReturnWorksheet.ts';
 import type { WorksheetDeps } from '../../src/main/application/worksheets/WorksheetDeps.ts';
 import { cleanAgents } from '../../src/main/domain/agents/agents.ts';
+import type { AgentId } from '../../src/main/domain/agents/types.ts';
 import { type AmountChanges, withEdits } from '../../src/main/domain/practice/amounts.ts';
 import { Worksheet } from '../../src/main/domain/worksheets/Worksheet.ts';
 import type { Profile } from '../../src/shared/views/kids.ts';
@@ -76,6 +85,8 @@ import { InMemoryRepresentationLibrary } from './representations.ts';
 export const fakeAgentSetup: IAgentSetup = {
   id: 'claude',
   label: 'Claude',
+  program: 'Claude Code',
+  minVersion: '2.1.38',
   defaultModel: 'sonnet',
   fixedModel: null,
   efforts: ['low', 'normal', 'high'],
@@ -83,6 +94,20 @@ export const fakeAgentSetup: IAgentSetup = {
     { id: 'sonnet', label: 'Sonnet', hint: 'fast' },
     { id: 'opus', label: 'Opus', hint: 'thorough' },
   ],
+  detect: async () => ({ state: 'missing' }),
+  installStep: () => ({ command: { cmd: 'install', args: [] }, typed: 'install' }),
+  updateStep: () => ({ command: { cmd: 'update', args: [] }, typed: 'update' }),
+  loginStep: () => ({ command: { cmd: 'login', args: [] }, typed: 'login' }),
+  loginUrl: () => undefined,
+  codeWanted: () => false,
+  validCode: () => true,
+};
+
+export const fakeSecondSetup: IAgentSetup = {
+  ...fakeAgentSetup,
+  id: 'antigravity',
+  label: 'Antigravity',
+  program: 'Antigravity',
 };
 
 const profile = (id: string, over: Partial<Profile> = {}): Profile => ({
@@ -146,6 +171,7 @@ export function appMediator() {
     approved: 0,
     ids: 0,
     setupSteps: [] as string[],
+    runnableAgents: ['claude'] as AgentId[],
     saved: {} as Record<string, unknown>,
     changes: [] as SettingsChange[],
   };
@@ -266,19 +292,36 @@ export function appMediator() {
         },
       }),
     },
-    agents: [fakeAgentSetup],
+    agents: [fakeAgentSetup, fakeSecondSetup],
+    get runnableAgents() {
+      return state.runnableAgents;
+    },
     setup: {
       view: () => ({}),
       check: async () => ({}),
-      install: () => {
-        state.setupSteps.push('install');
+      agentsChanged: () => {
+        state.setupSteps.push('agentsChanged');
         return {};
       },
-      openPythonDownload: () => {
-        state.setupSteps.push('pythonDownload');
+      install: (id: string) => {
+        state.setupSteps.push(`install ${id}`);
+        return {};
       },
-      test: async () => {
-        state.setupSteps.push('test');
+      login: (id: string, withCode: boolean) => {
+        state.setupSteps.push(`login ${id}${withCode ? ' with code' : ''}`);
+        return {};
+      },
+      python: {
+        openDownload: () => {
+          state.setupSteps.push('pythonDownload');
+        },
+      },
+      usage: async (id: string) => {
+        state.setupSteps.push(`usage ${id}`);
+        return { known: true, buckets: [] };
+      },
+      testCall: async (id: string) => {
+        state.setupSteps.push(`test ${id}`);
         return { ok: true, durationMs: 1200 };
       },
     },
@@ -328,7 +371,9 @@ export function appMediator() {
       register(SetPasswordCommand, new SetPasswordCommandHandler(s)),
       register(InstallUpdateCommand, new InstallUpdateCommandHandler(s)),
       register(RunSetupStepCommand, new RunSetupStepCommandHandler(s)),
-      register(TestClaudeCommand, new TestClaudeCommandHandler(s)),
+      register(TestAgentCommand, new TestAgentCommandHandler(s)),
+      register(CheckAgentUsageCommand, new CheckAgentUsageCommandHandler(s)),
+      register(ChooseAgentCommand, new ChooseAgentCommandHandler(s)),
       register(ReturnWorksheetCommand, new ReturnWorksheetCommandHandler(sheets)),
     ],
     standardBehaviors({

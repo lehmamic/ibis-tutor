@@ -256,11 +256,17 @@ _Avoid_: Stufe
 ## Agents
 
 **Agent** (`agent`):
-A program that does Ibis' work: conversations and jobs. For now only Claude (Claude Code). The parents choose model and **Aufwand** per agent in the settings (`settings.json`, `agents`).
+A program that does Ibis' work: conversations and jobs. Known are Claude (Claude Code) and Antigravity; Ibis works only with one that has an adapter (`runnable`), for now Claude. The parents choose model and **Aufwand** per agent in the settings (`settings.json`, `agents`).
 _Avoid_: model, provider
 
 **Standard-Agent** (`defaultAgent`):
-The first enabled **Agent** in the list. The order of the list is the priority.
+The first enabled **Agent** in the list that has an adapter. The order of the list is the priority.
+
+**Active agent** (`active`):
+The **Agent** Ibis works with right now: the first enabled one that has an adapter and is ready, else the **Standard-Agent**.
+
+**Agent state** (`AgentState`):
+What the setup found: `missing`, `tooOld`, `loggedOut` or `ready`. A state is not an error.
 
 **Aufwand** (`effort`):
 How much an **Agent** thinks per call: `low`, `normal` or `high`; without one each job keeps its own. The agent's adapter translates it (Claude: `normal` → `medium`).

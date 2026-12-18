@@ -14,7 +14,7 @@ test('the kid prepares feedback without a data folder: screenshot, log excerpt a
   assert.deepEqual(preview.details, [
     { key: 'app', value: '1.0.0-alpha.5' },
     { key: 'os', value: '15.2' },
-    { key: 'claude', value: '2.1.0' },
+    { key: 'claude', value: 'Claude Code 2.1.0' },
     { key: 'page', value: 'practice' },
     { key: 'channel', value: 'prerelease' },
   ]);
@@ -29,7 +29,7 @@ test('a failed screenshot or an unknown Claude Code gives a form anyway', async 
   assert.equal(preview.details.find((d) => d.key === 'claude')?.value, 'unknown');
   assert.deepEqual(
     w.logger.at('warn').map((e) => e.event),
-    ['feedback.screenshot.failed', 'feedback.claudeVersion.unknown'],
+    ['feedback.screenshot.failed', 'feedback.agentVersion.unknown'],
   );
 });
 

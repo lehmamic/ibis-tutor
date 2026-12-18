@@ -8,7 +8,7 @@ import { PassThrough } from 'node:stream';
 import { test } from 'node:test';
 
 import { useTempIbisHome } from '../../../../test/helpers/tempIbisHome.ts';
-import type { MathPython } from '../setup/tools.ts';
+import type { MathPython } from '../setup/PythonSetup.ts';
 
 await useTempIbisHome('ibis-skill-scripts-');
 const { kidFolder } = await import('../persistence/storage.ts');

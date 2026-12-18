@@ -1,8 +1,8 @@
+import type { AgentId } from '../../domain/agents/types.ts';
 import type { IAccessContext } from '../abstractions/IAccessContext.ts';
 import type { IAgentSetup } from '../abstractions/IAgentSetup.ts';
 import type { IAppLifecycle } from '../abstractions/IAppLifecycle.ts';
 import type { IAppMode } from '../abstractions/IAppMode.ts';
-import type { IClaudeSetup } from '../abstractions/IClaudeSetup.ts';
 import type { IDataFolderLocation } from '../abstractions/IDataFolderLocation.ts';
 import type { IIbisSessions } from '../abstractions/IIbisSessions.ts';
 import type { IJobs } from '../abstractions/IJobs.ts';
@@ -10,6 +10,7 @@ import type { IKidStore } from '../abstractions/IKidStore.ts';
 import type { ILogger } from '../abstractions/ILogger.ts';
 import type { IParentsLock, IParentsPassword } from '../abstractions/IParents.ts';
 import type { ISettings } from '../abstractions/ISettings.ts';
+import type { ISetup } from '../abstractions/ISetup.ts';
 import type { IUpdates } from '../abstractions/IUpdater.ts';
 import type { IWindow } from '../abstractions/IWindow.ts';
 
@@ -26,7 +27,8 @@ export type SettingsDeps = {
   ibis: IIbisSessions;
   access: IAccessContext;
   updates: IUpdates;
-  setup: IClaudeSetup;
-  agents: IAgentSetup[];
+  setup: ISetup;
+  agents: readonly IAgentSetup[];
+  runnableAgents: readonly AgentId[];
   logger: ILogger;
 };
