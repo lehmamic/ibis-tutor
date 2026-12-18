@@ -1,5 +1,7 @@
 import type { AgentDetection, AgentModelChoice, IAgentSetup } from '../../../application/abstractions/IAgentSetup.ts';
+import type { ILogger } from '../../../application/abstractions/ILogger.ts';
 import { ANTIGRAVITY_DEFAULT_MODEL, ANTIGRAVITY_MODELS } from '../../../domain/agents/antigravityModels.ts';
+import { appLogger } from '../../system/SwitchableLogger.ts';
 import { brewUpgrade } from '../brewUpgrade.ts';
 import { detectProgram, type Found } from '../detectProgram.ts';
 import { installScript } from '../installScript.ts';
@@ -8,7 +10,7 @@ import { CHECK_TIMEOUT_MS, type Programs, programs as computer } from '../progra
 import { makePrivateFolder } from '../shared/privateFolder.ts';
 import { MIN_AGY_VERSION } from './agyProgram.ts';
 import { readAccount, readModels, readUsage } from './antigravityAnswers.ts';
-import { antigravityEnv, antigravityHome } from './antigravityHome.ts';
+import { antigravityEnv, antigravityHome, markLogin } from './antigravityHome.ts';
 
 const AGY = 'agy';
 export const ANTIGRAVITY_INSTALL = {
@@ -20,13 +22,17 @@ const CALLBACK = /^https:\/\/antigravity\.google\/oauth-callback\?[\w\-./~%=&:+]
 
 const quoted = (text: string) => `'${text.replaceAll("'", `'\\''`)}'`;
 
-export type AntigravitySetupDeps = { programs?: Programs; home?: string };
+export type AntigravitySetupDeps = { programs?: Programs; home?: string; logger?: ILogger };
 
 export function antigravityAgentSetup({
   programs = computer,
   home = antigravityHome(),
+  logger = appLogger,
 }: AntigravitySetupDeps = {}): IAgentSetup {
   const env = antigravityEnv(home);
+  const typedEnv = Object.entries(env)
+    .map(([name, value]) => `${name}=${quoted(value)}`)
+    .join(' ');
   let offered: readonly AgentModelChoice[] = ANTIGRAVITY_MODELS;
 
   async function refreshModels(): Promise<void> {
@@ -56,7 +62,10 @@ export function antigravityAgentSetup({
     efforts: [],
     models: () => Promise.resolve([...offered]),
     async detect() {
-      if (programs.which(AGY)) await makePrivateFolder(home);
+      if (programs.which(AGY)) {
+        await makePrivateFolder(home);
+        markLogin(home, logger);
+      }
       return detectProgram(programs, { name: AGY, minVersion: MIN_AGY_VERSION, env }, checkLogin);
     },
     installStep: () => installScript(ANTIGRAVITY_INSTALL, programs.platform),
@@ -66,7 +75,7 @@ export function antigravityAgentSetup({
     },
     loginStep(withCode) {
       const args = withCode ? ['login', '--no-browser'] : ['login'];
-      return { command: { cmd: AGY, args, env }, typed: `HOME=${quoted(home)} agy login` };
+      return { command: { cmd: AGY, args, env }, typed: `${typedEnv} agy login` };
     },
     loginUrl: (output) => loginLink(output, (host) => host === 'accounts.google.com'),
     codeWanted: (output) => /paste the authorization code/i.test(output),

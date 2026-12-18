@@ -23,7 +23,7 @@ We will describe the setup of an agent in its `IAgentSetup`: how to detect it, i
 ## Consequences
 
 - A new agent needs an `IAgentSetup`, an `IAgent` adapter and its texts in the window; the jobs, the first start and the settings stay as they are.
-- The login of Antigravity for Ibis is meant to be separate from the user's own login; whoever uses both logs in twice. Not verified: whether both logins share one entry in the keychain of the computer, so that one could replace the other.
+- The login of Antigravity for Ibis is separate from the user's own login; whoever uses both logs in twice. They share no entry in the keychain: Ibis' `agy` stores its login only in a file in its own home (`AGY_CLI_FORCE_FILE_TOKEN_STORAGE`).
 - The login of Antigravity is not in the data folder, so backups and moves of the data folder never carry it; on a new computer the parents log in again.
 - Claude Code has no command for the quota. The app shows only the limit that the test call reports.
 - The active agent can change while the app runs: when its login ends, the next one in the settings that is ready takes over from the next job.

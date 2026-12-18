@@ -51,7 +51,7 @@ export async function fakeComputer(platform: NodeJS.Platform = 'darwin', runnabl
   const opened: string[] = [];
   const terminal: string[] = [];
   const paths: string[] = [];
-  const agyHomes: string[] = [];
+  const agyEnvs: (Record<string, string> | undefined)[] = [];
   const agyHome = path.join(dir, 'agy-home');
   const codexHome = path.join(dir, 'codex-home');
   const ok = (out: string): RunResult => ({ code: 0, out, err: '', missing: false });
@@ -69,7 +69,7 @@ export async function fakeComputer(platform: NodeJS.Platform = 'darwin', runnabl
         return ok(`${state.python[cmd]}\n/base/python\n`);
       }
       if (cmd === 'agy') {
-        agyHomes.push(env?.HOME ?? 'the home of the user');
+        agyEnvs.push(env);
         if (!state.agy) return missing;
         if (args[0] === '--version') return ok(`${state.agy.version}\n`);
         const failed = { code: 1, out: '', err: 'Error: not signed in', missing: false };
@@ -155,7 +155,7 @@ export async function fakeComputer(platform: NodeJS.Platform = 'darwin', runnabl
     venv,
     requirements,
     agyHome,
-    agyHomes,
+    agyEnvs,
     codexHome,
     last: () => views.at(-1)!,
   };

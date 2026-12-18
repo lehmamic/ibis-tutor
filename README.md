@@ -273,7 +273,7 @@ At the start, the app checks every agent at the same time:
 |---|---|---|---|
 | Version | `claude --version`, at least 2.1.38 | `agy --version`, at least 1.6.0 | `codex --version`, at least 0.179.0 |
 | Login | `claude auth status --json` | `agy login --status` | `codex login status` (exit code) |
-| Home | the user's | Ibis' own: `agents/antigravity` in the configuration folder | Ibis' own: `agents/codex` in the configuration folder |
+| Home | the user's | Ibis' own: `agents/antigravity` in the configuration folder; the login is a file in it, not an entry in the keychain | Ibis' own: `agents/codex` in the configuration folder |
 | Models | a fixed list | `agy models` | `model/list` of `codex app-server` |
 | Quota | the limit a call reports | `agy usage --json`, on «Kontingent anzeigen» and when a call fails on the quota | `account/rateLimits/read` of `codex app-server`, on «Kontingent anzeigen» and when a call fails on the quota without a reset time |
 
