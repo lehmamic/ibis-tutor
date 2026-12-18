@@ -22,6 +22,8 @@ export type LogRecord = {
 };
 
 export const MAX_FIELD_LENGTH = 300;
+export const MAX_CONTENT_LENGTH = 2000;
+export const HIDDEN_CONTENT = '[hidden]';
 export const MAX_MESSAGE_LENGTH = 500;
 export const MAX_STACK_LINES = 20;
 const MAX_EVENT_LENGTH = 80;
@@ -30,12 +32,17 @@ const cap = (text: string, max: number) => (text.length > max ? text.slice(0, ma
 
 const eventKey = (event: string) => cap(event.replace(/[^A-Za-z0-9._-]+/g, '_'), MAX_EVENT_LENGTH) || 'unnamed';
 
-function fieldsOf(fields: LogFields | undefined, redactor: LogRedactor): LogRecord['fields'] {
+// Why only at debug: the text holds what the child wrote; whoever turns debug on reads it on this computer (ADR-033).
+const contentOf = (value: unknown, level: LogLevel, redactor: LogRedactor): string =>
+  level === 'debug' && typeof value === 'string' ? cap(redactor.redact(value), MAX_CONTENT_LENGTH) : HIDDEN_CONTENT;
+
+function fieldsOf(fields: LogFields | undefined, level: LogLevel, redactor: LogRedactor): LogRecord['fields'] {
   const result: LogRecord['fields'] = {};
   for (const [name, value] of Object.entries(fields ?? {})) {
     if (value === undefined) continue;
     const key = eventKey(name);
     if (name === 'kid' && typeof value === 'string') result[key] = redactor.pseudonymOfKid(value);
+    else if (name === 'content') result[key] = contentOf(value, level, redactor);
     else if (typeof value === 'string') result[key] = cap(redactor.redact(value), MAX_FIELD_LENGTH);
     else if (typeof value === 'number') result[key] = Number.isFinite(value) ? value : String(value);
     else if (typeof value === 'boolean' || value === null) result[key] = value;
@@ -78,7 +85,7 @@ export function toLogRecord(entry: LogEntry, redactor: LogRedactor): LogRecord {
     level: entry.level,
     area: entry.area,
     event: eventKey(entry.event),
-    fields: fieldsOf(entry.fields, redactor),
+    fields: fieldsOf(entry.fields, entry.level, redactor),
   };
   if (entry.error !== undefined) record.error = errorOf(entry.error, redactor);
   return record;

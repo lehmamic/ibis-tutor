@@ -26,6 +26,8 @@ export type LogFields = {
   kid?: string;
   correlationId?: string;
   durationMs?: number;
+  // Why reserved: text of a conversation goes only here, so the log can hide it above debug and keep it on the computer.
+  content?: string;
   [field: string]: LogValue;
 };
 

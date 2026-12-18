@@ -75,6 +75,7 @@ export class ClaudeAgent implements IAgent {
   converse(job: AgentConversationJob): AgentSession {
     return this.#converse({
       kind: job.kind,
+      kidId: job.kidId,
       instructions: job.instructions,
       folder: kidFolder(job.kidId),
       access: this.#access({ readFiles: true, skills: true, skillScripts: true, appTools: job.appTools }),

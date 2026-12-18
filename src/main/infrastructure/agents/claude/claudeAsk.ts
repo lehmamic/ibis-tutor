@@ -4,7 +4,7 @@ import { AGENT_TIME_LIMIT_MS, type AgentReply, type AgentTask } from '../../../a
 import type { ILogger } from '../../../application/abstractions/ILogger.ts';
 import { whenPathReady } from '../../system/shellPath.ts';
 import type { ClaudeEffort } from './ClaudeAgentSetup.ts';
-import { accessArgs } from './claudeArgs.ts';
+import { accessArgs, scriptsGranted, withScriptsNote } from './claudeArgs.ts';
 import { type ClaudeCallOutcome, startCall } from './ClaudeCallLog.ts';
 import { eventReader, isResult } from './claudeEvents.ts';
 import {
@@ -36,6 +36,7 @@ type ResultEvent = { is_error?: unknown; result?: unknown };
 
 export async function askClaude({
   kind,
+  jobId,
   instructions,
   prompt,
   folder,
@@ -49,7 +50,7 @@ export async function askClaude({
   command = CLAUDE_COMMAND,
   logger,
 }: AskOptions): Promise<AgentReply> {
-  const call = startCall(kind, { model, effort }, logger);
+  const call = startCall({ kind, jobId, folder, access, model, effort }, logger);
   await whenPathReady();
   return new Promise((resolve) => {
     let child: ChildProcessWithoutNullStreams | null = null;
@@ -109,6 +110,8 @@ export async function askClaude({
     } catch (e) {
       return failToStart(e);
     }
+    call.sent('instructions', withScriptsNote(instructions, folder, scriptsGranted(access)));
+    call.sent('prompt', prompt);
     const running = child;
     // Why: writing to a process that never started must not crash the app.
     running.stdin.on('error', () => {});
@@ -126,6 +129,7 @@ export async function askClaude({
     running.on('close', (code) => {
       reader.end();
       const answer: ResultEvent | null = result;
+      if (answer && !settled) call.answered(String(answer.result || ''));
       if (answer && !answer.is_error && code === 0) {
         if (!settled) onEvent?.({ type: 'done', ended: true });
         return finish({ ok: true, text: String(answer.result || '') }, 'ok', code);

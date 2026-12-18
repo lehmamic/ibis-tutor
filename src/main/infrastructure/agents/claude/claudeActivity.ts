@@ -2,7 +2,7 @@ import path from 'node:path';
 
 import type { AgentActivity } from '../../../application/abstractions/IAgent.ts';
 
-type Block = {
+export type Block = {
   type?: unknown;
   id?: unknown;
   name?: unknown;
@@ -11,16 +11,19 @@ type Block = {
   is_error?: unknown;
 };
 
-const blocksOf = (event: Record<string, unknown>): Block[] => {
+export const blocksOf = (event: Record<string, unknown>): Block[] => {
   const message = event.message;
   const content = message && typeof message === 'object' ? (message as { content?: unknown }).content : undefined;
   return Array.isArray(content) ? content.filter((b): b is Block => !!b && typeof b === 'object') : [];
 };
 
-const field = (input: unknown, key: string): string | undefined => {
+export const field = (input: unknown, key: string): string | undefined => {
   const value = input && typeof input === 'object' ? (input as Record<string, unknown>)[key] : undefined;
   return typeof value === 'string' ? value : undefined;
 };
+
+export const skillOf = (input: unknown): string | undefined =>
+  field(input, 'skill') ?? field(input, 'command') ?? field(input, 'name');
 
 const startsText = (event: Record<string, unknown>): boolean => {
   const inner = event.event;
@@ -58,7 +61,7 @@ function toolUse(block: Block, reads: Map<string, string>, onActivity: (activity
   } else if (block.name === DRAW_TOOL) {
     onActivity({ type: 'drawing' });
   } else if (block.name === 'Skill') {
-    const name = field(block.input, 'skill') ?? field(block.input, 'command') ?? field(block.input, 'name');
+    const name = skillOf(block.input);
     if (name) onActivity({ type: 'skill', name });
   }
 }

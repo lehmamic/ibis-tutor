@@ -61,7 +61,8 @@ export const LESSON_TIME_MS = 10 * 60_000;
 export const UNREADABLE_RESULT = 'Claude hat kein lesbares Ergebnis geliefert.';
 export const UNREADABLE_PHOTO = 'Claude konnte das Foto nicht lesen.';
 
-export const listen = (listener: JobListener): Pick<AgentTask, 'signal' | 'onEvent'> => ({
+export const listen = (listener: JobListener): Pick<AgentTask, 'jobId' | 'signal' | 'onEvent'> => ({
+  jobId: listener.jobId,
   signal: listener.signal,
   onEvent: (event) => {
     if (event.type === 'activity') void listener.record(event.activity);

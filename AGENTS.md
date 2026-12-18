@@ -73,7 +73,7 @@ For every Markdown document an agent writes or changes here.
 
 - Log only through `ILogger` (`debug|info|warn|error`, area, event key, plain fields). No `console.*` in `src/main`.
 - A swallowed error logs a `warn` or has a `// Why silent:` comment.
-- Never log the child's content, names or raw kid ids.
+- Never log the child's content, names or raw kid ids. The only exception is the field `content` at debug level (ADR-033).
 - Details: [`docs/architecture.md`](docs/architecture.md#logging).
 
 ## UI

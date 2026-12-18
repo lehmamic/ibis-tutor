@@ -170,6 +170,7 @@ async function workerWith(over: {
 test('a job reports its steps in order, ends with a note and logs the time of each step', async () => {
   const w = await workerWith({
     makeExercises: async (listener) => {
+      assert.equal(listener.jobId, 'job-5');
       void listener.record({ type: 'skill', name: 'material' });
       void listener.record({ type: 'answer' });
       return { tasks: [] };

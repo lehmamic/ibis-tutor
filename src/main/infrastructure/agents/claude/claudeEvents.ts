@@ -5,10 +5,10 @@ type StreamEvent = Record<string, unknown>;
 
 const LIMIT_LEVELS: Record<string, 'warning' | 'exhausted'> = { allowed_warning: 'warning', rejected: 'exhausted' };
 
-const objectOf = (value: unknown): Record<string, unknown> | undefined =>
+export const objectOf = (value: unknown): Record<string, unknown> | undefined =>
   value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
 
-const numberOf = (value: unknown): number | undefined =>
+export const numberOf = (value: unknown): number | undefined =>
   typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 
 const SECONDS_TO_MS = 1000;
@@ -36,7 +36,7 @@ function usageOfResult(event: StreamEvent): AgentEvent {
   };
 }
 
-function textOf(event: StreamEvent): string {
+export function textOf(event: StreamEvent): string {
   const content = objectOf(event.message)?.content;
   if (!Array.isArray(content)) return '';
   return content

@@ -4,7 +4,13 @@ import type { ILogFiles, StoredLogEntry } from '../../application/abstractions/I
 import type { LogRecord } from './logEntry.ts';
 import { excerptOfKeys, excerptOfRecords } from './logExcerpt.ts';
 import { logFilesOldestFirst } from './logFiles.ts';
-import { parsedRecords, withKeys } from './logRecords.ts';
+import { lineHasContent, parsedRecords, withKeys } from './logRecords.ts';
+
+const withoutContent = (text: string): string =>
+  text
+    .split('\n')
+    .filter((line) => !lineHasContent(line))
+    .join('\n');
 
 type ParsedFile = { size: number; mtimeMs: number; records: LogRecord[] };
 
@@ -21,7 +27,7 @@ export class FileLogFiles implements ILogFiles {
   }
 
   async exportTo(file: string): Promise<void> {
-    await fs.writeFile(file, await this.#allText());
+    await fs.writeFile(file, withoutContent(await this.#allText()));
   }
 
   async excerpt(now: Date): Promise<string> {
