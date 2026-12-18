@@ -38,6 +38,7 @@ export type RoundSource = {
   today: string;
   known?: ReadonlySet<string>;
   unfit?: ReadonlySet<string>;
+  withheld?: ReadonlySet<string>;
   ratings?: Readonly<Record<string, SelfRating>>;
   blocks?: ReadonlyMap<string, { active: readonly StumblingBlock[] }>;
 };
@@ -127,7 +128,7 @@ function maintainedAlone(source: RoundSource, request: RoundRequest, phases: rea
   return phases.length === 1 && phases[0].phase === 'maintain';
 }
 
-type PoolSource = Pick<RoundSource, 'topics' | 'content'>;
+type PoolSource = Pick<RoundSource, 'topics' | 'content' | 'withheld'>;
 type PoolRequest = Omit<RoundRequest, 'count' | 'recent' | 'topicAlone'>;
 
 export function roundHolds(source: PoolSource, request: PoolRequest): number {
@@ -150,15 +151,16 @@ function roundKind(source: PoolSource, request: PoolRequest): RoundKind {
   return roundKindOf({ tasks: tasks.length, words: words.length });
 }
 
-function roundPool({ topics, content }: PoolSource, request: PoolRequest): LearningContent {
+// Why withheld here: a task of the kid's open homework would show its solution after the answer.
+function roundPool({ topics, content, withheld }: PoolSource, request: PoolRequest): LearningContent {
   const { subjectId, scope = WHOLE_SUBJECT, step } = request;
   const only = request.only ?? (step?.kind === 'flashcards' ? 'word' : undefined);
   const subjects = request.forPaper
     ? listeningIn(content.subjects, { listening: false })
     : listeningIn(content.subjects, scope);
   const words = only === 'task' ? [] : scopeItems(topics, subjectId, scope, content.words, 'word');
-  const tasks =
-    only === 'word' ? [] : scopeItems(topics, subjectId, scope, audibleTasks(content.tasks, subjects), 'task');
+  const open = withheld?.size ? content.tasks.filter((t) => !withheld.has(t.id)) : content.tasks;
+  const tasks = only === 'word' ? [] : scopeItems(topics, subjectId, scope, audibleTasks(open, subjects), 'task');
   return { tasks, words, subjects };
 }
 

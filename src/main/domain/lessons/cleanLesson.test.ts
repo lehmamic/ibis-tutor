@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { repeatsHomework } from '../material/homework.ts';
 import {
   choicesBalanced,
   cleanBlock,
@@ -160,4 +161,30 @@ test('a wholly foreign block keeps its language, a German or unknown one gets no
   assert.equal((cleanBlock({ ...example, lang: 'fr-FR' }, ctx) as { lang?: string }).lang, 'fr-FR');
   const word = { ...question, kind: 'word', solutions: ['la mère'], answerLang: 'fr-FR' };
   assert.equal((cleanBlock(word, ctx) as { answerLang?: string }).answerLang, 'fr-FR');
+});
+
+test('an example and a question of the homework are dropped, everything else stays', () => {
+  const homework: LessonContext = { ...math, isHomework: (q) => JSON.stringify(q).match(/3 \+ 4|1\/2/) !== null };
+  assert.equal(cleanBlock(question, homework), null);
+  assert.equal(cleanBlock(example, homework), null);
+  assert.ok(cleanBlock(text, homework));
+  assert.ok(cleanBlock(question, math));
+});
+
+test('a text, rule, caption, example step or explanation with the solved homework is dropped', () => {
+  const open: LessonContext = { ...math, isHomework: (q) => repeatsHomework(q, ['3.4 + 2.75 =']) };
+  const solved = 'Zum Beispiel 3.4 + 2.75 = 6.15.';
+  const picture = { type: 'picture', template, values: { v: 12 }, caption: 'Eine Strecke.', source };
+  for (const block of [text, { ...text, type: 'rule' }, picture, example, question]) assert.ok(cleanBlock(block, open));
+  for (const block of [
+    { ...text, text: solved },
+    { ...text, type: 'rule', text: solved },
+    { ...picture, caption: solved },
+    { ...example, steps: [solved] },
+    { ...example, problem: '3.4 + 2.75 = 6.15' },
+    { ...question, explain: solved },
+  ]) {
+    assert.ok(cleanBlock(block, math), JSON.stringify(block));
+    assert.equal(cleanBlock(block, open), null, JSON.stringify(block));
+  }
 });

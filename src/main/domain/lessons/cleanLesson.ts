@@ -3,6 +3,7 @@ import { cleanTask } from '../content/variant.ts';
 import { KidError } from '../KidError.ts';
 import { isForeign, languageTag } from '../languages/languageTag.ts';
 import type { LanguageTag } from '../languages/types.ts';
+import type { AskedQuestion } from '../material/homework.ts';
 import { checkNumber, simplify } from '../practice/checkAnswer.ts';
 import { modelScene } from '../representations/modelScene.ts';
 import { cleanTemplate } from '../representations/template.ts';
@@ -24,6 +25,7 @@ export type LessonContext = {
   sources: readonly { materialId: string; label: string }[];
   glossary: readonly string[];
   lessons: readonly string[];
+  isHomework?: (question: AskedQuestion) => boolean;
 };
 
 export const LESSON_LIMITS = {
@@ -93,11 +95,15 @@ export function choicesBalanced(choices: readonly string[]): boolean {
   return longest <= shortest * CHOICE_FACTOR || longest - shortest <= CHOICE_SLACK;
 }
 
+const repeatsAny = (ctx: LessonContext, texts: readonly string[]): boolean =>
+  texts.some((text) => !!ctx.isHomework?.(text));
+
 function cleanQuestion(raw: Raw, source: LessonSource, ctx: LessonContext): QuestionBlock | null {
   if (!QUESTION_KINDS.includes(raw.kind as QuestionKind)) return null;
   const task = cleanTask({ ...raw, representation: undefined });
   if (!task || task.kind === 'representation' || !task.question.length) return null;
   if (task.question.some((p) => MARKUP.test(typeof p === 'string' ? p : p.big))) return null;
+  if (ctx.isHomework?.(task.question) || repeatsAny(ctx, [task.explain ?? ''])) return null;
   const choices = task.choices ?? [];
   if (task.kind === 'choice' && (choices.length < 2 || !choicesBalanced(choices))) return null;
   const check = task.check;
@@ -127,15 +133,15 @@ function cleanExample(raw: Raw, source: LessonSource, ctx: LessonContext): Examp
     .slice(0, LESSON_LIMITS.steps)
     .map((s) => lessonText(s, LESSON_LIMITS.step))
     .filter(Boolean);
-  if (!problem || !result || !steps.length) return null;
+  if (!problem || !result || !steps.length || repeatsAny(ctx, [problem, ...steps, result])) return null;
   const check = cleanCheck(raw.check);
   if (ctx.math && !checkFits(check?.result, result)) return null;
   return { type: 'example', problem, ...langOf(raw), steps, result, ...(check ? { check } : {}), source };
 }
 
-function cleanPicture(raw: Raw, source: LessonSource): PictureBlock | null {
+function cleanPicture(raw: Raw, source: LessonSource, ctx: LessonContext): PictureBlock | null {
   const caption = lessonText(raw.caption, LESSON_LIMITS.short);
-  if (!caption) return null;
+  if (!caption || repeatsAny(ctx, [caption])) return null;
   try {
     modelScene(raw.template, raw.values);
     return {
@@ -170,12 +176,12 @@ export function cleanBlock(x: unknown, ctx: LessonContext): LessonBlock | null {
     case 'text':
     case 'rule': {
       const text = lessonText(raw.text, LESSON_LIMITS.text);
-      return text ? { type: raw.type, text, ...langOf(raw), source } : null;
+      return text && !repeatsAny(ctx, [text]) ? { type: raw.type, text, ...langOf(raw), source } : null;
     }
     case 'example':
       return cleanExample(raw, source, ctx);
     case 'picture':
-      return cleanPicture(raw, source);
+      return cleanPicture(raw, source, ctx);
     case 'question':
       return cleanQuestion(raw, source, ctx);
     default:

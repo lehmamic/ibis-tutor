@@ -5,6 +5,7 @@ import { daysBetween } from '../../shared/contracts/dates.ts';
 import type { IAgent } from '../application/abstractions/IAgent.ts';
 import type { IAppLifecycle } from '../application/abstractions/IAppLifecycle.ts';
 import type { Actor } from '../application/abstractions/ICurrentActor.ts';
+import type { IDomainEventHandler } from '../application/abstractions/IDomainEventHandler.ts';
 import type { IFeedbackDesk } from '../application/abstractions/IFeedback.ts';
 import type { IFigureImages } from '../application/abstractions/IFigureImages.ts';
 import type { IFileOpener, IPdfPrinter } from '../application/abstractions/IFiles.ts';
@@ -81,6 +82,10 @@ import { DecideJobCommand, DecideJobCommandHandler } from '../application/jobs/c
 import { FailJobCommand, FailJobCommandHandler } from '../application/jobs/commands/FailJob.ts';
 import { FinishCheckJobCommand, FinishCheckJobCommandHandler } from '../application/jobs/commands/FinishCheckJob.ts';
 import {
+  RecordHomeworkReadingCommand,
+  RecordHomeworkReadingCommandHandler,
+} from '../application/jobs/commands/RecordHomeworkReading.ts';
+import {
   RecordJobProgressCommand,
   RecordJobProgressCommandHandler,
 } from '../application/jobs/commands/RecordJobProgress.ts';
@@ -151,6 +156,10 @@ import {
   ReportRepresentationMismatchCommandHandler,
 } from '../application/material/commands/ReportRepresentationMismatch.ts';
 import {
+  UploadHomeworkCommand,
+  UploadHomeworkCommandHandler,
+} from '../application/material/commands/UploadHomework.ts';
+import {
   UploadMaterialCommand,
   UploadMaterialCommandHandler,
 } from '../application/material/commands/UploadMaterial.ts';
@@ -158,6 +167,7 @@ import {
   WithdrawMaterialCommand,
   WithdrawMaterialCommandHandler,
 } from '../application/material/commands/WithdrawMaterial.ts';
+import { MakeExercisesFromHomework } from '../application/material/eventHandlers/MakeExercisesFromHomework.ts';
 import type { MaterialDeps } from '../application/material/MaterialDeps.ts';
 import {
   GetMaterialOverviewQuery,
@@ -167,6 +177,7 @@ import {
   GetMaterialPreviewQuery,
   GetMaterialPreviewQueryHandler,
 } from '../application/material/queries/GetMaterialPreview.ts';
+import { GetPhotoReadingQuery, GetPhotoReadingQueryHandler } from '../application/material/queries/GetPhotoReading.ts';
 import { ListInboxQuery, ListInboxQueryHandler } from '../application/material/queries/ListInbox.ts';
 import { ListMaterialQuery, ListMaterialQueryHandler } from '../application/material/queries/ListMaterial.ts';
 import { LogInCommand, LogInCommandHandler } from '../application/parents/commands/LogIn.ts';
@@ -361,6 +372,9 @@ import { AntigravityAgent } from '../infrastructure/agents/antigravity/Antigravi
 import { antigravityAgentSetup } from '../infrastructure/agents/antigravity/AntigravityAgentSetup.ts';
 import { ClaudeAgent } from '../infrastructure/agents/claude/ClaudeAgent.ts';
 import { claudeAgentSetup } from '../infrastructure/agents/claude/ClaudeAgentSetup.ts';
+import { CodexAgent } from '../infrastructure/agents/codex/CodexAgent.ts';
+import { codexAgentSetup } from '../infrastructure/agents/codex/CodexAgentSetup.ts';
+import { codexSandboxFor } from '../infrastructure/agents/codex/codexSandbox.ts';
 import { type Programs, programs as computer } from '../infrastructure/agents/programs.ts';
 import { AgentLimits } from '../infrastructure/agents/roster/AgentLimits.ts';
 import { AgentRoster } from '../infrastructure/agents/roster/AgentRoster.ts';
@@ -527,12 +541,14 @@ const skillScripts = new SandboxSkillScripts({
 });
 
 const allowsScripts = () => skillScripts.available();
-// Why Antigravity only with its sandbox: outside of it the agent could read and write every file of the user (ADR-034).
+// Why Antigravity and Codex only with their sandbox: outside of it an agent could read and write every file of the
+// user (ADR-034, ADR-037).
 const agentAdapters: Partial<Record<AgentId, IAgent>> = {
   claude: withForcedLimit('claude', new ClaudeAgent({ skillScripts: allowsScripts })),
   ...(sandboxFor()
     ? { antigravity: withForcedLimit('antigravity', new AntigravityAgent({ skillScripts: allowsScripts })) }
     : {}),
+  ...(codexSandboxFor() ? { codex: withForcedLimit('codex', new CodexAgent({ skillScripts: allowsScripts })) } : {}),
 };
 const runnableAgents = Object.keys(agentAdapters) as AgentId[];
 const agentLimits = new AgentLimits();
@@ -597,7 +613,11 @@ const setupPrograms: Programs = {
   run: (cmd, args, timeoutMs, env) => pluggedPrograms.run(cmd, args, timeoutMs, env),
   which: (name) => pluggedPrograms.which(name),
 };
-const agentSetups = [claudeAgentSetup(process.env, setupPrograms), antigravityAgentSetup({ programs: setupPrograms })];
+const agentSetups = [
+  claudeAgentSetup(process.env, setupPrograms),
+  antigravityAgentSetup({ programs: setupPrograms }),
+  codexAgentSetup({ programs: setupPrograms }),
+];
 const updates: IUpdates = { current: () => updater };
 
 export const ibisTools = toolsFor(mediatorFor('ibis'));
@@ -971,6 +991,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       new GoalsFollowTopicMerge(goals),
       new StartQueuedJob(worker, screen),
       ...lessonEventHandlers(lessonDeps),
+      new MakeExercisesFromHomework(materialDeps) as IDomainEventHandler,
       new RecordFollowsMissionChange(records),
     ],
     access,
@@ -1019,6 +1040,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(RecordJobProgressCommand, new RecordJobProgressCommandHandler(jobDeps)),
       register(FinishCheckJobCommand, new FinishCheckJobCommandHandler(jobDeps)),
       register(RetryJobCommand, new RetryJobCommandHandler(jobDeps)),
+      register(RecordHomeworkReadingCommand, new RecordHomeworkReadingCommandHandler(jobDeps)),
       register(GetMaterialPromptQuery, new GetMaterialPromptQueryHandler(jobDeps)),
       register(GetExercisesPromptQuery, new GetExercisesPromptQueryHandler(jobDeps)),
       register(ListOpenJobsQuery, new ListOpenJobsQueryHandler(jobDeps)),
@@ -1084,6 +1106,8 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(AddMaterialTextCommand, new AddMaterialTextCommandHandler(materialDeps)),
       register(CorrectMaterialCommand, new CorrectMaterialCommandHandler(materialDeps)),
       register(MakeExercisesCommand, new MakeExercisesCommandHandler(materialDeps)),
+      register(UploadHomeworkCommand, new UploadHomeworkCommandHandler(materialDeps)),
+      register(GetPhotoReadingQuery, new GetPhotoReadingQueryHandler(materialDeps)),
       register(UploadMaterialCommand, new UploadMaterialCommandHandler(materialDeps)),
       register(WithdrawMaterialCommand, new WithdrawMaterialCommandHandler(materialDeps)),
       register(RemoveMaterialFileCommand, new RemoveMaterialFileCommandHandler(materialDeps)),

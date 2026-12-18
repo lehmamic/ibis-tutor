@@ -41,6 +41,24 @@ export interface MaterialRead extends DomainEvent {
   adults: boolean;
 }
 
+export interface HomeworkRead extends DomainEvent {
+  type: 'HomeworkRead';
+  jobId: string;
+  title: string;
+  tasks: number;
+  unsure: number;
+  ask?: string;
+}
+
+export interface HomeworkApproved extends DomainEvent {
+  type: 'HomeworkApproved';
+  jobId: string;
+  title: string;
+  subject: string;
+  topicId?: string;
+  by: 'parents' | 'learner';
+}
+
 export interface JobQueued extends DomainEvent {
   type: 'JobQueued';
   jobId: string;
@@ -79,6 +97,8 @@ export type MaterialEvent =
   | MaterialApproved
   | MaterialNotForGoal
   | MaterialRead
+  | HomeworkRead
+  | HomeworkApproved
   | SourcesFound
   | SourceApproved
   | SourceRejected;

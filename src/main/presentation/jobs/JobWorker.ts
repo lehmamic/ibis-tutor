@@ -6,6 +6,7 @@ import { type Mediator, messageFor } from '../../application/abstractions/Mediat
 import { ApproveJobCommand } from '../../application/jobs/commands/ApproveJob.ts';
 import { FailJobCommand } from '../../application/jobs/commands/FailJob.ts';
 import { FinishCheckJobCommand } from '../../application/jobs/commands/FinishCheckJob.ts';
+import { RecordHomeworkReadingCommand } from '../../application/jobs/commands/RecordHomeworkReading.ts';
 import { RecordJobProgressCommand } from '../../application/jobs/commands/RecordJobProgress.ts';
 import { RecordJobResultCommand } from '../../application/jobs/commands/RecordJobResult.ts';
 import { StartJobRunCommand } from '../../application/jobs/commands/StartJobRun.ts';
@@ -52,7 +53,8 @@ type Outcome =
   | { checked: boolean }
   | { finds: AgentData }
   | { lesson: AgentData }
-  | { reference: AgentData };
+  | { reference: AgentData }
+  | { homework: AgentData };
 
 type Ending = JobEnd['outcome'] | null;
 
@@ -219,9 +221,10 @@ export class JobWorker implements IJobs {
         const prompt = await mediator.send(GetReferencePromptQuery, ids);
         return { reference: await work.writeReference(kidId, job, prompt, running.listener) };
       }
-      if (job.kind === 'material') {
+      if (job.kind === 'material' || job.kind === 'photo-reading') {
         const material = await mediator.send(GetMaterialPromptQuery, ids);
-        return await work.readMaterial(kidId, job, material, running.listener);
+        const read = await work.readMaterial(kidId, job, material, running.listener);
+        return job.kind === 'photo-reading' ? { homework: read.answer } : read;
       }
       if (job.kind === 'representation') {
         const revision = await mediator.send(GetRevisionPromptQuery, ids);
@@ -253,7 +256,9 @@ export class JobWorker implements IJobs {
           ? await mediator.send(RecordLessonDraftCommand, { ...ids, answer: outcome.lesson })
           : 'reference' in outcome
             ? await mediator.send(RecordReferenceDraftCommand, { ...ids, answer: outcome.reference })
-            : await mediator.send(RecordJobResultCommand, { ...ids, ...outcome });
+            : 'homework' in outcome
+              ? await mediator.send(RecordHomeworkReadingCommand, { ...ids, answer: outcome.homework })
+              : await mediator.send(RecordJobResultCommand, { ...ids, ...outcome });
     } catch (e) {
       if (!(e instanceof KidError))
         this.deps.logger.error('jobs', 'job.result.notSaved', { kid: kidId, correlationId: job.id }, e);

@@ -6,6 +6,7 @@ import { SUBJECT_NAME_NEEDED } from '../subjects/SubjectList.ts';
 import { cleanName, DEFAULT_TOPIC, NAME_NEEDED, sameName, TOPIC_GONE } from '../topics/Topic.ts';
 import type { NewTopic, TopicBook } from '../topics/TopicBook.ts';
 import type { MaterialCorrected } from './events.ts';
+import { isHomework } from './homework.ts';
 import type { MaterialJob } from './MaterialJob.ts';
 import type { Job, MaterialEntry as MaterialView, MaterialFile } from './types.ts';
 
@@ -246,4 +247,5 @@ export const materialView = (e: MaterialFile, job: Job | undefined): MaterialVie
   status: job?.status ?? 'failed',
   words: job?.result?.words.length ?? 0,
   tasks: job?.result?.tasks.length ?? 0,
+  ...(job && isHomework(job) ? { homework: true as const } : {}),
 });

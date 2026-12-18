@@ -154,3 +154,13 @@ test('prior knowledge and a «kann ich» without answers come later, but still c
   assert.ok(ids.indexOf('w-b') > ids.indexOf('t-hard'), ids.join());
   assert.equal(ids.length, 6);
 });
+
+test('withheld tasks are in no round and do not count', () => {
+  const withheld = { ...source(), withheld: new Set(['t-easy']) };
+  const request = { subjectId: 'fr', only: 'task' as const, count: 10 };
+  assert.deepEqual(
+    nextRound(withheld, request).items.map((item) => item.id),
+    ['t-hard', 't-other'],
+  );
+  assert.equal(roundHolds(withheld, request), roundHolds(source(), request) - 1);
+});

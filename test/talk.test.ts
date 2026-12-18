@@ -715,6 +715,27 @@ test('talk tools: material text goes to a job, an unsure worksheet item needs a 
   assert.match(unsure.text, /Unknown or unchecked worksheet: ws-none/);
 });
 
+test('talk tools: a homework photo is read without solutions, and refused when there is none', async () => {
+  const none = await call('get_photo_reading');
+  assert.equal(none.error, true);
+  assert.match(none.text, /no homework photo/);
+  await storage.writeJson(path.join(storage.kidFolder(KID), 'inbox', 'job-hw.json'), {
+    id: 'job-hw',
+    kind: 'photo-reading',
+    file: '',
+    subjectId: '',
+    subject: '',
+    title: 'Blatt 3',
+    status: 'waiting',
+    created: new Date().toISOString(),
+    homework: { ask: 'Nummer 1', reading: { tasks: [{ n: '1', question: '3 + 4 =', reading: 'clear' }] } },
+  });
+  const read = await call('get_photo_reading');
+  assert.equal(read.error, false, read.text);
+  assert.deepEqual(read.json().tasks, [{ n: '1', question: '3 + 4 =', reading: 'clear' }]);
+  await fs.rm(path.join(storage.kidFolder(KID), 'inbox', 'job-hw.json'));
+});
+
 test('talk tools: a search for sources goes to a background job; an unknown subject is refused', async () => {
   const sent = await call('request_source_search', { subjectId: 'fr', gap: 'Wie man die Uhrzeit sagt' });
   assert.equal(sent.error, false, sent.text);

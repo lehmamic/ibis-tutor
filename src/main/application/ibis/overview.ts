@@ -1,3 +1,5 @@
+import { isOpenHomework, usableReading } from '../../domain/material/homework.ts';
+import type { Job } from '../../domain/material/types.ts';
 import { liveTopics } from '../../domain/topics/scope.ts';
 import { canonical } from '../../domain/topics/Topic.ts';
 import type { TopicProps } from '../../domain/topics/types.ts';
@@ -6,6 +8,7 @@ import type { WorksheetRecord } from '../../domain/worksheets/types.ts';
 import type { IbisEvent } from '../abstractions/IIbisEvents.ts';
 import { planOverview } from '../goals/planOverview.ts';
 import { readinessBrief, readinessOf } from '../goals/readiness.ts';
+import { homeworkSince } from '../methods/homeworkNow.ts';
 import { learningSummary } from '../methods/learningSummary.ts';
 import { loadTopicBlocks, subjectBlocks } from '../methods/topicBlocks.ts';
 import { scopeText } from '../topics/scopeText.ts';
@@ -29,12 +32,18 @@ const sheetBrief = (topics: readonly TopicProps[], tasks: readonly TaskRef[], w:
   topicId: sheetTopic(topics, w, tasks)?.id,
 });
 
+const homeworkPhotos = (jobs: readonly Job[], since: string) =>
+  jobs
+    .filter((j) => isOpenHomework(j, since) && usableReading(j))
+    .map((j) => ({ jobId: j.id, title: j.title, date: j.created.slice(0, 10) }));
+
 export async function talkOverview(
   deps: IbisDeps,
   kidId: string,
   page: string,
 ): Promise<{ overview: object; events: IbisEvent[] }> {
-  const [profile, subjects, sessions, journal, events, sheets, book, goalBook, content, plan, briefs, lessons] =
+  const today = deps.clock.today();
+  const [profile, subjects, sessions, journal, events, sheets, book, goalBook, content, plan, briefs, lessons, jobs] =
     await Promise.all([
       deps.profiles.read(kidId),
       deps.subjects.read(kidId),
@@ -48,6 +57,7 @@ export async function talkOverview(
       planOverview(deps, kidId),
       missionBriefs(deps.workspace, kidId),
       deps.lessons.read(kidId),
+      deps.jobs.readAll(kidId),
     ]);
   const topics = book.list();
   const [blocks, readiness] = await Promise.all([
@@ -62,7 +72,7 @@ export async function talkOverview(
   const printed = sheetContent(content);
   const goals = goalBook.goals.map((g) => g.state);
   const kid = profile.state;
-  const source = { methods: deps.methods, topics, states: content.states, today: deps.clock.today() };
+  const source = { methods: deps.methods, topics, states: content.states, today };
   const own = <T extends { topicId?: string }>(list: readonly T[], topicId: string) =>
     list.filter((x) => canonical(topics, x.topicId)?.id === topicId);
   const lessonOf = (t: TopicProps) => {
@@ -104,6 +114,7 @@ export async function talkOverview(
       return ready ? { ...g, readiness: readinessBrief(ready) } : g;
     }),
     openWorksheets: sheets.filter((w) => w.status !== 'checked').map((w) => sheetBrief(topics, printed, w)),
+    homeworkPhotos: homeworkPhotos(jobs, homeworkSince(today)),
     lastSessions: sessions.map((s) => ({
       date: s.date.slice(0, 10),
       subject: s.subject,

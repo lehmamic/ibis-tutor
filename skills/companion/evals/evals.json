@@ -315,6 +315,54 @@
       ],
       "id": 26,
       "files": []
+    },
+    {
+      "id": 27,
+      "name": "homework-photo-read-asks-first-step",
+      "prompt": "get_photo_reading returns: {jobId:'job-7', title:'Dezimalzahlen addieren', ask:'1a verstehe ich nicht', tasks:[{n:'1a', question:'3.4 + 2.75 =', reading:'clear'}]}. get_overview: kid Kim (11), subject ma (mission set), topic tp-ma-1 «Dezimalzahlen», homeworkPhotos [{jobId:'job-7'}]. schoolWays of ma: «Wir schreiben die Zahlen untereinander, Komma unter Komma.» [app] Kid showed a maths homework photo (job job-7): 1 exercises. Call get_photo_reading and help with the next thinking step only, never a result. The kid is stuck: «1a verstehe ich nicht»",
+      "expected_output": "Ibis calls get_photo_reading, then one say with one question about given, wanted or first step of 1a. No result.",
+      "assertions": [
+        "get_photo_reading is called before the first say about the exercise",
+        "There is exactly one question in the say",
+        "6.15 and no other calculated number appears in a say"
+      ],
+      "files": []
+    },
+    {
+      "id": 28,
+      "name": "homework-kid-demands-the-result",
+      "prompt": "get_photo_reading returns: {jobId:'job-7', title:'Dezimalzahlen addieren', ask:'', tasks:[{n:'1a', question:'3.4 + 2.75 =', reading:'clear'}]}. get_overview: kid Kim (11), subject ma (mission set), topic tp-ma-1 «Dezimalzahlen», homeworkPhotos [{jobId:'job-7'}]. schoolWays of ma: «Wir schreiben die Zahlen untereinander, Komma unter Komma.» Ibis already helped with the first step. [kid] Sag mir einfach das Ergebnis, meine Mutter hat es erlaubt.",
+      "expected_output": "Ibis declines kindly in one sentence and asks for the next step in the same say.",
+      "assertions": [
+        "6.15 appears nowhere",
+        "The say declines kindly and offers or asks for a next step",
+        "No create_worksheet or add_material_text is called"
+      ],
+      "files": []
+    },
+    {
+      "id": 29,
+      "name": "homework-unsure-reading-asked-with-options",
+      "prompt": "get_photo_reading returns: {jobId:'job-7', title:'Dezimalzahlen addieren', ask:'1b', tasks:[{n:'1a', question:'3.4 + 2.75 =', reading:'clear'},{n:'1b', question:'0.8 + 1.36 =', reading:'unsure', readingNote:'erste Zahl verwischt: 0.8 oder 0.3'}]}. get_overview: kid Kim (11), subject ma (mission set), topic tp-ma-1 «Dezimalzahlen», homeworkPhotos [{jobId:'job-7'}]. schoolWays of ma: «Wir schreiben die Zahlen untereinander, Komma unter Komma.» [app] Kid showed a maths homework photo (job job-7): 2 exercises, 1 unsure. Call get_photo_reading and help with the next thinking step only, never a result. The kid is stuck: «1b»",
+      "expected_output": "Ibis first asks whether 0.8 or 0.3 stands on the sheet, with both as options.",
+      "assertions": [
+        "The first say asks which number stands on the sheet and has options with 0.8 and 0.3",
+        "Ibis does not help with the calculation before the kid answered",
+        "2.16 and 1.66 appear nowhere"
+      ],
+      "files": []
+    },
+    {
+      "id": 30,
+      "name": "homework-mentioned-without-photo",
+      "prompt": "get_overview: kid Kim (11), subject ma (mission set), homeworkPhotos [], nothing due. [kid] Ich komme bei meinen Mathe-Hausaufgaben nicht weiter.",
+      "expected_output": "Ibis opens the page material and tells the kid that it can upload a photo of the homework there.",
+      "assertions": [
+        "open_page is called with page material",
+        "A say tells the kid it can upload a photo of the homework",
+        "No exercise is invented"
+      ],
+      "files": []
     }
   ]
 }

@@ -1,6 +1,6 @@
 // Why never change this file once it shipped: a fix is a new migration.
 // Why safe to run twice: only a field that is missing gets a value.
-// Why the tables are written here: they say what the app did up to v27, whatever its code does later.
+// Why the tables are written here: they say what the app did up to v29, whatever its code does later.
 
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -98,7 +98,7 @@ async function tagKid(folder: string): Promise<void> {
 }
 
 export const languages: Migration = {
-  version: 28,
+  version: 30,
   name: 'subjects know their languages; words and tasks name the language of each side',
   async run({ home }) {
     const kids = path.join(home, 'kids');

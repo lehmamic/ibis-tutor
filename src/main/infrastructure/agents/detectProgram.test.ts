@@ -8,6 +8,7 @@ import { setImmediate } from 'node:timers/promises';
 import { findOnPath } from '../setup/findOnPath.ts';
 import { antigravityAgentSetup } from './antigravity/AntigravityAgentSetup.ts';
 import { claudeAgentSetup } from './claude/ClaudeAgentSetup.ts';
+import { codexAgentSetup } from './codex/CodexAgentSetup.ts';
 import { type Programs, programs as computer, type RunResult } from './programs.ts';
 
 type Fake = { version?: string; status?: string; exit?: number };
@@ -21,7 +22,7 @@ case "$1" in
 esac
 `;
 
-async function computerWith(name: 'claude' | 'agy', fake: Fake | null) {
+async function computerWith(name: 'claude' | 'agy' | 'codex', fake: Fake | null) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'ibis-agents-'));
   const bin = path.join(dir, 'bin');
   const home = path.join(dir, 'own-home');
@@ -47,6 +48,23 @@ const detectAgy = async (fake: Fake | null) => {
   const { programs, home, file, calls } = await computerWith('agy', fake);
   const setup = antigravityAgentSetup({ programs, home });
   return { found: await setup.detect(), setup, home, file, calls };
+};
+
+const CODEX_ANSWERS: Record<string, Record<string, unknown>> = {
+  'account/read': { account: { type: 'chatgpt', email: 'eltern@example.com' } },
+  'model/list': { data: [{ model: 'gpt-7', displayName: 'GPT 7', hidden: false }] },
+  'account/rateLimits/read': { rateLimits: { primary: { usedPercent: 25, windowDurationMins: 300 } } },
+};
+const detectCodex = async (fake: Fake | null) => {
+  const { programs, home, file, calls } = await computerWith('codex', fake);
+  const asked: string[] = [];
+  const query = async (program: string, loginHome: string, method: string) => {
+    assert.deepEqual([program, loginHome], [file, home]);
+    asked.push(method);
+    return CODEX_ANSWERS[method];
+  };
+  const setup = codexAgentSetup({ programs, home, query });
+  return { found: await setup.detect(), setup, home, file, calls, asked };
 };
 
 test('Claude Code: missing, too old, logged out, ready', async () => {
@@ -77,6 +95,38 @@ test('Antigravity: missing, too old, logged out, ready', async () => {
     account: 'eltern@example.com',
     path: ready.file,
   });
+});
+
+test('Codex: missing, too old, logged out, ready; only the exit code decides', async () => {
+  assert.deepEqual((await detectCodex(null)).found, { state: 'missing' });
+  const old = await detectCodex({ version: 'codex-cli 0.178.9' });
+  assert.deepEqual(old.found, { state: 'tooOld', version: '0.178.9', path: old.file });
+  const out = await detectCodex({ version: 'codex-cli 0.179.0', status: 'Logged in', exit: 1 });
+  assert.deepEqual(out.found, { state: 'loggedOut', version: '0.179.0', path: out.file });
+  assert.deepEqual(out.asked, []);
+  const ready = await detectCodex({ version: 'codex-cli 0.179.0', status: 'Not logged in' });
+  assert.deepEqual(ready.found, { state: 'ready', version: '0.179.0', path: ready.file });
+});
+
+test('the account and the models of Codex load after the state and are there at the next look', async () => {
+  const { setup, home, asked } = await detectCodex({ version: 'codex-cli 0.179.0' });
+  assert.equal((await setup.models())[0].id, setup.defaultModel);
+  await setImmediate();
+  assert.deepEqual(asked, ['account/read', 'model/list']);
+  assert.deepEqual(await setup.models(), [{ id: 'gpt-7', label: 'GPT 7', hint: '' }]);
+  const again = await setup.detect();
+  assert.equal(again.state === 'ready' && again.account, 'eltern@example.com');
+  assert.deepEqual(await setup.usage?.(), { known: true, buckets: [{ name: '5 h', remaining: 0.75 }] });
+  assert.equal((await fs.stat(home)).mode & 0o777, 0o700);
+});
+
+test('a question Codex does not answer keeps the known models and an unknown quota', async () => {
+  const { programs, home } = await computerWith('codex', { version: 'codex-cli 0.179.0' });
+  const setup = codexAgentSetup({ programs, home, query: () => Promise.reject(new Error('broken')) });
+  assert.equal((await setup.detect()).state, 'ready');
+  await setImmediate();
+  assert.equal((await setup.models())[0].id, setup.defaultModel);
+  assert.deepEqual(await setup.usage?.(), { known: false, buckets: [] });
 });
 
 test('the models of Antigravity never wait for agy, and the last known list stays until a new one is there', async () => {
@@ -126,9 +176,8 @@ test("every call of agy gets Ibis' own home, which only its owner can open", asy
   assert.equal((await fs.stat(home)).mode & 0o777, 0o700);
 });
 
-test('without agy no home is made for it', async () => {
-  const { home } = await detectAgy(null);
-  await assert.rejects(fs.stat(home));
+test('without a program no home is made for it', async () => {
+  for (const { home } of [await detectAgy(null), await detectCodex(null)]) await assert.rejects(fs.stat(home));
 });
 
 test('a program from Homebrew is updated by brew, any other by itself', async () => {
@@ -141,5 +190,11 @@ test('a program from Homebrew is updated by brew, any other by itself', async ()
   const setup = antigravityAgentSetup({ home: dir });
   assert.deepEqual(setup.updateStep(link), { command: null, typed: 'brew upgrade --cask antigravity-cli' });
   assert.equal(setup.updateStep('/home/kim/.local/bin/agy').typed, 'agy update');
+  const codexPath = path.join(dir, 'Caskroom/codex/0.179.0/codex');
+  await fs.mkdir(path.dirname(codexPath), { recursive: true });
+  await fs.writeFile(codexPath, '');
+  const codex = codexAgentSetup({ home: dir });
+  assert.deepEqual(codex.updateStep(codexPath), { command: null, typed: 'brew upgrade --cask codex' });
+  assert.equal(codex.updateStep('/home/kim/.local/bin/codex').typed, 'codex update');
   assert.equal(claudeAgentSetup({}).updateStep('/home/kim/.local/bin/claude').typed, 'claude update');
 });

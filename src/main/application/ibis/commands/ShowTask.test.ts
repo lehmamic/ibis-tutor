@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { homeworkJob } from '../../../../../test/fakes/homework.ts';
 import { ibisWorld, KID } from '../../../../../test/fakes/ibis.ts';
 import { FRENCH, listeningQuestion } from '../../../../../test/fakes/listening.ts';
+import { REPEATS_HOMEWORK } from '../../methods/homeworkNow.ts';
 import { ActInPracticeCommand } from './ActInPractice.ts';
 import { FinishSessionCommand } from './FinishSession.ts';
 import { ListPracticeTasksCommand } from './ListPracticeTasks.ts';
@@ -94,4 +96,14 @@ test('with every question listed the text waits for the last one, and a practice
     await ask('q3');
     assert.equal(!!episode.view.task?.listen?.transcript, mode === 'learn');
   }
+});
+
+test('a task of the open homework is refused, after two weeks it is shown', async () => {
+  const w = ibisWorld();
+  await w.start();
+  w.jobs.files.set('job-hw', homeworkJob(['Frage a1']));
+  await assert.rejects(w.tool(ShowTaskCommand, { taskId: 'a1' }), { message: REPEATS_HOMEWORK.message });
+  assert.ok(await w.tool(ShowTaskCommand, { taskId: 'a2' }));
+  w.jobs.files.set('job-hw', homeworkJob(['Frage a1'], { created: '2026-11-22T08:00:00.000Z' }));
+  assert.ok(await w.tool(ShowTaskCommand, { taskId: 'a1' }));
 });

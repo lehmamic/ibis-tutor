@@ -97,6 +97,13 @@ The short international name of a language and its region (BCP 47), for example 
 **Sprach-Profil** (`LanguageProfile`):
 What a **Fach** knows about one of its languages: script, special characters, what counts only as a slip, articles, pronunciation, voice. Claude recognises it in the material, the parents approve it.
 
+**Hausaufgabe als Foto** (`homework`, job kind `photo-reading`):
+A photo of a maths homework the child still has to solve. Ibis transcribes it and helps with the next thinking step; no solution is stored. It is open for 14 days from the upload and is never a source. Its **Freigabe** means: make similar exercises with other numbers.
+_Avoid_: Abgabe, Arbeitsblatt (that is a sheet Ibis made)
+
+**Abschrift** (`homework reading`):
+What stands on a **Hausaufgabe als Foto**: each exercise, its **Lesesicherheit** and what the child already wrote, without any solution.
+
 **Freigabe** (`approval`):
 The parents' yes to new content before the child sees it.
 
@@ -274,7 +281,7 @@ _Avoid_: Stufe
 ## Agents
 
 **Agent** (`agent`):
-A program that does Ibis' work: conversations and jobs. Known are Claude (Claude Code) and Antigravity; Ibis works only with one that has an adapter (`runnable`): Claude everywhere, Antigravity (`agy`) on macOS. The parents choose model and **Aufwand** per agent in the settings (`settings.json`, `agents`).
+A program that does Ibis' work: conversations and jobs. Known are Claude (Claude Code), Antigravity and Codex; Ibis works only with one that has an adapter (`runnable`): Claude everywhere, Antigravity (`agy`) and Codex on macOS. The parents choose model and **Aufwand** per agent in the settings (`settings.json`, `agents`).
 _Avoid_: model, provider
 
 **Standard-Agent** (`defaultAgent`):
@@ -308,7 +315,7 @@ A Python file in the `scripts/` folder of a skill (for example `math_verify.py` 
 _Avoid_: maths shell, Bash
 
 **Limit** (`limit`):
-An event of an **Agent** that its usage limit is near (`warning`) or used up (`exhausted`), with the time it resets when the agent says it. Claude Code reports it as `rate_limit_event`, Antigravity only as an error. A used-up agent is locked until the reset.
+An event of an **Agent** that its usage limit is near (`warning`) or used up (`exhausted`), with the time it resets when the agent says it. Claude Code reports it as `rate_limit_event`, Codex as `account/rateLimits/updated`, Antigravity only as an error. A used-up agent is locked until the reset.
 _Avoid_: quota, rate limit (in app texts)
 
 ## How Ibis talks
@@ -318,7 +325,7 @@ The module of the app that runs Ibis' talks and practices (`application/conversa
 _Avoid_: Session, Chat
 
 **Episode** (`episode`):
-One short conversation with the agent inside the **Gespräch**: a talk, a practice or a job call. A talk or practice runs as one session of `IAgent.converse`, a job call as one `IAgent.ask`. Antigravity runs each one in an episode folder of its own that is removed at the end (ADR-034).
+One short conversation with the agent inside the **Gespräch**: a talk, a practice or a job call. A talk or practice runs as one session of `IAgent.converse`, a job call as one `IAgent.ask`. Antigravity and Codex run each one in an episode folder of its own that is removed at the end (ADR-034, ADR-037).
 
 **Auftrag** (`agent order`):
 What one use case tells the agent (`AgentOrder`; sent with `IAgent.ask` or as the first message of a session): its role, task, rules and answer format, in plain words without the name of an agent. The use case builds it from the rules of the domain.

@@ -482,3 +482,22 @@ test('a reference job writes the sheet, records its draft and offers it for appr
   assert.deepEqual(sent, ['StartJobRun', 'GetReferencePrompt', 'RecordReferenceDraft', 'ApproveJob:job-r']);
   assert.deepEqual(ends.at(-1), { kind: 'reference', outcome: 'done' });
 });
+
+test('a homework photo is read like material and recorded as a transcription', async () => {
+  const sent: string[] = [];
+  const answers: unknown[] = [];
+  const mediator = {
+    send: async (type: { name: string }, input: { answer?: unknown }) => {
+      sent.push(type.name);
+      if (type.name === 'StartJobRun') return job('job-h', { kind: 'photo-reading', homework: {} });
+      if (type.name === 'GetMaterialPrompt') return {};
+      if (type.name === 'RecordHomeworkReading') return !!answers.push(input.answer);
+      return false;
+    },
+  } as unknown as Mediator;
+  const work: Work = { ...noWork, readMaterial: async () => ({ answer: { title: 'Blatt' }, pages: 2 }) };
+  const worker = new JobWorker({ mediator, work, kids: kidsThere, logger: new MemoryLogger() });
+  const end = await new Promise((resolve) => worker.start('kim-hw', 'job-h', (e) => e && resolve(e)));
+  assert.deepEqual(sent, ['StartJobRun', 'GetMaterialPrompt', 'RecordHomeworkReading', 'ApproveJob']);
+  assert.deepEqual([answers, end], [[{ title: 'Blatt' }], { kind: 'photo-reading', outcome: 'done' }]);
+});

@@ -5,9 +5,10 @@ import { detectProgram, type Found } from '../detectProgram.ts';
 import { installScript } from '../installScript.ts';
 import { loginLink } from '../loginLink.ts';
 import { CHECK_TIMEOUT_MS, type Programs, programs as computer } from '../programs.ts';
+import { makePrivateFolder } from '../shared/privateFolder.ts';
 import { MIN_AGY_VERSION } from './agyProgram.ts';
 import { readAccount, readModels, readUsage } from './antigravityAnswers.ts';
-import { antigravityEnv, antigravityHome, makeAntigravityHome } from './antigravityHome.ts';
+import { antigravityEnv, antigravityHome } from './antigravityHome.ts';
 
 const AGY = 'agy';
 export const ANTIGRAVITY_INSTALL = {
@@ -55,7 +56,7 @@ export function antigravityAgentSetup({
     efforts: [],
     models: () => Promise.resolve([...offered]),
     async detect() {
-      if (programs.which(AGY)) await makeAntigravityHome(home);
+      if (programs.which(AGY)) await makePrivateFolder(home);
       return detectProgram(programs, { name: AGY, minVersion: MIN_AGY_VERSION, env }, checkLogin);
     },
     installStep: () => installScript(ANTIGRAVITY_INSTALL, programs.platform),

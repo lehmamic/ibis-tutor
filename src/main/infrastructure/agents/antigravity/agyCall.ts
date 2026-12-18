@@ -1,7 +1,8 @@
 import type { CallSettings, LoggedAgent } from '../shared/agentCallLog.ts';
 import { type CallUsage, callUsage } from '../shared/callUsage.ts';
+import { objectOf } from '../shared/jsonFields.ts';
 import type { AgyEffort } from './agyArgs.ts';
-import { modelOfInit, objectOf } from './agyEvents.ts';
+import { modelOfInit } from './agyEvents.ts';
 import { agyToolUseReader } from './agyToolUse.ts';
 
 export type AgyCallSettings = CallSettings & { model: string; effort?: AgyEffort };

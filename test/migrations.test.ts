@@ -1677,8 +1677,65 @@ test('v27: a finished job names Claude as its agent; running and broken jobs sta
   await MIGRATIONS[26].run({ home: empty, legacyHome: null, log: quiet });
 });
 
-test('v28: known subjects get their languages, words and tasks their tags; nothing else changes; safe to run twice', async () => {
+test('v28: jobs stay as they are; the version only keeps an older app out of a homework photo', async () => {
   const home = await tempDir('v28');
+  const file = path.join(home, 'kids/kim/inbox/job-1.json');
+  await write(path.join(home, 'version.json'), { format: 27, app: '1.0.0-alpha.12', migrations: [] });
+  await write(file, { id: 'job-1', kind: 'material', status: 'waiting' });
+  const before = await fs.readFile(file, 'utf8');
+  const report = await migrate({ home, appVersion: '1.0.0-alpha.13', migrations: MIGRATIONS.slice(0, 28), log: quiet });
+  assert.equal(report.failed, undefined);
+  assert.equal(report.to, 28);
+  await MIGRATIONS[27].run({ home, legacyHome: null, log: quiet });
+  assert.equal(await fs.readFile(file, 'utf8'), before);
+});
+
+test('v29: the list of agents gets Codex, switched off; every other field stays; safe to run twice', async () => {
+  const settingsOf = async (home: string) => JSON.parse(await fs.readFile(path.join(home, 'settings.json'), 'utf8'));
+  const run = (home: string) => MIGRATIONS[28].run({ home, legacyHome: null, log: quiet });
+  const claude = { id: 'claude', enabled: true, model: 'opus', future: 1 };
+  const antigravity = { id: 'antigravity', enabled: true };
+  const codex = { id: 'codex', enabled: false };
+  const home = await tempDir('v29');
+  await write(path.join(home, 'version.json'), { format: 28, app: '1.0.0-alpha.12', migrations: [] });
+  await write(path.join(home, 'settings.json'), { mode: 'kids', agents: [antigravity, claude], future: 1 });
+
+  const report = await migrate({ home, appVersion: '1.0.0-alpha.13', migrations: MIGRATIONS.slice(0, 29), log: quiet });
+  assert.equal(report.failed, undefined);
+  assert.deepEqual([report.from, report.to], [28, 29]);
+  assert.ok(report.backup, 'a backup is made first');
+  assert.deepEqual((await settingsOf(report.backup)).agents, [antigravity, claude], 'the backup holds the old list');
+  const migrated = { mode: 'kids', agents: [antigravity, claude, codex], future: 1 };
+  assert.deepEqual(await settingsOf(home), migrated);
+  await run(home);
+  assert.deepEqual(await settingsOf(home), migrated, 'a second run changes nothing');
+
+  const chosen = { ...codex, enabled: true, model: 'gpt-6-luna' };
+  for (const settings of [
+    { mode: 'adults' },
+    { agents: 'broken' },
+    { agents: [] },
+    { agents: [null] },
+    { agents: [chosen, claude] },
+  ]) {
+    const untouched = await tempDir('v29b');
+    await write(path.join(untouched, 'settings.json'), settings);
+    await run(untouched);
+    assert.deepEqual(await settingsOf(untouched), settings);
+  }
+
+  const broken = await tempDir('v29c');
+  await write(path.join(broken, 'settings.json'), '{ broken');
+  await run(broken);
+  assert.equal(await fs.readFile(path.join(broken, 'settings.json'), 'utf8'), '{ broken');
+
+  const empty = await tempDir('v29d');
+  await run(empty);
+  assert.equal(await exists(path.join(empty, 'settings.json')), false, 'a new folder gets no settings.json');
+});
+
+test('v30: known subjects get their languages, words and tasks their tags; nothing else changes; safe to run twice', async () => {
+  const home = await tempDir('v30');
   const file = (name: string, kid = 'kim') => path.join(home, 'kids', kid, name);
   const read = async (name: string) => JSON.parse(await fs.readFile(file(name), 'utf8'));
   const word = (id: string, subject: string, question: string, answer: string) => ({
@@ -1691,7 +1748,7 @@ test('v28: known subjects get their languages, words and tasks their tags; nothi
   const task = (id: string, subject: string, kind: string, solutions: unknown) => ({ id, subject, kind, solutions });
   const own = [{ tag: 'en-US', name: 'Englisch' }];
   const states = { 'w-1': { box: 3, streak: 1, last: '2026-12-01' } };
-  await write(path.join(home, 'version.json'), { format: 27, app: '1.0.0-alpha.12', migrations: [] });
+  await write(path.join(home, 'version.json'), { format: 29, app: '1.0.0-alpha.12', migrations: [] });
   await write(file('subjects.json'), [
     { id: 'fr', name: 'Französisch', future: 1 },
     { id: 'englisch', name: ' englisch ', languages: own },
@@ -1716,7 +1773,7 @@ test('v28: known subjects get their languages, words and tasks their tags; nothi
 
   const report = await migrate({ home, appVersion: '1.0.0-alpha.13', migrations: MIGRATIONS, log: quiet });
   assert.equal(report.failed, undefined);
-  assert.deepEqual([report.from, report.to], [27, 28]);
+  assert.deepEqual([report.from, report.to], [29, 30]);
   assert.ok(report.backup, 'a backup is made first');
 
   const subjects = await read('subjects.json');
@@ -1752,16 +1809,16 @@ test('v28: known subjects get their languages, words and tasks their tags; nothi
   );
   assert.deepEqual(await read('learning.json'), states);
 
-  await MIGRATIONS[27].run({ home, legacyHome: null, log: quiet });
+  await MIGRATIONS[29].run({ home, legacyHome: null, log: quiet });
   assert.deepEqual(
     [await read('subjects.json'), await read('words.json'), await read('tasks.json')],
     [subjects, words, tasks],
   );
 
-  const other = await tempDir('v28b');
+  const other = await tempDir('v30b');
   await write(path.join(other, 'kids/kim/subjects.json'), '{ broken');
-  await MIGRATIONS[27].run({ home: other, legacyHome: null, log: quiet });
+  await MIGRATIONS[29].run({ home: other, legacyHome: null, log: quiet });
   assert.equal(await fs.readFile(path.join(other, 'kids/kim/subjects.json'), 'utf8'), '{ broken');
-  const empty = await tempDir('v28c');
-  await MIGRATIONS[27].run({ home: empty, legacyHome: null, log: quiet });
+  const empty = await tempDir('v30c');
+  await MIGRATIONS[29].run({ home: empty, legacyHome: null, log: quiet });
 });

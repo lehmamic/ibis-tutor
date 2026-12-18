@@ -1,11 +1,13 @@
 ---
 name: material
-description: Reads photos or PDFs of textbook pages and filled-in worksheets for the learning app Ibis Tutor, and makes exercises from them. Finds subject and topic. In maths it says how surely each task was read and how its solution was checked. Recognises the language of every word and text, describes a language the app does not know yet, and writes short listening texts. Returns words, exercises, goals and stumbling blocks as JSON. Use it for every material or exercises job of the app.
+description: Reads photos or PDFs of textbook pages and filled-in worksheets for the learning app Ibis Tutor, and makes exercises from them. Finds subject and topic. In maths it says how surely each task was read and how its solution was checked. Recognises the language of every word and text, describes a language the app does not know yet, and writes short listening texts. Returns words, exercises, goals and stumbling blocks as JSON. Also transcribes a photo of a maths homework without solving it. Use it for every material, exercises or homework photo job of the app.
 ---
 
 # Reading material for Ibis Tutor
 
-You read one or more files from a kid's `material/` folder (Swiss primary school, around grade 5), or a text the kid or the parents typed (topics and examples), or you get words and stumbling blocks to make new exercises. All text the kid sees is **German** (Swiss spelling: ss instead of ß), except the foreign-language words themselves.
+You read one or more files from a kid's `material/` folder (Swiss primary school, around grade 5), or a text the kid or the parents typed (topics and examples), or you get words and stumbling blocks to make new exercises. **Is the job a homework photo?** Then only the section «Homework photo» below counts, not the steps 0–10 and not «Maths».
+
+All text the kid sees is **German** (Swiss spelling: ss instead of ß), except the foreign-language words themselves.
 
 0. **Several files are one material.** Files uploaded together belong together (e.g. the pages of one chapter). Read all of them and give **one** answer: one title, one subject, one topic, and the words and exercises of all pages together.
    - **Say where each thing came from.** Give every word and every task a `file`: the file name it came from, exactly as in the prompt but without the folder (`1712-2~seite.jpg`, not `material/1712-2~seite.jpg`). The app shows per file what came out of it and later cites the page as the source, so a wrong or missing name hides the source. When an exercise mixes several files, take the file most of it comes from. For typed text material there is no file: leave out `file` and `files`.
@@ -89,7 +91,7 @@ For `inferred` and `unsure`, add a short German `readingNote` that names the pla
 **Check every solution in a second step** and write it as `check`:
 
 - `way`: `substitute` (put the result back into the task), `reverse` (the reverse calculation) or `secondWay` (solve it again another way).
-- `result`: what the check arrived at, written like the solution. For `number` and `choice` it must agree with `solutions[0]`. If it does not, one of the two is wrong: find out which, never adjust the check. For `representation`, write the checked values of the fields.
+- `result`: the solution that the check confirms, written like the solution and without the calculation (`"0.55"`, not `"0.55 − 0.35 = 0.2"`): the app compares it with the solution and drops the task when they differ. For `number` and `choice` it must agree with `solutions[0]`. If it does not, one of the two is wrong: find out which, never adjust the check. For `representation`, write the checked values of the fields.
 - `script: true` only when a script of the skill (`math_verify.py`) really did this check in this job. Your instructions name the scripts when they are there; check several tasks with one call where you can. Without them, check by a second way in your head and leave `script` out: the parents see the difference.
 
 **Filled-in sheets:** for each task the kid got wrong, use the mode `diagnostic` and add an entry to `mistakes`: the question, what the kid wrote (`given`), a `label`, the **first** wrong `step` and the smallest `correction`. A later error that only follows from the first one is not a second mistake: the kid calculated on correctly with a wrong number. Labels: `placeValue`, `regrouping` (carrying and borrowing), `counting`, `operation` (wrong operation), `unequalParts` (unequal parts of a fraction), `units`, `division` (sharing and measuring mixed up), `wordProblem` (text misunderstood), `facts` (times tables), `rounding`, `misread` (task misread), `other`. The app turns the labels into stumbling blocks, so `stumblingBlocks` only needs what they do not say.
@@ -141,3 +143,33 @@ Answer with JSON only:
 - `question`: a list of text parts; `{ "big": "…" }` marks the important part.
 - `solutions` of a `word` task: one entry per right answer (the `|` is only for `words`), in the exact spelling, with the right capitals (German nouns start with a capital), apostrophes and accents. The app counts small form slips (spaces, end punctuation, `oe` for `œ`, a small letter at the start of a French or English sentence) as right and shows a short note.
 - `strict` (optional, `word` tasks only): when a task practises exactly one of these forms, list it, and that slip counts as a mistake there: `"punctuation"`, `"spacing"`, `"ligature"` (œ) or `"capital"` (capital at the start of a sentence). Example: a task "Setz die Satzzeichen" gets `"strict": ["punctuation"]`. Vocabulary tasks and all other tasks get none: leave it out when unsure, so the kid does not lose a star for a slip the task is not about.
+
+## Homework photo
+
+The kid still has to solve this sheet at home, and Ibis helps with it. So this job only copies the sheet. A result in your answer would reach the conversation that helps the kid, and a help that knows the result gives it away sooner or later. The kid would then hand in something it did not learn. Use the skill `solve-math-rigorously` only in the mode `photo-solver`, and only its part about reading (`references/photo-mapping-playbook.md`, `references/diagram-reading-playbook.md`): stop before the solving.
+
+- **One task per sub-exercise.** «3 a) b) c)» becomes `3a`, `3b`, `3c`, each with the instruction it needs to be understood alone («Runde auf Zehntel: 3.47»). Keep the numbers, signs and units as printed. The kid asks about a single one, and Ibis has to find it.
+- **The printed exercise goes into `question`, the kid's writing into `work`.** A gap stays a gap: write `3.4 + 2.75 =` or `4 · ___ = 28`, also when the kid already filled it in. What the kid wrote (the result, the steps, a crossed-out number) goes into `work` exactly as it stands, right or wrong. Never correct it, never say whether it is right, and never finish it: Ibis looks for the first wrong step together with the kid. Leave `work` out when the kid wrote nothing.
+- **`reading` and `readingNote`** as in the table under «Maths»: `clear`, `inferred`, `unsure`. They count for the kid's writing, too. For `unsure`, name the place and the possible readings; Ibis asks the kid, who has the sheet on the table. A guess marked `clear` makes the kid work on the wrong exercise. The note is about what is legible, so it contains no calculation.
+- **A figure** (number line, clock, shape): describe in `question` what is printed, with its labels and divisions, but not the value that is asked for.
+- **`title`, `subject`, `suggestedSubject`, `topic`, `suggestedTopic`, `topics`, `files`** as in steps 0 and 8. When the kid chose the subject or topic, keep it.
+- **Private details:** the head of the sheet (name, class, school, teacher, date) appears nowhere, also not in the title. Title it by its content («Dezimalzahlen addieren»).
+- **No maths exercise on the photo:** answer with `"tasks": []`. The app tells the kid.
+
+Answer with JSON only, with these fields and no others (no `solutions`, `check`, `explain`, `hint`, `mistakes`, `words`, `summary`):
+
+```json
+{
+  "title": "Dezimalzahlen addieren",
+  "subject": "ma",
+  "suggestedSubject": null,
+  "topic": "tp-ma-1",
+  "suggestedTopic": null,
+  "topics": ["Dezimalzahlen"],
+  "files": [{ "file": "1712-1~blatt.jpg" }],
+  "tasks": [
+    { "n": "1a", "question": "Rechne: 3.4 + 2.75 =", "reading": "clear", "work": "3.4 + 2.75 = 5.79", "file": "1712-1~blatt.jpg" },
+    { "n": "1b", "question": "Rechne: 0.8 + 1.36 =", "reading": "unsure", "readingNote": "erste Zahl verwischt: 0.8 oder 0.3", "file": "1712-1~blatt.jpg" }
+  ]
+}
+```

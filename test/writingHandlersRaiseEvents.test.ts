@@ -41,6 +41,10 @@ import { ShowVariantCommand } from '../src/main/application/ibis/commands/ShowVa
 import { ApproveJobCommand, ApproveJobCommandHandler } from '../src/main/application/jobs/commands/ApproveJob.ts';
 import { DecideJobCommand, DecideJobCommandHandler } from '../src/main/application/jobs/commands/DecideJob.ts';
 import {
+  RecordHomeworkReadingCommand,
+  RecordHomeworkReadingCommandHandler,
+} from '../src/main/application/jobs/commands/RecordHomeworkReading.ts';
+import {
   RecordJobResultCommand,
   RecordJobResultCommandHandler,
 } from '../src/main/application/jobs/commands/RecordJobResult.ts';
@@ -132,6 +136,7 @@ import { addDays } from '../src/shared/contracts/dates.ts';
 import type { Profile } from '../src/shared/views/kids.ts';
 import { findUseCases } from './architecture/conventions.ts';
 import { FakeLocks, LIVE_CONVERSATIONS, RecordingEventLog, TODAY } from './fakes/goals.ts';
+import { homeworkJob } from './fakes/homework.ts';
 import { ibisWorld } from './fakes/ibis.ts';
 import { InMemoryProfileRepository } from './fakes/kids.ts';
 import { lessonDeps, newLesson } from './fakes/lessons.ts';
@@ -173,6 +178,7 @@ function world() {
       register(FinishPracticeCommand, new FinishPracticeCommandHandler(w.practiceDeps)),
       register(DecideJobCommand, new DecideJobCommandHandler(w.jobDeps)),
       register(ApproveJobCommand, new ApproveJobCommandHandler(w.jobDeps)),
+      register(RecordHomeworkReadingCommand, new RecordHomeworkReadingCommandHandler(w.jobDeps)),
       register(RecordJobResultCommand, new RecordJobResultCommandHandler(w.jobDeps)),
       register(SyncAppointmentsCommand, new SyncAppointmentsCommandHandler(w.deps)),
       register(CorrectMaterialCommand, new CorrectMaterialCommandHandler(mw.materialDeps)),
@@ -350,6 +356,9 @@ const sheetWithFeedback = ({ w }: World) => {
 };
 
 const SETUP: Record<string, (w: World) => Promise<unknown> | void> = {
+  'jobs/RecordHomeworkReading': ({ w }) => {
+    w.jobs.files.set('job-9', homeworkJob([], { id: 'job-9', status: 'running', homework: {} }));
+  },
   'lessons/AnswerLessonQuestion': readyLesson([]),
   'lessons/FinishLesson': readyLesson([1, 3]),
   'lessons/WithdrawLesson': (made) => {
@@ -565,6 +574,7 @@ const QUIET: Record<string, keyof typeof QUIET_BECAUSE> = {
   'ibis/Speak': "Ibis' own action",
   'ibis/FinishSession': "Ibis' own action",
   'material/UploadMaterial': 'handed to a job',
+  'material/UploadHomework': 'handed to a job',
   'material/AddMaterialText': 'handed to a job',
   'jobs/RetryJob': 'handed to a job',
   'worksheets/ReturnWorksheet': 'handed to a job',
@@ -621,6 +631,7 @@ const CASES: Record<string, Record<string, unknown>> = {
   'jobs/DecideJob': { jobId: 'job-1', approve: true },
   'jobs/ApproveJob': { jobId: 'job-1' },
   'jobs/RecordJobResult': { jobId: 'job-1', answer: { title: 'Unité 2', ...waitingJob('job-1').result }, pages: 1 },
+  'jobs/RecordHomeworkReading': { jobId: 'job-9', answer: { tasks: [{ question: '3 + 4 =' }] } },
   'kids/UpdateProfile': { nickname: 'Kimi' },
   'subjects/AddSubject': { name: 'Mathe', book: '', color: '#000000' },
   'material/CorrectMaterial': { materialId: 'm-1', change: { subject: 'fr' } },

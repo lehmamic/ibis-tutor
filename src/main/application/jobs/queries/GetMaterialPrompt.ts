@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { KidError } from '../../../domain/KidError.ts';
+import { isHomework } from '../../../domain/material/homework.ts';
 import { JOB_NOT_FOUND } from '../../../domain/material/messages.ts';
 import type { Job } from '../../../domain/material/types.ts';
 import { liveScope, liveTopics } from '../../../domain/topics/scope.ts';
@@ -19,6 +20,7 @@ import {
   SCHOOL_WAY_RULE,
 } from '../../content/orderRules.ts';
 import { kidId } from '../../schemas.ts';
+import { homeworkRules } from '../homeworkOrder.ts';
 import type { JobDeps } from '../JobDeps.ts';
 import { JOB_ID } from '../jobSchemas.ts';
 
@@ -54,7 +56,10 @@ export function chosenText(job: Job): string {
 export function materialOrder(job: Job, context: MaterialPrompt['context']): MaterialOrder {
   const head = `${JSON.stringify(context)}${chosenText(job)}\n\n`;
   return {
-    instructions: (w, library) => (library ? materialRules(w) + ' ' + libraryRule(w) : materialRules(w)),
+    instructions: (w, library) => {
+      if (isHomework(job)) return homeworkRules(w);
+      return library ? materialRules(w) + ' ' + libraryRule(w) : materialRules(w);
+    },
     fromText: (text) => `${head}Material as text (typed by the kid or the parents):\n${text}`,
     fromFiles: (paths) =>
       paths.length > 1

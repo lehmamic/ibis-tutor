@@ -48,7 +48,7 @@ export type CallContext = CallSettings & {
 };
 
 export type LoggedAgent = {
-  agent: Extract<LogArea, 'claude' | 'antigravity'>;
+  agent: Extract<LogArea, 'claude' | 'antigravity' | 'codex'>;
   modelOf: (event: Record<string, unknown>) => string | undefined;
   usageOf: (event: Record<string, unknown>) => CallUsage | undefined;
   usageCounts: 'turn' | 'conversation';

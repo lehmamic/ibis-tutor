@@ -2,10 +2,13 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { TODAY } from '../../../../../test/fakes/goals.ts';
+import { homeworkJob } from '../../../../../test/fakes/homework.ts';
 import { FRENCH, heardWord, listeningQuestion } from '../../../../../test/fakes/listening.ts';
 import { subject } from '../../../../../test/fakes/subjects.ts';
 import { topic } from '../../../../../test/fakes/topics.ts';
 import { sheetTask, worksheetMediator } from '../../../../../test/fakes/worksheets.ts';
+import { REPEATS_HOMEWORK } from '../../methods/homeworkNow.ts';
+import { makeWorksheet, TOO_FEW_BESIDE_HOMEWORK } from '../makeWorksheet.ts';
 import { CreateWorksheetCommand } from './CreateWorksheet.ts';
 
 const KID = 'kim';
@@ -88,4 +91,25 @@ test('a sheet on paper holds nothing to listen to', async () => {
   const sheet = await mediator.send(CreateWorksheetCommand, { kidId: KID, subjectId: 'fr' });
   assert.deepEqual(sheet.tasks.map((t) => t.id).sort(), ['t-1', 't-3', 't-4', 't-5', 'word-w1']);
   assert.ok(sheet.tasks.every((t) => !t.listen && !t.direction));
+});
+
+test('a sheet leaves out the tasks of the open homework', async () => {
+  const { w, mediator } = worksheetMediator();
+  w.jobs.files.set('job-hw', homeworkJob(['Wort 2']));
+  const sheet = await mediator.send(CreateWorksheetCommand, { kidId: KID, topicId: 'tp-a' });
+  assert.deepEqual(sheet.tasks.map((t) => t.id).sort(), ['t-1', 't-3', 't-4', 't-5']);
+  w.jobs.files.set('job-hw', homeworkJob(['Wort 2', 'Wort 3']));
+  await assert.rejects(mediator.send(CreateWorksheetCommand, { kidId: KID, topicId: 'tp-a' }), {
+    message: TOO_FEW_BESIDE_HOMEWORK,
+  });
+});
+
+test('a variant on a sheet must not have the numbers of the open homework', async () => {
+  const { w, ws } = worksheetMediator();
+  w.jobs.files.set('job-hw', homeworkJob(['3 + 4 =']));
+  const variant = { baseTaskId: 't-1', question: ['Was gibt 4 + 3?'], solutions: ['7'], hint: '', explain: '' };
+  await assert.rejects(
+    makeWorksheet(ws.worksheetDeps, KID, { subject: 'fr', title: '', topicId: 'tp-a', variants: [variant] }),
+    { message: REPEATS_HOMEWORK.message },
+  );
 });

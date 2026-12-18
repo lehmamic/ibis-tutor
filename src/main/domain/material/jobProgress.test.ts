@@ -147,3 +147,14 @@ test('a run knows the agent that works, and its timing keeps the agent and the r
   const back = nextProgress('material', second, { type: 'agent', agent: 'claude' }, now)!;
   assert.ok(!('insteadOf' in back));
 });
+
+test('a homework photo is read and transcribed, without a maths check or a drawing', () => {
+  const at = '2026-12-11T10:00:00.000Z';
+  const steps = (activity: JobActivity, run: JobRun) => nextProgress('photo-reading', run, activity, at) ?? run;
+  let run = steps({ type: 'files', files: ['a.jpg'], pages: 1 }, freshRun(at));
+  run = steps({ type: 'read', file: 'a.jpg' }, run);
+  assert.equal(run.step, 'reading');
+  run = steps({ type: 'skill', name: 'solve-math-rigorously' }, run);
+  assert.equal(run.step, 'reading');
+  assert.deepEqual(stepsOf('photo-reading', run), ['starting', 'reading', 'writing']);
+});

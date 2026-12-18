@@ -1,4 +1,6 @@
 import { realPath } from '../../skills/scratch.ts';
+import { objectOf, textOf } from '../shared/jsonFields.ts';
+import { skillOf } from '../shared/skillFile.ts';
 import {
   type DescribedUse,
   fileUse,
@@ -9,7 +11,6 @@ import {
   toolUses,
 } from '../shared/toolUse.ts';
 import { READ_FILE } from './agyArgs.ts';
-import { objectOf, skillOf, textOf } from './agyEvents.ts';
 
 function described(step: Record<string, unknown>, folders: ToolUseFolders): DescribedUse | null {
   if (step.tool_name !== READ_FILE) return null;

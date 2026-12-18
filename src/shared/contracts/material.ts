@@ -17,3 +17,5 @@ export const MAX_UPLOAD_BYTES = 100_000_000;
 export const TOO_BIG_FILE = 'Eine Datei ist zu gross (höchstens 25 MB).';
 export const TOO_BIG_UPLOAD =
   'Das sind zu viele Daten auf einmal (höchstens 100 MB). Lade weniger Dateien zusammen hoch.';
+
+export const MAX_HOMEWORK_ASK = 300;

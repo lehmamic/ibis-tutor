@@ -1,4 +1,4 @@
-# ADR-037: Listening is a direction with its own learning state, and the window gets the text only to play it
+# ADR-039: Listening is a direction with its own learning state, and the window gets the text only to play it
 
 ## Status
 

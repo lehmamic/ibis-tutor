@@ -150,6 +150,12 @@ export type IbisApi = {
     files: { name: string; bytes: ArrayBuffer }[],
     context?: MaterialContext,
   ) => Promise<Maybe<true>>;
+  uploadHomework: (
+    id: string,
+    files: { name: string; bytes: ArrayBuffer }[],
+    context: MaterialContext | undefined,
+    ask: string,
+  ) => Promise<Maybe<true>>;
   addMaterialText: (id: string, text: string, context?: MaterialContext) => Promise<Maybe<true>>;
   addMaterialLink: (id: string, url: string, context: MaterialContext) => Promise<Maybe<true>>;
   openFind: (id: string, jobId: string) => Promise<Maybe<true>>;

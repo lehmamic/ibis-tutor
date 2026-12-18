@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { missingLanguages } from '../../../domain/languages/cleanLanguageProfile.ts';
 import { jobForViewer } from '../../../domain/material/findView.ts';
+import { isHomework, usableReading } from '../../../domain/material/homework.ts';
 import { jobActions } from '../../../domain/material/jobActions.ts';
 import { batchFiles, progressView, uncheckedTasks } from '../../../domain/material/jobView.ts';
 import { newSubjectName } from '../../../domain/material/newSubjectName.ts';
@@ -43,10 +44,13 @@ export class ListInboxQueryHandler implements RequestHandler<Input, InboxJob[]> 
       return {
         ...jobForViewer(job, viewer),
         ...(job.result ? { result: { ...job.result, stumblingBlocks: resultBlocks(job.result) } } : {}),
+        ...(job.homework ? { homework: { ...job.homework, reading: usableReading(job) } } : {}),
         newSubject: newSubjectName(job),
         actions: jobActions(job, adults),
         ...this.#progress(job, timings),
-        ...(job.kind === 'material' && files.length ? { files: batchFiles(job, files.map(baseName)) } : {}),
+        ...((job.kind === 'material' || isHomework(job)) && files.length
+          ? { files: batchFiles(job, files.map(baseName)) }
+          : {}),
         ...(unchecked.length ? { unchecked } : {}),
         ...(job.status === 'waiting' && newLanguages.length ? { newLanguages } : {}),
         ...(templates.get(job.id)?.length ? { templates: templates.get(job.id) } : {}),

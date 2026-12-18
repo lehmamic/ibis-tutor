@@ -14,6 +14,7 @@ test('the chosen agent is switched on and comes first; the others keep their set
   assert.deepEqual(w.state.saved.agents, [
     { id: 'antigravity', enabled: true },
     { id: 'claude', enabled: true, model: 'opus' },
+    { id: 'codex', enabled: false },
   ]);
   assert.deepEqual(w.state.setupSteps, ['agentsChanged']);
 });

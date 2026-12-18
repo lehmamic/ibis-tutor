@@ -1,4 +1,4 @@
-# ADR-036: Languages are data at the subject
+# ADR-038: Languages are data at the subject
 
 ## Status
 
@@ -33,5 +33,5 @@ We considered:
 
 - A subject in a new language works without a code change; `test/material.test.ts` proves it with a language the code does not name.
 - A wrong profile makes the check wrong in that subject. The parents see it before the approval and can remove the language.
-- Migration v28 gives existing language subjects a profile and their words a tag. Its table is history and not read by the app.
+- Migration v30 gives existing language subjects a profile and their words a tag. Its table is history and not read by the app.
 - A tag that is missing means no speaker button, never a wrong voice.

@@ -7,6 +7,7 @@ import { cleanAgents } from '../../src/main/domain/agents/agents.ts';
 import type { AgentId, AgentSettings } from '../../src/main/domain/agents/types.ts';
 import { antigravityAgentSetup } from '../../src/main/infrastructure/agents/antigravity/AntigravityAgentSetup.ts';
 import { claudeAgentSetup } from '../../src/main/infrastructure/agents/claude/ClaudeAgentSetup.ts';
+import { codexAgentSetup } from '../../src/main/infrastructure/agents/codex/CodexAgentSetup.ts';
 import type { RunResult } from '../../src/main/infrastructure/agents/programs.ts';
 import { AgentLimits } from '../../src/main/infrastructure/agents/roster/AgentLimits.ts';
 import type { ToolsEngine } from '../../src/main/infrastructure/setup/setupEngine.ts';
@@ -24,6 +25,7 @@ export type Started = {
 };
 
 export const AGY_PATH = '/home/kim/.local/bin/agy';
+export const CODEX_PATH = '/home/kim/.local/bin/codex';
 export const CLAUDE_PATH = '/home/kim/.local/bin/claude';
 
 export async function fakeComputer(platform: NodeJS.Platform = 'darwin', runnable: AgentId[] = ['claude']) {
@@ -42,6 +44,7 @@ export async function fakeComputer(platform: NodeJS.Platform = 'darwin', runnabl
     xcode: false,
     venvRuns: false,
     agy: null as null | { version: string; loggedIn: boolean },
+    codex: null as null | { version: string; loggedIn: boolean },
     order: [{ id: 'claude', enabled: true }] as AgentSettings[],
   };
   const started: Started[] = [];
@@ -50,6 +53,7 @@ export async function fakeComputer(platform: NodeJS.Platform = 'darwin', runnabl
   const paths: string[] = [];
   const agyHomes: string[] = [];
   const agyHome = path.join(dir, 'agy-home');
+  const codexHome = path.join(dir, 'codex-home');
   const ok = (out: string): RunResult => ({ code: 0, out, err: '', missing: false });
   const engine: ToolsEngine = {
     platform,
@@ -71,6 +75,11 @@ export async function fakeComputer(platform: NodeJS.Platform = 'darwin', runnabl
         const failed = { code: 1, out: '', err: 'Error: not signed in', missing: false };
         if (!state.agy.loggedIn) return failed;
         return args[0] === 'login' ? ok('Signed in as eltern@example.com (Google OAuth).\n') : failed;
+      }
+      if (cmd === 'codex') {
+        if (!state.codex) return missing;
+        if (args[0] === '--version') return ok(`codex-cli ${state.codex.version}\n`);
+        return { ...ok(''), code: state.codex.loggedIn && env?.CODEX_HOME === codexHome ? 0 : 1 };
       }
       if (cmd !== 'claude' || !state.installed) return missing;
       if (args[0] === '--version') return ok(`${state.version} (Claude Code)\n`);
@@ -108,7 +117,11 @@ export async function fakeComputer(platform: NodeJS.Platform = 'darwin', runnabl
       terminal.push(command);
     },
     addToPath: (folder) => paths.push(folder),
-    which: (name) => (name === 'agy' ? (state.agy ? AGY_PATH : undefined) : state.installed ? CLAUDE_PATH : undefined),
+    which: (name) => {
+      if (name === 'agy') return state.agy ? AGY_PATH : undefined;
+      if (name === 'codex') return state.codex ? CODEX_PATH : undefined;
+      return state.installed ? CLAUDE_PATH : undefined;
+    },
   };
   const views: ToolsView[] = [];
   const limits = new AgentLimits();
@@ -118,7 +131,11 @@ export async function fakeComputer(platform: NodeJS.Platform = 'darwin', runnabl
     engine,
     push: (v) => views.push(v),
     python: { venv, requirements: async () => [requirements] },
-    setups: [claudeAgentSetup({}, engine), antigravityAgentSetup({ programs: engine, home: agyHome })],
+    setups: [
+      claudeAgentSetup({}, engine),
+      antigravityAgentSetup({ programs: engine, home: agyHome }),
+      codexAgentSetup({ programs: engine, home: codexHome, query: async () => ({}) }),
+    ],
     adapters: Object.fromEntries(runnable.map((id) => [id, working])),
     order: () => cleanAgents(state.order),
     limits,
@@ -139,6 +156,7 @@ export async function fakeComputer(platform: NodeJS.Platform = 'darwin', runnabl
     requirements,
     agyHome,
     agyHomes,
+    codexHome,
     last: () => views.at(-1)!,
   };
 }

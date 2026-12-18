@@ -14,6 +14,7 @@ export async function uploadFiles(
   kidId: string,
   files: File[],
   context?: MaterialContext,
+  homework?: { ask: string },
 ): Promise<{ sent: string[]; error: string }> {
   const ok = files.filter((f) => MATERIAL_FILE.test(f.name));
   const skipped = files.filter((f) => !ok.includes(f)).map((f) => f.name);
@@ -35,9 +36,10 @@ export async function uploadFiles(
   } catch {
     return { sent: [], error: 'Eine Datei liess sich nicht lesen. Wähl sie bitte nochmals.' };
   }
-  const r = await ibis
-    .uploadMaterial(kidId, parts, context)
-    .catch(() => ({ error: 'Das Hochladen hat nicht geklappt. Versuch es nochmals.' }));
+  const sending = homework
+    ? ibis.uploadHomework(kidId, parts, context, homework.ask)
+    : ibis.uploadMaterial(kidId, parts, context);
+  const r = await sending.catch(() => ({ error: 'Das Hochladen hat nicht geklappt. Versuch es nochmals.' }));
   if (failed(r)) return { sent: [], error: [r.error, skippedText].filter(Boolean).join(' ') };
   return { sent: ok.map((f) => f.name), error: skippedText };
 }

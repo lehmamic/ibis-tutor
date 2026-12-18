@@ -2,10 +2,12 @@ import { z } from 'zod';
 
 import { KidError } from '../../../domain/KidError.ts';
 import { cleanResult, MAX_MATERIAL_PAGES } from '../../../domain/material/cleanResult.ts';
+import { homeworkQuestions, openHomework, repeatsHomework } from '../../../domain/material/homework.ts';
 import type { MaterialJob } from '../../../domain/material/MaterialJob.ts';
 import type { Job, MaterialResult } from '../../../domain/material/types.ts';
 import { linkTemplates, originalRequests } from '../../../domain/representations/linkTemplates.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
+import { homeworkSince } from '../../methods/homeworkNow.ts';
 import { kidId } from '../../schemas.ts';
 import { autoApproves } from '../autoApproval.ts';
 import type { JobDeps } from '../JobDeps.ts';
@@ -22,6 +24,8 @@ const schema = z.object({
 const TITLE = agentText(120);
 
 export const MATH_NOT_CHECKED = 'Claude hat die Mathe-Aufgaben nicht geprüft. Versuch es nochmals.';
+
+export const ONLY_HOMEWORK = 'Die Übungen waren gleich wie die Hausaufgabe. Versuch es nochmals.';
 
 type Input = z.output<typeof schema>;
 
@@ -61,6 +65,7 @@ export class RecordJobResultCommandHandler implements RequestHandler<Input, bool
     const linked = await this.#linked(kidId, job, answer, files);
     const result = cleanResult(linked.answer, pages, files, { id: subjectId, name: subject || suggestedSubject });
     if (result.refused && !result.tasks.length && !result.words.length) throw new KidError(MATH_NOT_CHECKED);
+    if (job.kind === 'exercises') await this.#withoutHomework(kidId, job.state, result);
     job.read(
       { title, result: await this.#withTemplates(kidId, job, result, linked.crops), place },
       announce,
@@ -69,6 +74,21 @@ export class RecordJobResultCommandHandler implements RequestHandler<Input, bool
     job.followTopic(topics.canonical(job.state.topicId));
     await jobs.save(job);
     return true;
+  }
+
+  // Why dropped and not withheld: the app asked for new exercises, so a copy of the homework is simply a bad one.
+  async #withoutHomework(kidId: string, job: Readonly<Job>, result: MaterialResult): Promise<void> {
+    const jobs = await this.deps.jobs.readAll(kidId);
+    const homework = [
+      ...openHomework(jobs, homeworkSince(this.deps.clock.today())),
+      ...homeworkQuestions(jobs.find((j) => j.id === job.homeworkJobId)),
+    ];
+    const other = result.tasks.filter((t) => !repeatsHomework(t.question, homework));
+    const repeated = result.tasks.length - other.length;
+    if (!repeated) return;
+    if (!other.length && !result.words.length) throw new KidError(ONLY_HOMEWORK);
+    result.tasks = other;
+    result.repeated = repeated;
   }
 
   async #linked(kidId: string, job: MaterialJob<Job>, answer: Record<string, unknown>, files: string[]) {

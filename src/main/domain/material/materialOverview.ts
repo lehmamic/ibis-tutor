@@ -76,6 +76,7 @@ export function materialOverview(input: MaterialOverviewInput): MaterialTree {
       topics: e.topics,
       ...(goal !== undefined ? { goal } : {}),
       solveRate: solveRate(e, input.tasks, tally),
+      ...(e.homework ? { homework: e.homework } : {}),
     };
     const topics = bySubject.get(subject) ?? new Map<string, TreeEntry[]>();
     topics.set(topic, [...(topics.get(topic) ?? []), item]);

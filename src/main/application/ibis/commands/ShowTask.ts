@@ -4,6 +4,7 @@ import type { Task } from '../../../domain/content/types.ts';
 import { DIRECTIONS } from '../../../domain/languages/types.ts';
 import type { Practice } from '../../../domain/practice/Practice.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
+import { homeworkNow, refuseHomework } from '../../methods/homeworkNow.ts';
 import { audibleTasks, heardItems, listeningIn, taskToShow, wordToShow } from '../../methods/learningItems.ts';
 import { kidId, token } from '../../schemas.ts';
 import type { IbisDeps } from '../IbisDeps.ts';
@@ -59,6 +60,7 @@ export class ShowTaskCommandHandler implements RequestHandler<Input, ShownTask> 
       ? withQuestionsHere(taskToShow(found, subjects), audible, practice)
       : word && wordToShow(word, args.direction, { words: content.words, subjects });
     if (!task) throw new Error('Not found. Use an id from next_round or list_tasks.');
+    if (args.taskId) refuseHomework(task.question, await homeworkNow(this.deps, kidId));
     const shown = putTask(practice, task);
     await showPractice(this.deps, kidId, running);
     return shown;

@@ -286,7 +286,7 @@ function AgentChecks({ agent, row, actions }: { agent: AgentTool; row: string; a
             <Icon of={Timer} size={16} /> {test === 'running' ? 'Testaufruf läuft …' : 'Testaufruf'}
           </Button>
         )}
-        {agent.id === 'antigravity' && (
+        {agent.hasUsage && (
           <Button
             $small
             $variant="quiet"
