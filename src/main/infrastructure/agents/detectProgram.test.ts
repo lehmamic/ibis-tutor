@@ -52,7 +52,12 @@ const detectAgy = async (fake: Fake | null) => {
 
 const CODEX_ANSWERS: Record<string, Record<string, unknown>> = {
   'account/read': { account: { type: 'chatgpt', email: 'eltern@example.com' } },
-  'model/list': { data: [{ model: 'gpt-7', displayName: 'GPT 7', hidden: false }] },
+  'model/list': {
+    data: [
+      { model: 'gpt-7-mini', displayName: 'GPT 7 mini', hidden: false },
+      { model: 'gpt-7', displayName: 'GPT 7', hidden: false, isDefault: true },
+    ],
+  },
   'account/rateLimits/read': { rateLimits: { primary: { usedPercent: 25, windowDurationMins: 300 } } },
 };
 const detectCodex = async (fake: Fake | null) => {
@@ -110,10 +115,15 @@ test('Codex: missing, too old, logged out, ready; only the exit code decides', a
 
 test('the account and the models of Codex load after the state and are there at the next look', async () => {
   const { setup, home, asked } = await detectCodex({ version: 'codex-cli 0.179.0' });
-  assert.equal((await setup.models())[0].id, setup.defaultModel);
+  const known = setup.defaultModel;
+  assert.equal((await setup.models())[0].id, known);
   await setImmediate();
   assert.deepEqual(asked, ['account/read', 'model/list']);
-  assert.deepEqual(await setup.models(), [{ id: 'gpt-7', label: 'GPT 7', hint: '' }]);
+  assert.deepEqual(await setup.models(), [
+    { id: 'gpt-7', label: 'GPT 7', hint: '' },
+    { id: 'gpt-7-mini', label: 'GPT 7 mini', hint: '' },
+  ]);
+  assert.equal(setup.defaultModel, 'gpt-7');
   const again = await setup.detect();
   assert.equal(again.state === 'ready' && again.account, 'eltern@example.com');
   assert.deepEqual(await setup.usage?.(), { known: true, buckets: [{ name: '5 h', remaining: 0.75 }] });

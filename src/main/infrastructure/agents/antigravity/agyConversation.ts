@@ -42,7 +42,7 @@ export function converseWithAgy(job: AgyConversation, runtime: AgyRuntime): Agen
     onEvent(event);
   };
   const problem = ({ failure, message, spawnCode }: AgyProblem) => {
-    call.end({ outcome: failure, spawnCode });
+    call.end({ outcome: failure, spawnCode, reason: message });
     exit(errorEvent(failure, message, true));
   };
   const child = startAgy(job, runtime, call, {
@@ -56,7 +56,7 @@ export function converseWithAgy(job: AgyConversation, runtime: AgyRuntime): Agen
       if (stopped) return;
       call.answered(result.ok ? answer : result.error);
       answer = '';
-      call.turn(result.ok, Date.now() - turnStarted);
+      call.turn(result.ok, Date.now() - turnStarted, result.ok ? undefined : result.error);
       onEvent(
         result.ok
           ? { type: 'done', ended: false }
@@ -67,10 +67,10 @@ export function converseWithAgy(job: AgyConversation, runtime: AgyRuntime): Agen
     onExit: ({ code, signal, stderr, output }) => {
       clearTimeout(quiet);
       const failed = !stoppedByUs && (code !== 0 || signal !== null);
-      const message = stderr.trim() || output;
-      const failure = agyFailure({ message });
-      call.end({ outcome: failed ? failure : 'ok', exitCode: code, signal: signal ?? undefined, stderr });
-      exit(failed ? errorEvent(failure, message || STOPPED, true) : { type: 'done', ended: true });
+      const reason = stderr.trim() || output || STOPPED;
+      const failure = agyFailure({ message: reason });
+      call.end({ outcome: failed ? failure : 'ok', exitCode: code, signal: signal ?? undefined, stderr, reason });
+      exit(failed ? errorEvent(failure, reason, true) : { type: 'done', ended: true });
     },
   });
   if ('failure' in child) {

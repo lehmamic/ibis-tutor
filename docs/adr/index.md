@@ -45,3 +45,4 @@ The status of an ADR is exactly one of `Proposed`, `Accepted`, `Deprecated` or `
 | [ADR-037](037-codex-through-its-app-server.md) | Codex works through its app-server, and the app reads files for it | ![Accepted](https://img.shields.io/badge/-Accepted-green) |
 | [ADR-038](038-languages-are-data-at-the-subject.md) | Languages are data at the subject | ![Accepted](https://img.shields.io/badge/-Accepted-green) |
 | [ADR-039](039-listening-is-a-direction-with-its-own-state.md) | Listening is a direction with its own learning state, and the window gets the text only to play it | ![Accepted](https://img.shields.io/badge/-Accepted-green) |
+| [ADR-040](040-codex-tool-host-and-account-model.md) | Codex may start its own tool host, and takes the default model of the account | ![Accepted](https://img.shields.io/badge/-Accepted-green) |

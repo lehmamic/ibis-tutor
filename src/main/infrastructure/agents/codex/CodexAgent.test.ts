@@ -19,6 +19,7 @@ import {
 import { MemoryLogger } from '../../../../../test/fakes/MemoryLogger.ts';
 import { useTempIbisHome } from '../../../../../test/helpers/tempIbisHome.ts';
 import type { AgentEvent, AgentTask } from '../../../application/abstractions/IAgent.ts';
+import type { CodexCallSettings } from './codexCall.ts';
 import type { CodexRuntime } from './codexRun.ts';
 
 const home = await useTempIbisHome('ibis-codex-');
@@ -38,11 +39,13 @@ const APP_TOOLS = { url: 'http://127.0.0.1:1/mcp', token: TOKEN, callId: 'episod
 const RESET_S = 1_893_488_400;
 const isoOf = (seconds: number) => new Date(seconds * 1000).toISOString();
 
-function setUp(script: CodexScript, runtime: Partial<CodexRuntime> = {}, skillScripts = true) {
+const CHOSEN: CodexCallSettings = { model: 'gpt-6-luna', effort: 'low' };
+
+function setUp(script: CodexScript, runtime: Partial<CodexRuntime> = {}, skillScripts = true, settings = CHOSEN) {
   const fake = fakeCodex(script);
   const logger = new MemoryLogger();
   const agent = new CodexAgent({
-    call: () => ({ model: 'gpt-6.2-sol', effort: 'low' }),
+    call: () => settings,
     skillScripts: () => skillScripts,
     runtime: {
       program: () => fake.program,
@@ -77,7 +80,7 @@ test('the thread starts without an execution environment, approvals or a transcr
   const [thread] = sent('thread/start').map((m) => m.params!);
   assert.deepEqual(
     [thread.environments, thread.ephemeral, thread.approvalPolicy, thread.sandbox, thread.model],
-    [[], true, 'never', 'read-only', 'gpt-6.2-sol'],
+    [[], true, 'never', 'read-only', 'gpt-6-luna'],
   );
   assert.ok(String(thread.cwd).startsWith(fake.tmp));
   const [{ start }] = fake.received();
@@ -291,6 +294,22 @@ test('a refused start and a refused turn are failed with the message of Codex', 
   }
 });
 
+test('without a chosen model Codex gets none and takes the default of the account', unixOnly, async () => {
+  const { agent, sent, logger } = setUp(OK, {}, true, {});
+  assert.deepEqual(await agent.ask(TASK), { ok: true, text: 'Hello.' });
+  assert.ok(!('model' in sent('thread/start')[0].params!));
+  const end = logger.at('info').at(-1)!.fields!;
+  assert.deepEqual([end.model, end.resolvedModel], ['default', 'gpt-6-luna']);
+});
+
+test('a model the account does not have fails with the reason in the log', unixOnly, async () => {
+  const { agent, logger } = setUp(OK, {}, true, { model: 'gpt-unknown' });
+  const reply = await agent.ask(TASK);
+  assert.equal(!reply.ok && reply.kind, 'failed');
+  const end = logger.at('warn').find((e) => e.event === 'call.finished')!;
+  assert.match(String(end.fields!.reason), /'gpt-unknown' model is not supported/);
+});
+
 test('a schema is sent in the strict form, and an answer that is no JSON is failed', unixOnly, async () => {
   const schema = { type: 'object', properties: { word: { type: 'string' } } };
   const { reply, sent } = await heard(OK, { schema });
@@ -452,6 +471,21 @@ test('a quiet turn ends the conversation, a running app tool and the time betwee
     ],
   );
   assert.ok(await emptied(fake.tmp));
+});
+
+test('a failed turn and the end of a conversation are in the log with their reason', unixOnly, async () => {
+  const { session, end, logger } = talk({ turns: [[codexFailed('Overloaded')], [{ stderr: 'broken' }, { exit: 3 }]] });
+  for (const text of ['1', '2']) {
+    session.send(text);
+    await end();
+  }
+  assert.deepEqual(
+    logger.at('warn').map((e) => [e.event, e.fields!.reason]),
+    [
+      ['turn.finished', 'Overloaded'],
+      ['call.finished', 'broken'],
+    ],
+  );
 });
 
 test('a conversation whose process ends reports it once', unixOnly, async () => {

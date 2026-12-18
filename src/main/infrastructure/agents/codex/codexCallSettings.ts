@@ -1,10 +1,10 @@
-import { agentCall } from '../../../application/settings/agentCall.ts';
+import { agentOf } from '../../../domain/agents/agents.ts';
 import { agents } from '../../settings/settings.ts';
-import { codexAgentSetup } from './CodexAgentSetup.ts';
 import { type CodexCallSettings, codexEffort } from './codexCall.ts';
 
+// Why no default: which models exist depends on the account, and without a model Codex takes the default of the account.
 export function codexCallSettings(): CodexCallSettings {
-  const { model, effort } = agentCall(agents(), codexAgentSetup());
+  const { model, effort } = agentOf(agents(), 'codex');
   const codex = codexEffort(effort);
-  return codex ? { model, effort: codex } : { model };
+  return { ...(model ? { model } : {}), ...(codex ? { effort: codex } : {}) };
 }

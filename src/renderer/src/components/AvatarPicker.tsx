@@ -50,6 +50,8 @@ type Props = {
   onRemove: (id: string) => Promise<string | null>;
 };
 
+const UNKNOWN_AGENT = { id: 'claude', program: 'Ibis' };
+
 const wishName = (wish: string) => wish.trim().slice(0, OWN_AVATAR_NAME_LENGTH) || DEFAULT_OWN_AVATAR_NAME;
 
 export function AvatarPicker({ value, saved, onChange, onBusyChange, own, onKeep, onRemove }: Props) {
@@ -62,7 +64,7 @@ export function AvatarPicker({ value, saved, onChange, onBusyChange, own, onKeep
   const [fallback, setFallback] = useState<string[] | null>(null);
   const [tools] = useTools();
   const [failure, setFailure] = useState<AgentFailure | null>(null);
-  const failureText = agentFailureText(failure ?? 'failed', activeAgentOf(tools)?.program ?? 'Ibis');
+  const failureText = agentFailureText(failure ?? 'failed', activeAgentOf(tools) ?? UNKNOWN_AGENT);
   const [keepNotice, setKeepNotice] = useState<string | null>(null);
   const [removing, setRemoving] = useState<OwnAvatar | null>(null);
   const [keptBuilder, setKeptBuilder] = useState<string | null>(null);

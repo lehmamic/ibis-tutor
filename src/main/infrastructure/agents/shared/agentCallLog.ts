@@ -7,6 +7,7 @@ import { skillStoreDir } from '../skillStore.ts';
 import type { CallFailure } from './agentFailure.ts';
 import { grantsScripts } from './appTools.ts';
 import { addUsage, type CallUsage, usageSince } from './callUsage.ts';
+import { redact } from './redact.ts';
 import type { ToolUse, ToolUseFolders, ToolUseReader } from './toolUse.ts';
 
 export type AgentCallOutcome = 'ok' | CallFailure;
@@ -16,10 +17,11 @@ export type CallFinish = {
   signal?: string;
   spawnCode?: string;
   stderr?: string;
+  reason?: string;
 };
 export type AgentCall = {
   correlationId: string;
-  turn(ok: boolean, durationMs: number): void;
+  turn(ok: boolean, durationMs: number, reason?: string): void;
   sent(part: 'instructions' | 'prompt', text: string): void;
   answered(text: string): void;
   event(event: Record<string, unknown>): void;
@@ -28,6 +30,7 @@ export type AgentCall = {
 };
 
 export const STDERR_TAIL_CHARS = 300;
+export const REASON_CHARS = 300;
 const CALM_OUTCOMES: AgentCallOutcome[] = ['ok', 'cancelled'];
 
 export const stderrTail = (stderr: string | undefined): string | undefined => {
@@ -35,6 +38,13 @@ export const stderrTail = (stderr: string | undefined): string | undefined => {
     .trim()
     .slice(-STDERR_TAIL_CHARS);
   return tail || undefined;
+};
+
+const reasonField = (reason: string | undefined): { reason?: string } => {
+  const text = redact(stripAnsi(reason ?? ''))
+    .trim()
+    .slice(0, REASON_CHARS);
+  return text ? { reason: text } : {};
 };
 
 export type CallSettings = { model?: string; effort?: string };
@@ -95,8 +105,10 @@ export function startAgentCall(
   };
   return {
     correlationId,
-    turn(ok, durationMs) {
-      logger.debug(agent, 'turn.finished', { ...base, ok, durationMs, ...turnUsage });
+    turn(ok, durationMs, reason) {
+      const fields = { ...base, ok, durationMs, ...turnUsage };
+      if (ok) logger.debug(agent, 'turn.finished', fields);
+      else logger.warn(agent, 'turn.finished', { ...fields, ...reasonField(reason) });
     },
     sent(part, text) {
       logger.debug(agent, 'call.sent', { correlationId, part, length: text.length, content: text });
@@ -114,7 +126,7 @@ export function startAgentCall(
     limit(level, resetsAt) {
       logger.warn(agent, 'call.limit', { ...base, level, ...(resetsAt ? { resetsAt } : {}) });
     },
-    end({ outcome, exitCode, signal, spawnCode, stderr }) {
+    end({ outcome, exitCode, signal, spawnCode, stderr, reason }) {
       if (ended) return;
       ended = true;
       const fields = {
@@ -132,7 +144,7 @@ export function startAgentCall(
         stderrTail: stderrTail(stderr),
       };
       if (CALM_OUTCOMES.includes(outcome)) logger.info(agent, 'call.finished', fields);
-      else logger.warn(agent, 'call.finished', fields);
+      else logger.warn(agent, 'call.finished', { ...fields, ...reasonField(reason) });
     },
   };
 }

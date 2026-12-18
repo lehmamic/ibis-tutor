@@ -16,7 +16,7 @@ const SYSTEM_READ = [
 ];
 
 export type Command = { command: string; args: string[] };
-export type Released = { name: string; path: string; kind: 'folder' | 'file'; writable?: boolean };
+export type Released = { name: string; path: string; kind: 'folder' | 'file'; writable?: boolean; runs?: boolean };
 
 const subpath = (p: string) => `(subpath "${p}")`;
 const param = (name: string) => `(subpath (param "${name}"))`;
@@ -38,7 +38,10 @@ const profile = (places: Released[]): string =>
       .map(released)
       .join(' ')} (literal "/dev/null") (literal "/dev/tty") (literal "/dev/dtracehelper"))`,
     '(deny process-exec)',
-    `(allow process-exec (literal "/bin/bash") ${param('PROGRAM')})`,
+    `(allow process-exec (literal "/bin/bash") ${param('PROGRAM')} ${places
+      .filter((place) => place.runs)
+      .map(released)
+      .join(' ')})`,
   ].join('\n');
 
 export function inSandbox(program: ProgramFile, places: Released[], args: string[]): Command {

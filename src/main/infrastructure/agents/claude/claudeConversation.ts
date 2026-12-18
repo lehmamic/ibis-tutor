@@ -76,9 +76,10 @@ export function startConversation(options: ConversationOptions): AgentSession {
     const ok = !event.is_error;
     call.answered(answer || String(event.result || ''));
     answer = '';
-    call.turn(ok, Date.now() - turnStarted);
+    const error = ok ? '' : String(event.result || '');
+    call.turn(ok, Date.now() - turnStarted, error);
     if (ok) refusal = null;
-    onEvent(ok ? { type: 'done', ended: false } : failed(String(event.result || ''), false).event);
+    onEvent(ok ? { type: 'done', ended: false } : failed(error, false).event);
   });
   const exit = (event: AgentEvent) => {
     if (stopped) return;
@@ -88,8 +89,9 @@ export function startConversation(options: ConversationOptions): AgentSession {
   const endWithStartError = (e: unknown): AgentEvent => {
     const spawnError = startError(e, folder);
     const failure = failureOf({ spawnError });
-    call.end({ outcome: failure, stderr: errors, spawnCode: spawnCodeOf(spawnError) });
-    return errorEvent(failure, startFailureText(spawnError), true);
+    const reason = startFailureText(spawnError);
+    call.end({ outcome: failure, stderr: errors, spawnCode: spawnCodeOf(spawnError), reason });
+    return errorEvent(failure, reason, true);
   };
   try {
     child = spawn(options.command ?? CLAUDE_COMMAND, args, {
@@ -115,6 +117,7 @@ export function startConversation(options: ConversationOptions): AgentSession {
       exitCode: code,
       signal: closeSignal ?? undefined,
       stderr: errors,
+      reason: errors.trim() || STOPPED,
     });
     exit(broken ? event : { type: 'done', ended: true });
   });

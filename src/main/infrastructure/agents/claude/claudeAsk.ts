@@ -3,7 +3,7 @@ import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
 import { AGENT_TIME_LIMIT_MS, type AgentReply, type AgentTask } from '../../../application/abstractions/IAgent.ts';
 import type { ILogger } from '../../../application/abstractions/ILogger.ts';
 import { whenPathReady } from '../../system/shellPath.ts';
-import type { AgentCallOutcome } from '../shared/agentCallLog.ts';
+import type { CallFinish } from '../shared/agentCallLog.ts';
 import type { CallEnd } from '../shared/agentFailure.ts';
 import {
   endProcess,
@@ -79,18 +79,23 @@ export async function askClaude({
       if (child) endProcess(child);
       fail({ cancelled: true }, CANCELLED);
     };
-    const finish = (reply: AgentReply, outcome: AgentCallOutcome, exitCode?: number | null, spawnCode?: string) => {
+    const finish = (reply: AgentReply, end: CallFinish) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
       signal?.removeEventListener('abort', onAbort);
-      call.end({ outcome, exitCode, stderr: err, spawnCode });
+      call.end({ ...end, stderr: err });
       resolve(reply);
     };
-    const fail = (end: CallEnd, error: string, exitCode?: number | null) => {
+    const fail = (end: CallEnd, error: string, exit: Pick<CallFinish, 'exitCode' | 'reason'> = {}) => {
       const failure = failureOf({ ...end, limited: !!refusal });
       if (!settled) onEvent?.(errorEvent(failure, error, true, refusal?.resetsAt));
-      finish(failedReply(failure, error, refusal?.resetsAt), failure, exitCode, spawnCodeOf(end.spawnError));
+      finish(failedReply(failure, error, refusal?.resetsAt), {
+        outcome: failure,
+        spawnCode: spawnCodeOf(end.spawnError),
+        reason: error,
+        ...exit,
+      });
     };
     const failToStart = (e: unknown) => {
       const spawnError = startError(e, folder);
@@ -137,10 +142,13 @@ export async function askClaude({
       if (answer && !settled) call.answered(String(answer.result || ''));
       if (answer && !answer.is_error && code === 0) {
         if (!settled) onEvent?.({ type: 'done', ended: true });
-        return finish({ ok: true, text: String(answer.result || '') }, 'ok', code);
+        return finish({ ok: true, text: String(answer.result || '') }, { outcome: 'ok', exitCode: code });
       }
-      const message = String(answer?.result || err || plain.trim() || UNKNOWN_ERROR);
-      fail({ message: `${message}\n${err}` }, message, code);
+      const printed = err || plain.trim() || UNKNOWN_ERROR;
+      const message = String(answer?.result || printed);
+      // Why: without is_error the result is Claude's answer, and an answer never goes into the log above debug.
+      const reason = answer?.is_error ? message : printed;
+      fail({ message: `${message}\n${err}` }, message, { exitCode: code, reason });
     });
   });
 }

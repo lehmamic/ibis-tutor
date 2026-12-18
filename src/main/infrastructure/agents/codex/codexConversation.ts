@@ -46,7 +46,7 @@ export function converseWithCodex(job: CodexConversation, runtime: CodexRuntime)
   };
   const problem = ({ failure, message, spawnCode }: CodexProblem) => {
     clearTimeout(quiet);
-    call.end({ outcome: failure, spawnCode });
+    call.end({ outcome: failure, spawnCode, reason: message });
     exit(errorEvent(failure, message, true));
   };
 
@@ -60,7 +60,7 @@ export function converseWithCodex(job: CodexConversation, runtime: CodexRuntime)
       if (stopped) return;
       call.answered(result.ok ? answer : result.error);
       answer = '';
-      call.turn(result.ok, Date.now() - turnStarted);
+      call.turn(result.ok, Date.now() - turnStarted, result.ok ? undefined : result.error);
       onEvent(
         result.ok ? { type: 'done', ended: false } : errorEvent(result.failure, result.error, false, result.resetsAt),
       );
@@ -70,11 +70,11 @@ export function converseWithCodex(job: CodexConversation, runtime: CodexRuntime)
     onProblem: problem,
     onExit: ({ code, signal, stderr, output }) => {
       clearTimeout(quiet);
-      const message = stderr.trim() || output;
-      const failure = codexFailure({ message });
-      const finish = { exitCode: code, signal: signal ?? undefined, stderr };
+      const reason = stderr.trim() || output || STOPPED;
+      const failure = codexFailure({ message: reason });
+      const finish = { exitCode: code, signal: signal ?? undefined, stderr, reason };
       call.end({ outcome: stoppedByUs ? 'ok' : failure, ...finish });
-      exit(errorEvent(failure, message || STOPPED, true));
+      exit(errorEvent(failure, reason, true));
     },
   });
   if ('failure' in started) {

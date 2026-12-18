@@ -168,6 +168,7 @@ test('a used-up quota is a limit event and a warning before the error', unixOnly
     ['limit', 'error'],
   );
   assert.ok(logger.at('warn').some((e) => e.event === 'call.limit'));
+  assert.equal(logger.at('warn').at(-1)!.fields!.reason, 'RESOURCE_EXHAUSTED');
 });
 
 test(
@@ -208,7 +209,7 @@ test(
 );
 
 test('a conversation reports a missing login that agy prints on stdout', unixOnly, async () => {
-  const { agent } = setUp(() => "read -r a\necho 'authentication failed or timed out'\nexit 1");
+  const { agent, logger } = setUp(() => "read -r a\necho 'authentication failed or timed out'\nexit 1");
   const error = await new Promise<AgentEvent>((resolve) => {
     const session = agent.converse({
       kind: 'talk',
@@ -223,6 +224,7 @@ test('a conversation reports a missing login that agy prints on stdout', unixOnl
     session.send('One.');
   });
   assert.deepEqual(error.type === 'error' && [error.setup, error.ended], ['notLoggedIn', true]);
+  assert.equal(logger.at('warn').at(-1)!.fields!.reason, 'authentication failed or timed out');
 });
 
 test('agy gets a home of its own and no other variable of the user', unixOnly, async () => {

@@ -37,7 +37,7 @@ function skillLines(store: string): string[] {
 // Why in the instructions: Codex loads its own skills only through a shell, which no agent gets (ADR-037).
 const skillsNote = (store: string): string =>
   [
-    `Skills are instructions in files. To load a skill, read its SKILL.md with the tool ${READ_FILE} and follow it. Files a skill names are relative to its folder. When an order or a skill names a skill, or one fits the work, load it before you start. These are all skills:`,
+    `Skills are instructions in files. To load a skill, read its SKILL.md with the tool ${READ_FILE} and follow it. Copy its path exactly from the list: every path starts with "${path.join(store, AGENT_SKILLS)}${path.sep}". Files a skill names are relative to its folder. When an order or a skill names a skill, or one fits the work, load it before you start. These are all skills:`,
     ...skillLines(store),
   ].join('\n');
 
