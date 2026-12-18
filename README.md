@@ -2,7 +2,7 @@
 
 Ibis Tutor is a desktop learning app for children, built together with the child it is for. It supports planning exams and homework, practising in short sessions and learning study techniques.
 
-Claude Code drives the app. Ibis, the tutor, sits in a column on the right of every page and:
+Ibis, the tutor, sits in a column on the right of every page and:
 
 - plans exams and topics with the child,
 - guides exercises,
@@ -10,21 +10,23 @@ Claude Code drives the app. Ibis, the tutor, sits in a column on the right of ev
 - adjusts the plan after every result,
 - reads photographed notebook pages or typed topics and turns them into exercises.
 
+Ibis works through an **agent**: a program on the computer that thinks for Ibis. The app works with Claude Code, Antigravity and Codex. One of them is enough to learn.
+
 This README has two parts: [For users and parents](#for-users-and-parents) (install, use, settings) and [For developers](#for-developers) (build, release, configuration, data format). The architecture is in [`docs/architecture.md`](docs/architecture.md).
 
 ## Overview: the app starts empty
 
 The app ships without content. All content comes in through the app itself:
 
-1. On the first start, the app asks whether children or adults learn with it. For children, the parents set a password and create the first child. Adults can start right away.
+1. On the first start, you set up an agent. Then the app asks whether children or adults learn with it. For children, the parents set a password and create the first child. Adults can start right away.
 2. The child uploads photos from the notebook.
-3. Claude reads them and suggests words and exercises.
+3. Ibis reads them and suggests words and exercises.
 4. The parents approve the suggestions. Adults need no approval.
 5. The child practises.
 
 ## For users and parents
 
-The sections [Installing](#installing), [Starting](#starting), [Parents profile and settings](#parents-profile-and-settings), [Feedback](#feedback) and [Log viewer](#log-viewer) describe how to install and use the app.
+The sections [Installing](#installing), [Setting up an agent](#setting-up-an-agent), [Parents profile and settings](#parents-profile-and-settings), [Feedback](#feedback) and [Log viewer](#log-viewer) describe how to install and use the app.
 
 ## Installing
 
@@ -33,12 +35,18 @@ The sections [Installing](#installing), [Starting](#starting), [Parents profile 
 | Requirement | Details |
 |---|---|
 | Mac | **macOS** 12 (Monterey) or newer, Apple Silicon or Intel. There is no version for Windows and Linux yet. |
-| Claude account | A subscription (for example Claude Pro) for [Claude Code](https://claude.com/claude-code). |
-| Python (optional) | Ibis checks its math with a calculation program, see [Python for the math scripts](#python-for-the-math-scripts). |
+| An agent with an account | One of the three below. |
+| Python (optional) | Ibis checks its math with a calculation program. The app offers to set it up, see [First start](#first-start). |
 
-Ibis runs on Claude Code: the chat column, the learning plan, exercises, worksheets and reading material (photos or typed topics). Without Claude Code the app starts, but Ibis is missing. Because all content comes in through Ibis, the app then stays empty.
+| Agent | Account | Limits |
+|---|---|---|
+| [Claude Code](https://claude.com/claude-code) (Anthropic) | Claude account with a subscription, for example Claude Pro | None. The only agent that can search the web for sources. |
+| Antigravity (Google) | Google account | Works only on macOS. No web search for sources. |
+| Codex (OpenAI) | ChatGPT account, for example ChatGPT Plus | Works only on macOS. No web search for sources. |
 
-Nothing has to be installed beforehand. The app sets up Claude Code itself (see [First start](#first-start)). Homebrew is not needed.
+Without an agent the app starts, but Ibis is missing: no chat, no learning plan, no exercises with Ibis, and new material is not read. Because all content comes in through Ibis, the app then stays empty.
+
+Nothing has to be installed beforehand. The app installs the agent itself (see [Setting up an agent](#setting-up-an-agent)).
 
 ### Download and install
 
@@ -47,59 +55,181 @@ Nothing has to be installed beforehand. The app sets up Claude Code itself (see 
 3. Open it and drag «Ibis Tutor» onto the folder «Programme» (Applications).
 4. Start «Ibis Tutor» with a double-click.
 
-The releases are signed with an Apple certificate and notarized by Apple. macOS asks at most once whether to open the app downloaded from the internet. Only versions up to 1.0.0-alpha.3 and self-packed apps need an extra step, see [Older or self-packed versions](#older-or-self-packed-versions).
+The app is signed with an Apple certificate and notarized by Apple. macOS asks at most once whether to open the app downloaded from the internet.
 
 ### First start
 
 1. In a new data folder, the app first shows «Ibis einrichten» (set up Ibis).
-   - It finds the agents on the computer and proposes one that is ready. Choose an agent, install it and log in; the app does both (details in [Setting up the agents](#setting-up-the-agents)).
-   - With a data folder that is already set up, the screen shows on the first start on a computer when the active agent is not ready or Python is missing; «Weiter» (continue) goes on without it.
-   - While the Python packages install, «Weiter» and «Später» are disabled until the installation ends (done, failed or cancelled with «Abbrechen»). Before it starts, both stay enabled because Python is optional.
-   - «Später» (later) goes on without Ibis until the next start.
-   - Everything on this screen is also available later in the settings under «Werkzeuge» (tools), see [Parents profile and settings](#parents-profile-and-settings).
+   - Choose an agent, install it and log in: [Setting up an agent](#setting-up-an-agent) describes each step.
+   - Python is optional. «Installieren …» in the line «Python (optional)» adds what Ibis needs to check its math.
+   - The button at the bottom says «Weiter» (continue) when the agent is ready, otherwise «Später» (later). It is disabled while the Python packages install.
+   - With «Später» the app goes on without Ibis. «Einrichten» (set up) in the Ibis column opens the setup again.
 2. The app asks whether children or adults learn with it.
    - «Kinder» (children): the parents set a password and create the first child. From then on, setting up an agent needs this password.
    - «Erwachsene» (adults): start right away (see [Parents profile and settings](#parents-profile-and-settings)).
+
+With a data folder that is already set up, «Ibis einrichten» shows on the first start on a computer when the agent is not ready or Python is missing.
 
 ### Keeping it up to date
 
 | Version | How it updates |
 |---|---|
-| 1.0.0-alpha.5 and later | The app updates itself from the releases (on by default). Switching it off and choosing another channel: [Updates](#updates). |
+| 1.0.0-alpha.5 and later | The app updates itself from the releases (on by default). Switching it off and choosing another channel: [Parents profile and settings](#parents-profile-and-settings). |
 | up to 1.0.0-alpha.4 | Update once by hand: quit Ibis Tutor, download the newest `.dmg` as above and replace the app in «Programme». After that, the app updates itself. |
 
 What changed in a version is in the release notes of every release.
 
-The data in `~/.ibis-tutor` stays; the app migrates it at start. Up to 1.0.0-alpha.2 the data was in `~/.ibis-studio`. The new version moves that folder on the first start, but only if `~/.ibis-tutor` is still empty. Otherwise the old data stays unchanged in `~/.ibis-studio`.
+### Where the data is
 
-### Older or self-packed versions
+All data is in the folder `~/.ibis-tutor` on this computer. An update keeps it; the app brings it to the newest format at the start and makes a copy first. The setting «Datenordner» moves it to another folder.
 
-Versions up to 1.0.0-alpha.3 and self-packed apps (`npm run dist:unsigned`) are only signed ad hoc. On the first start, macOS says that Apple cannot check the app for malware and does not open it.
+Up to 1.0.0-alpha.2 the data was in `~/.ibis-studio`. The new version moves that folder on the first start, but only if `~/.ibis-tutor` is still empty. Otherwise the old data stays unchanged in `~/.ibis-studio`.
 
-**With the terminal.** Allow the app and start it (run the two lines one by one):
+## Setting up an agent
 
-```sh
-xattr -dr com.apple.quarantine "/Applications/Ibis Tutor.app"
-open -a "Ibis Tutor"
-```
+You set up an agent in one of two places:
 
-If the app is in another place (for example `~/Applications`):
+- on the first start, on the screen «Ibis einrichten»,
+- later under «Einstellungen» (settings) → «Werkzeuge» (tools). On the left is the list of the agents, on the right are the details of the selected one.
 
-1. Type `xattr -dr com.apple.quarantine ` (with a space at the end).
-2. Drag the app from the Finder into the terminal; this fills in the right path.
-3. Press Enter.
-4. Start the app with a double-click.
+In the mode «Kinder», the app asks for the parents' password.
 
-**Without the terminal.**
+### Step by step
 
-1. Open the app once and close the message.
-2. Go to System Settings → Privacy & Security → «Dennoch öffnen» (Open Anyway).
-3. Confirm with the Mac password.
-4. Click «Dennoch öffnen» again in the next message.
+1. **Choose.**
+   - On the first start: pick an agent under «Mit welchem Agent soll Ibis arbeiten?». The app marks one with «(Vorschlag)» (suggestion), if possible one that is already ready.
+   - In the settings: select the agent in the list and turn on its switch.
+2. **Install.** Click «Installieren …», then «Ja, installieren». This takes about a minute and needs no administrator password. If the agent is there but too old, click «Aktualisieren» (update).
+3. **Log in.** Click «Anmelden» in the line «Anmeldung bei …». The login page opens in the browser; afterwards the app goes on by itself. If the page shows a code, paste it into the field in the app.
+   - Claude Code: a login that already exists on this computer counts for Ibis too.
+   - Antigravity and Codex: the login is only for Ibis Tutor. Log in here even if you already use the program yourself.
+4. **Test.** Click «Testaufruf starten» (start a test call). The line shows up when the agent is ready. It says how long the answer took, or what is wrong.
+5. **Model and effort** (optional, only in the settings). Under «Modell und Aufwand»:
+   - «Modell»: the suggested model is a good start. A change counts from the next job on.
+   - «Aufwand» (effort): how thoroughly the agent thinks, «Wenig» (low), «Normal» or «Viel» (high). More takes longer. «Automatisch (je nach Auftrag)» lets the app decide. Antigravity has no such choice; its models carry the effort in their name.
 
-The button shows up only for about an hour after the start attempt. If it is gone, open the app again.
+### Several agents and their order
 
-The `.dmg` files from the full build runs of pull requests (label `full-build`) are not signed at all and are not meant for installing. On Apple Silicon the app does not start even after `xattr`.
+One agent is enough. A second one helps when the quota of the first is used up.
+
+- The first agent in the list that is switched on is the default, marked «Standard». «Nach oben» (up) and «Nach unten» (down) move the selected agent.
+- At least one agent must stay switched on.
+- When a quota is used up, Ibis goes on with the next agent in the list that is switched on and ready, and later returns to the first. So log in to the second agent beforehand.
+- If no agent is left, the Ibis column says from when on Ibis is back.
+- «Kontingent anzeigen» (show quota) tells how much is left for Antigravity and Codex. For Claude, the details show a note when the quota is almost or completely used up.
+- The web search for sources always needs Claude Code, switched on and ready. It may be at any place in the list.
+
+### If something does not work
+
+| What you see | What to do |
+|---|---|
+| The installation or update fails | Check the internet connection and try again. Or click «Lieber selbst im Terminal machen»: it shows the command to copy. Then click «Erneut prüfen» (check again). |
+| The agent is not found after the installation | Quit Ibis Tutor and start it again. |
+| «Zu alt» (too old), but there is no button «Aktualisieren» | The program comes from Homebrew. The app shows the command for the terminal. |
+| The login did not arrive | Click «Anmelden» again, or «Im Terminal anmelden». For Antigravity there is also «Mit einem Code anmelden» (log in with a code). |
+| The test call took too long | Try again. If it stays slow, choose a faster model. |
+| The quota is used up | Wait until the time shown, or switch on a second agent. |
+| The Ibis column says «Ibis kann nicht starten: …» | Click «Einrichten» there. |
+| Another error | Open the log with Hilfe → «Protokoll anzeigen …» and choose the area `claude`, `antigravity` or `codex` (see [Log viewer](#log-viewer)). «Fehler melden» there sends a report. |
+
+## Parents profile and settings
+
+The parents have their own profile.
+
+- Choose it in the profile menu at the bottom left like a child; the app then asks for the password.
+- It has its own tabs: **Kinder** (children: create, edit, delete), **Freigaben** (approvals, for all children), **Fächer** (subjects: mission, learning method per topic, learning record, glossary, sources), **Material**, **Fortschritt** (progress) and **Einstellungen** (settings).
+- After 15 minutes without a parents action it closes again, after an hour at the latest.
+- A deleted profile goes to the folder `deleted/` in the data folder.
+
+| Group | Setting | Effect |
+|---|---|---|
+| **Zugang** (access) | «Wer benutzt Ibis Tutor?» (who uses Ibis Tutor?) | «Kinder» (children; parents profile with a password) or «Erwachsene» (adults). See the adults mode below. |
+| | «Eltern-Passwort» | Change the parents' password. |
+| | «Neue Lektionen» (new lessons) | «Zuerst anschauen»: a lesson waits for the parents. «Direkt zeigen»: the child sees it right away, and the parents can withdraw it. |
+| **Werkzeuge** (tools) | The list of agents | Switch on, order, set up, model and effort, see [Setting up an agent](#setting-up-an-agent). |
+| | «Python (optional)» | Lets Ibis check its math with a calculation program and draw graphs. |
+| | «Ibis darf im Internet nach Quellen suchen» (web search for sources) | If material on a topic is missing, Ibis looks for a few good pages. Each one waits for the approval of the parents. Needs Claude Code. |
+| **Übungsmenge** (amount of practice) | «Aufgaben pro Übung», «Voci pro Übung», «Seiten pro Arbeitsblatt» | How many tasks, words and pages Ibis plans. The app suggests a value for each. |
+| **Darstellung** (appearance) | «Farben» (colours) | Light, dark or following the system setting. |
+| | «Woche beginnt am» | First day of the week in the calendar. |
+| **Daten** (data) | «Datenordner» | Choose another folder. The app copies the data there, checks the copy and restarts; the old folder stays as a backup. It can also start empty there, or use Ibis data that is already in the folder. |
+| **Updates** | «Zuletzt geprüft» | Time of the last check, with «Nach Updates suchen» (check for updates). |
+| | «Automatische Updates» | On: the app looks for new versions and downloads them by itself. Off: only «Nach Updates suchen» looks. |
+| | «Kanal» (channel) | «Stabil» takes only finished versions, «Vorabversionen» also pre-releases. |
+| **Protokoll** (log) | «App-Log» | «Log öffnen» opens the folder of the log, «Log sichern …» saves it as a file. |
+
+Adults mode («Erwachsene»):
+
+- No profiles, no password and no approvals.
+- One menu with all pages and «Einstellungen».
+- Material is ready for practice right away, in a new subject if no subject matches.
+- Name, age, course, interests and learning time are in the settings under «Lernen».
+- «Sterne und Stufen zeigen» (show stars and levels) under «Darstellung» hides the rewards.
+
+## Feedback
+
+Anyone using the app can report a bug, a wish or a question as an issue in the public repository `lehmamic/ibis-tutor`.
+
+| Where | Entry | Attached by default |
+|---|---|---|
+| Menu bar | **Hilfe → «Fehler melden …»** (report a bug) | bug, screenshot and log excerpt chosen |
+| Menu bar | **Hilfe → «Feedback geben …»** (give feedback) | wish or question, nothing attached until chosen |
+| App | «Feedback geben» in the sidebar (adults) or in the profile menu (kids) | |
+| Log viewer | «Fehler melden» (see [Log viewer](#log-viewer)) | the chosen entries and the usual log excerpt |
+
+### What is attached
+
+- The app takes a screenshot of its window before the form opens.
+- It adds a log excerpt: recent errors and warnings and the last 10 minutes, names already hidden.
+- Screenshot, log excerpt and each technical detail (app version, macOS, agent, app page, update channel) are shown and can be deselected.
+- Nothing about the child is added on its own.
+- The form says clearly that the issue is public.
+
+### Sending
+
+1. «Auf GitHub öffnen» (open on GitHub) opens a prefilled new issue in the browser.
+2. The person reads the whole text there and submits it themselves. This needs a GitHub account.
+3. The screenshot is in the clipboard. Paste it into the field «Screenshot» on GitHub with ⌘V.
+
+### Kids mode and adults mode
+
+- In kids mode the child cannot send. «An die Eltern schicken» (send to the parents) saves the feedback as a draft.
+- The parents find it under «Freigaben» → «Feedback», where they edit it, open it on GitHub or discard it.
+- In adults mode it goes directly.
+
+### From the log viewer
+
+«Fehler melden» in the log viewer takes:
+
+- the chosen entries (or a group) together with the usual log excerpt (recent errors and warnings and the last 10 minutes), in log order,
+- the title from the worst of them,
+- a screenshot of the main window.
+
+## Log viewer
+
+The app writes a log of what happens in it, without names and texts of the child. The menu **Hilfe** has three entries for it. Each needs the parents' password; in mode «Erwachsene» they are open.
+
+| Entry | Effect |
+|---|---|
+| **«Protokoll anzeigen …»** (show log) | Opens the log viewer in a window of its own. |
+| **«Protokoll im Finder zeigen»** (show log in Finder) | Opens the log folder. |
+| **«Protokoll sichern …»** (save log) | Writes the whole log into one file. |
+
+The log viewer:
+
+- Shows entries newest first over all parts; each row has time, level, area, event and duration.
+- Opens a row with a click on the arrow, a double click or Enter, and shows its fields and error as highlighted JSON, the stack folded.
+- Filters by search text, time range, levels, «Nur Fehler und Warnungen» (only errors and warnings) and areas.
+- Groups entries that belong together. The chip on a row shows only the group with its total time.
+- «Live mitlesen» (follow live) adds new entries every 2 seconds.
+- Click, ⌘-click and ⇧-click choose entries; «Kopieren» (copy), ⌘C or the context menu copy them as JSON lines.
+- «Fehler melden» opens the feedback form (see [Feedback](#feedback)).
+
+While «Live mitlesen» is on, the parents' access stays open, at most for an hour.
+
+## For developers
+
+These sections describe how the app is started, built, released and configured: [Starting](#starting), [How agent setup works](#how-agent-setup-works), [Python for the math scripts](#python-for-the-math-scripts), [Feedback and log internals](#feedback-and-log-internals), [Building and publishing the app](#building-and-publishing-the-app), [Release](#release), [Updates](#updates), [Version and migrations](#version-and-migrations), [Structure](#structure) and [Technologies](#technologies).
 
 ## Starting
 
@@ -127,9 +257,9 @@ node scripts/live-representations.ts run <folder>     # one real material job pe
 node scripts/measure-startup.ts 6  # after npm run build: starts the app 6 times and prints the start times (fails over the target)
 ```
 
-### Claude Code
+### Agents
 
-The Claude functions need [Claude Code](https://claude.com/claude-code), installed and logged in: `claude` in the terminal, or in the app under Einstellungen → «Werkzeuge». Without Claude Code the app starts, but Ibis is missing (chat, learning plan, exercises, worksheets, reading material).
+Ibis needs one agent, installed and logged in: Claude Code, Antigravity or Codex. Set it up in the app under Einstellungen → «Werkzeuge» (see [Setting up an agent](#setting-up-an-agent)). For Claude Code, a login with `claude` in the terminal counts too. Without an agent the app starts, but Ibis is missing (chat, learning plan, exercises, worksheets, reading material).
 
 ### App name during development
 
@@ -144,7 +274,7 @@ The data is in `~/.ibis-tutor`, one folder per child.
 - The parents can choose another folder in the settings.
 - The choice is saved in `location.json` in the configuration folder of the app (macOS: `~/Library/Application Support/Ibis Tutor/`), see `src/main/infrastructure/persistence/location.ts`.
 - `location.json` also keeps a copy of the parents' password fingerprint. When the chosen folder is missing, the app never creates a new one there, and going back to the standard folder needs the password.
-- To try the app with another folder: `IBIS_HOME=/tmp/ibis-test npm run dev`. This wins over everything else; more variables are listed under [Updates](#updates).
+- To try the app with another folder: `IBIS_HOME=/tmp/ibis-test npm run dev`. This wins over everything else; more variables are listed under [Environment variables](#environment-variables).
 
 Contents of the data folder:
 
@@ -153,119 +283,15 @@ Contents of the data folder:
 | `version.json` | format version |
 | `backups/` | copies made before migrations |
 | `parents.json` | the parents' password hash (`src/main/infrastructure/auth/password.ts`) |
-| `settings.json` | settings |
+| `settings.json` | settings. `adultProfile` names the adults' profile (new folders use `kids/default`). `amounts` holds only the parents' deviations from the suggested «Übungsmenge» (`tasksPer10`, `wordsPer10`, `pagesPerSheet`, see `src/main/domain/practice/amounts.ts`); a missing or broken value means the suggestion. |
 | `deleted/` | deleted profiles |
 | `representations/` | the shared representation library: `library.json` and the crop each version was made from as `<id>/v<n>-original.png` (ADR-023) |
 | `agent-skills/` | the skill store: the copied skills in `.agents/skills/`, and the link `.claude/skills` for Claude Code (ADR 028) |
 | `kids/<id>/` | one folder per child: `learning.json` (the learning state of every word and task), `ratings.json` (the child's self-rating per topic, with a date), `lessons.json` (the lessons of the child with their progress), `references.json` (the reference sheets, one per topic with all its versions), `avatars.json` (the child's own pictures: drawn by Ibis, built or uploaded, at most 24), `prints/` (the last printed PDF of each reference sheet and glossary), `journal.jsonl`, `events.jsonl`, `tutor/current.json`, `tutor/alone.json`, `tutor/talk.jsonl`, `sessions/`, `inbox/`, `material/` (the uploaded photos and PDFs), `originals/` (the crops of single exercises, `<jobId>-<n>.png`) and `worksheets/` (each sheet as `<id>.json`, its printed `<id>.pdf` and the returned photo `<id>-scan.<ext>`) |
 
-## Parents profile and settings
+## How agent setup works
 
-The parents have their own profile.
-
-- Choose it in the profile menu at the bottom left like a child; the app then asks for the password.
-- It has its own tabs: **Kinder** (children: create, edit, delete), **Freigaben** (approvals, for all children), **Fächer** (subjects: mission, learning method per topic, learning record, glossary, sources), **Material**, **Fortschritt** (progress) and **Einstellungen** (settings).
-- After 15 minutes without a parents action it closes again.
-
-| Setting | Effect |
-|---|---|
-| **Wer benutzt Ibis Tutor?** (Who uses Ibis Tutor?) | «Kinder» (children; parents profile with a password) or «Erwachsene» (adults). See the adults mode below. |
-| **Agents** | The list of agents in priority order; the first enabled agent is the default. Per agent: model (Claude: Sonnet, Opus, Haiku or another name) and effort («Automatisch», low, normal, high). «Automatisch» keeps each job's own effort. A change counts for the next job or conversation. `IBIS_TUTOR_MODEL` fixes the Claude agent's model. Folders before format 21 keep their Claude model: migration 021 moves `model` into `agents`. |
-| **Data folder** | The app copies the data into the new folder, checks the copy and restarts. The old folder stays as a backup. |
-| **Appearance** | Light, dark or following the system setting. |
-| **Parents password** | Change the password. |
-| **Updates** | Version, time of the last check (with «Nach Updates suchen», check for updates), automatic updates on/off and the channel (see [Updates](#updates)). |
-
-Adults mode («Erwachsene»):
-
-- No profiles, no password and no approvals.
-- One menu with all pages and «Einstellungen».
-- Material is ready for practice right away, in a new subject if no subject matches.
-- The adults' profile is named in `settings.json` (`adultProfile`; new folders use `kids/default`).
-- Name, course, goal and learning time are in the settings under «Lernen».
-
-The settings are in `settings.json` in the data folder. `amounts` holds only the parents' deviations from the suggested **Übungsmenge** (`tasksPer10`, `wordsPer10`, `pagesPerSheet`, see `src/main/domain/practice/amounts.ts`); a missing or broken value means the suggestion. Deleted profiles go to `deleted/` in the data folder.
-
-## Feedback
-
-Anyone using the app can report a bug, a wish or a question as an issue in the public repository `lehmamic/ibis-tutor`.
-
-| Where | Entry | Attached by default |
-|---|---|---|
-| Menu bar | **Hilfe → «Fehler melden …»** (report a bug) | bug, screenshot and log excerpt chosen |
-| Menu bar | **Hilfe → «Feedback geben …»** (give feedback) | wish or question, nothing attached until chosen |
-| App | «Feedback geben» in the sidebar (adults) or in the profile menu (kids) | |
-| Log viewer | «Fehler melden» (see [Log viewer](#log-viewer)) | the chosen entries and the usual log excerpt |
-
-### What is attached
-
-- The app takes a screenshot of its window before the form opens.
-- It adds a log excerpt: recent errors and warnings and the last 10 minutes, names already hidden.
-- Screenshot, log excerpt and each technical detail (app version, macOS, agent, app page, update channel) are shown and can be deselected.
-- Nothing about the child is added on its own.
-- The form says clearly that the issue is public.
-
-### Sending
-
-1. «Auf GitHub öffnen» (open on GitHub) opens a prefilled new issue in the browser (`/issues/new?template=…`). The issue forms in `.github/ISSUE_TEMPLATE/` also set the labels `feedback` and `bug` or `enhancement`.
-2. The person reads the whole text there and submits it themselves. The app needs no token and no account.
-
-Limits of the URL:
-
-- A picture cannot travel in a URL. The screenshot goes to the clipboard.
-- The form says before sending that the screenshot is pasted on GitHub with ⌘V.
-- The issue has a field «Screenshot» whose prefilled text asks to paste the picture there with ⌘V. This field is never cut.
-- A URL is kept under 8000 characters. The log is cut from its oldest lines first, then the technical details are dropped.
-- Title and description are never cut. If they alone are too long, the whole text goes to the clipboard instead.
-
-### Kids mode and adults mode
-
-- In kids mode the child cannot send. «An die Eltern schicken» (send to the parents) saves the feedback as a draft.
-- The parents find it under «Freigaben» → «Feedback», where they edit it, open it on GitHub or discard it.
-- In adults mode it goes directly.
-
-### From the log viewer
-
-«Fehler melden» in the log viewer takes:
-
-- the chosen entries (or a group) together with the usual log excerpt (recent errors and warnings and the last 10 minutes), in log order,
-- the title from the worst of them,
-- a screenshot of the main window.
-
-### Files
-
-- The files (`feedback.json`, `screenshot.png`, `log.txt`) are in `feedback/<id>/` in the config folder (on macOS `~/Library/Application Support/Ibis Tutor/`), not in the data folder. Why: feedback also works when the data folder is missing.
-- The 5 newest sent ones are kept; drafts stay until the parents decide.
-
-## Log viewer
-
-The app writes a log: JSON lines, `main.log` plus up to four older parts, names and texts of the child hidden. Only with `IBIS_DEBUG` it also holds the texts of the conversations with the agent; feedback and «Protokoll sichern …» leave those entries out (ADR-033). The menu **Hilfe** has three entries for it. Each needs the parents' password; in mode «Erwachsene» they are open.
-
-| Entry | Effect |
-|---|---|
-| **«Protokoll anzeigen …»** (show log) | Opens the log viewer in a window of its own. |
-| **«Protokoll im Finder zeigen»** (show log in Finder) | Opens the log folder. |
-| **«Protokoll sichern …»** (save log) | Writes all parts into one `.jsonl` file, without the conversation texts of a debug log. |
-
-The log viewer:
-
-- Shows entries newest first over all parts; each row has time, level, area, event and duration.
-- Opens a row with a click on the arrow, a double click or Enter, and shows its fields and error as highlighted JSON, the stack folded.
-- Filters by search text, time range, levels, «Nur Fehler und Warnungen» (only errors and warnings) and areas.
-- Groups entries with the same id (`correlationId`, else `jobId`, else `sessionId`). The chip on a row shows only the group with its total time.
-- «Live mitlesen» (follow live) adds new entries every 2 seconds.
-- Click, ⌘-click and ⇧-click choose entries; «Kopieren» (copy), ⌘C or the context menu copy them as JSON lines.
-- «Fehler melden» opens the feedback form (see [Feedback](#feedback)).
-
-The viewer reads only through the query `ReadLog` (pages of 300 entries, broken lines skipped). While «Live mitlesen» is on, each read keeps the parents' access open, at most for the usual hour.
-
-## For developers
-
-The sections [Setting up the agents](#setting-up-the-agents), [Python for the math scripts](#python-for-the-math-scripts), [Building and publishing the app](#building-and-publishing-the-app), [Release](#release), [Updates](#updates), [Version and migrations](#version-and-migrations), [Structure](#structure) and [Technologies](#technologies) describe how the app is set up, built, released and configured. The commands are in [Starting](#starting).
-
-## Setting up the agents
-
-An agent is the program that does Ibis' work. The app knows Claude Code, Antigravity and Codex (ADR-032). Each has an adapter. Antigravity and Codex work only on macOS, because they run in the app's sandbox (ADR-034, ADR-037).
+What to click is in [Setting up an agent](#setting-up-an-agent); this section explains what the app does. An agent is the program that does Ibis' work. The app knows Claude Code, Antigravity and Codex (ADR-032). Each has an adapter. Antigravity and Codex work only on macOS, because they run in the app's sandbox (ADR-034, ADR-037).
 
 At the start, the app checks every agent at the same time:
 
@@ -275,11 +301,14 @@ At the start, the app checks every agent at the same time:
 | Login | `claude auth status --json` | `agy login --status` | `codex login status` (exit code) |
 | Home | the user's | Ibis' own: `agents/antigravity` in the configuration folder; the login is a file in it, not an entry in the keychain | Ibis' own: `agents/codex` in the configuration folder |
 | Models | a fixed list | `agy models` | `model/list` of `codex app-server` |
-| Quota | the limit a call reports | `agy usage --json`, on «Kontingent anzeigen» and when a call fails on the quota | `account/rateLimits/read` of `codex app-server`, on «Kontingent anzeigen» and when a call fails on the quota without a reset time |
+| Effort | yes | no, the models carry it in their name | yes |
+| Quota | the limit a call reports; no «Kontingent anzeigen» | `agy usage --json`, on «Kontingent anzeigen» and when a call fails on the quota | `account/rateLimits/read` of `codex app-server`, on «Kontingent anzeigen» and when a call fails on the quota without a reset time |
 
 - An agent is missing, too old, not logged in or ready. These are states, not errors. A version that cannot be read does not count as too old.
-- The **active** agent is the first one in the settings that is switched on, has an adapter, is ready and whose quota is not used up. If there is none, it is the first one switched on that has an adapter.
+- The **active** agent is the first one in the settings that is switched on, has an adapter, is ready and whose quota is not used up. If the quota of every ready agent is used up, it is the first of these. If no agent is ready, it is the first one in the list that has an adapter.
 - What an agent needs: its `IAgentSetup` in `src/main/infrastructure/agents/<agent>/`. The jobs (install, update, login) run in `src/main/infrastructure/setup/`.
+
+«Automatisch» keeps each job's own effort. `IBIS_TUTOR_MODEL` fixes the model of the Claude agent.
 
 ### When a quota is used up
 
@@ -296,11 +325,11 @@ The app changes to the next agent of the list by itself (ADR-035).
 
 ### Where setup is offered
 
-- In a new data folder, the screen «Ibis einrichten» comes before everything else, with the choice of the agent. «Weiter» (continue) and «Später» (later) save the choice.
+- In a new data folder, the screen «Ibis einrichten» comes before everything else, with the choice of the agent. Its one button, «Weiter» (continue) or «Später» (later), saves the choice: the agent moves to the first place and is switched on, the others keep their switch.
 - On the first start on a computer with a known data folder, the screen shows when the active agent is not ready or Python is missing.
 - Later, a problem with the active agent shows in the Ibis column, and «Einrichten» (set up) opens its setup.
-- The settings under «Werkzeuge» (tools) list every agent with version, state and a switch, also one that is not logged in or cannot be used yet. The order of the list decides the default: the first agent that is switched on. The selected agent shows its details: status with quota, setup with login and test call, model and effort.
-- In the mode «Kinder», installing, logging in and choosing need the parents password (it is the account of the parents). Before the first password is set, at the very first start, they are open.
+- The settings under «Werkzeuge» (tools) list every agent, also one that is not logged in or cannot be used yet.
+- In the mode «Kinder», installing, logging in and choosing need the parents' password (it is the account of the parents). Before the first password is set, at the very first start, they are open.
 
 ### Install and log in
 
@@ -313,14 +342,14 @@ The app changes to the next agent of the list by itself (ADR-035).
 ### Checks and errors
 
 - The setup and the status of an agent show where its program was found (the path).
-- An agent has a «Testaufruf» (test call): a short call without tools, for an agent with an adapter. It shows how long the call took, or why it failed (not found, not logged in, too slow, other error) and what to do. It needs the parents password like installing.
-- «Ibis zeichnet» (draw an avatar) shows the elapsed seconds and «Abbrechen» (cancel), which ends the `claude` process.
+- An agent has a «Testaufruf» (test call): a short call without tools, for an agent with an adapter. It shows how long the call took, or why it failed (not found, not logged in, too slow, other error) and what to do. It ends after 30 seconds and needs the parents' password like installing.
+- «Ibis zeichnet» (draw an avatar) shows the elapsed seconds and «Abbrechen» (cancel), which ends the agent's call.
   - After about 40 seconds it says that it takes longer than usual.
   - After 90 seconds the call ends.
   - If it fails, the app says why and offers «Nochmals versuchen» (try again) and two pictures from the built-in drawer.
-  - If drawing is slow, update Claude Code (`claude update`): an old version uses an older, slower model. The log field `resolvedModel` names the model.
-- Every Claude call is in the app log (area `claude`).
-- If Claude does not answer in the chat, the app checks right away. The Ibis column then says «Ibis kann nicht starten: Claude Code ist nicht angemeldet» (Ibis cannot start: Claude Code is not logged in) instead of just «Pause», and leads to the login with «Einrichten». When Claude is ready afterwards, Ibis greets again right away.
+  - If drawing is slow with Claude Code, update it (`claude update`): an old version uses an older, slower model. The log field `resolvedModel` names the model.
+- Every call is in the app log, in the agent's own area (`claude`, `antigravity` or `codex`).
+- If the agent does not answer in the chat, the app checks right away. The Ibis column then names the active agent, for example «Ibis kann nicht starten: Codex ist nicht angemeldet» (Ibis cannot start: Codex is not logged in), and leads to the login with «Einrichten». When the agent is ready afterwards, Ibis greets again right away.
 
 `IBIS_TOOLS_FAKE=claude=ready,antigravity=loggedOut,codex=ready` shows states (`missing`, `tooOld`, `loggedOut`, `ready`) without asking the real programs (for screenshots). A plain value such as `ready` means Claude Code; an agent that is not named is missing.
 
@@ -331,8 +360,8 @@ The skill `solve-math-rigorously` checks calculations with Python scripts (sympy
 ### Setup
 
 - In the settings under «Werkzeuge» there is the line «Python (optional)».
-- On the first start on a computer, the app shows «Ibis einrichten» even if only Python is missing; «Weiter» (continue) goes on without Python.
-- While the Python packages install, «Weiter» and «Später» on that screen and «Fertig» (done) in the setup dialog of the Ibis panel are disabled until the installation ends (done, failed or cancelled with «Abbrechen»). Before it starts, they stay enabled because Python is optional.
+- On the first start on a computer, the app shows «Ibis einrichten» even if only Python is missing; its button goes on without Python.
+- While the Python packages install, the button on that screen («Weiter» or «Später») and «Fertig» (done) in the setup dialog of the Ibis column are disabled until the installation ends (done, failed or cancelled with «Abbrechen»). Before it starts, they stay enabled because Python is optional.
 - The app looks for Python 3.9 or newer, in this order: Homebrew, python.org, then the Python from Apple.
 - It asks `/usr/bin/python3` only if Apple's developer tools are there (`xcode-select -p`). Why: otherwise macOS opens Apple's installation window.
 - If Python is missing: «Werkzeuge von Apple installieren …» (install Apple's tools) opens `xcode-select --install` after a question, or «python.org öffnen» (open python.org).
@@ -355,10 +384,28 @@ Why: the scripts read formulas with sympy, and that can run Python code. The san
 
 Limits:
 
-- Only on the Mac (`sandbox-exec`). The version of Claude Code does not matter.
+- Only on the Mac (`sandbox-exec`). The agent and its version do not matter.
 - On Windows and Linux, Python stays off.
 
 `IBIS_PYTHON_FAKE=missing|noPackages|ready` shows a state without asking the real Python.
+
+## Feedback and log internals
+
+### Feedback URL and files
+
+- The app needs no token: «Auf GitHub öffnen» opens `/issues/new?template=…`. The issue forms in `.github/ISSUE_TEMPLATE/` set the labels `feedback` and `bug` or `enhancement`.
+- A picture cannot travel in a URL, so the screenshot goes to the clipboard. The prefilled text of the field «Screenshot» asks to paste it with ⌘V.
+- A URL is kept under 8000 characters. The log is cut first, oldest lines first and warnings and errors last. Then the technical details are dropped, and the text of the field «Screenshot» at the very end.
+- Title and description are never cut. If they alone are too long, the whole text goes to the clipboard instead.
+- The files (`feedback.json`, `screenshot.png`, `log.txt`) are in `feedback/<id>/` in the config folder (on macOS `~/Library/Application Support/Ibis Tutor/`), not in the data folder. Why: feedback also works when the data folder is missing.
+- The 5 newest sent ones are kept; drafts stay until the parents decide.
+
+### Log files
+
+- The log is JSON lines: `main.log` plus up to four older parts.
+- Only with `IBIS_DEBUG` it also holds the texts of the conversations with the agent. Feedback and «Protokoll sichern …» leave those entries out (ADR-033).
+- The log viewer reads only through the query `ReadLog` (pages of 300 entries, broken lines skipped).
+- It groups entries with the same `correlationId`, else `jobId`, else `sessionId`.
 
 ## Building and publishing the app
 
@@ -399,6 +446,15 @@ Release details:
 
 The release signs the app with the Apple certificate «Developer ID Application» and has Apple notarize it. Certificate and key are stored as secrets on GitHub. Setup and renewal: [docs/signing.md](docs/signing.md).
 
+### Self-packed apps
+
+An app packed with `npm run dist:unsigned` is only signed ad hoc. If its `.dmg` was downloaded or sent, macOS does not open the app on the first start. Allow it in one of two ways:
+
+- In the terminal: `xattr -dr com.apple.quarantine "/Applications/Ibis Tutor.app"`, then start it.
+- In System Settings → Privacy & Security: «Dennoch öffnen» (Open Anyway), for about an hour after the start attempt.
+
+The `.dmg` files from the full build runs of pull requests (label `full-build`) are not signed at all. On Apple Silicon they do not start, even after `xattr`.
+
 ### Windows
 
 Windows comes later. `electron-builder.yml` already has a `win` part. The build workflow then needs a Windows entry in its matrix (`windows-latest`, files `release/*.exe` and `release/latest.yml`).
@@ -407,7 +463,7 @@ Windows comes later. `electron-builder.yml` already has a `win` part. The build 
 
 An app started from the Finder does not know the `PATH` from the terminal. `src/main/infrastructure/system/shellPath.ts` fetches the `PATH` of the login shell at the start and adds the usual folders (`~/.local/bin`, Homebrew).
 
-Why: so that the app still finds `claude`.
+Why: so that the app still finds `claude`, `agy` and `codex`.
 
 ## Release
 
@@ -423,10 +479,10 @@ This checklist holds for every release. Go through it in order and stop when a s
    - Never put the copy or anything from it into the repo.
 5. **Merge** the release pull request (version, notes) into `main`.
 6. **Start the workflow** «Release» (Actions → Release → Run workflow on `main`) and type the version from `package.json`.
-7. **Update arrives on both Macs**: «Nach Updates suchen» in the parents settings shows the new version, «Jetzt installieren» restarts with it; «Einstellungen» shows the new version.
+7. **Update arrives on both Macs**: «Nach Updates suchen» in the parents settings shows the new version, «Neu starten und installieren» (in the sidebar «Jetzt installieren») restarts with it; «Einstellungen» shows the new version.
 8. **Smoke test on both Macs** with the new version: practise a few tasks, upload material, let Ibis draw an avatar. If something fails:
    - look in Hilfe → «Protokoll anzeigen …» and save it with «Protokoll sichern …» (or «Einstellungen» → «Protokoll» → «Log sichern …»);
-   - the log is in `~/Library/Logs/Ibis Tutor/`; Claude calls are in area `claude`.
+   - the log is in `~/Library/Logs/Ibis Tutor/`; the calls are in the area of the agent in use (`claude`, `antigravity` or `codex`).
 9. **Note it** in the project history: version, date, what the smoke tests showed.
 
 ## Updates
@@ -440,7 +496,7 @@ The app updates itself from the [GitHub releases](https://github.com/lehmamic/ib
 
 | Setting | Behaviour |
 |---|---|
-| **Automatic updates** on (default) | Shortly after the start and then every 4 hours, the app looks for a newer version and downloads it in the background. At the bottom left, «Update bereit» (update ready) shows up; a click on «Jetzt installieren» (install now) restarts the app with the new version. Without the click, the update installs at the next quit. |
+| **Automatic updates** on (default) | Shortly after the start and then every 4 hours, the app looks for a newer version and downloads it in the background. At the bottom left, «Update bereit» (update ready) shows up; a click on «Jetzt installieren» (install now) restarts the app with the new version. In the settings the button is called «Neu starten und installieren». Without the click, the update installs at the next quit. |
 | **Automatic updates** off | The app looks only when the parents press «Nach Updates suchen». It downloads a found version only after «Herunterladen und installieren» (download and install). |
 | **Channel** «Stabil» (stable) | Takes only finished versions. |
 | **Channel** «Vorabversionen» (pre-releases) | Also takes pre-releases (`1.2.0-beta.1`). |
@@ -470,11 +526,12 @@ For testing and trying out, environment variables win over the settings.
 | `IBIS_UPDATE_INTERVAL=<minutes>` | how often it looks (default 240) |
 | `IBIS_UPDATE_URL=<url>` | updates from this folder instead of GitHub (needs `latest-mac.yml`); also works during development |
 | `IBIS_LIMIT_FAKE=<agent>[=<minutes>],…` | the quota of the agents counts as used up, with a reset in that many minutes (see [When a quota is used up](#when-a-quota-is-used-up)) |
-| `IBIS_TOOLS_FAKE=<agent>=<state>,…` | the agents count as `missing`, `tooOld`, `loggedOut` or `ready`; a plain state means Claude Code (see [Setting up the agents](#setting-up-the-agents)) |
+| `IBIS_TOOLS_FAKE=<agent>=<state>,…` | the agents count as `missing`, `tooOld`, `loggedOut` or `ready`; a plain state means Claude Code (see [How agent setup works](#how-agent-setup-works)) |
 | `IBIS_PYTHON_FAKE=missing\|noPackages\|ready` | Python counts as missing, without packages or ready (see [Python for the math scripts](#python-for-the-math-scripts)) |
 | `IBIS_LOG_DIR=<folder>` | the app log goes there instead of the system's log folder (macOS `~/Library/Logs/Ibis Tutor/`) |
 | `IBIS_VIEW=<page>` | the main window opens with this page hash, e.g. `plan` or `log-viewer` (the log viewer; with `IBIS_SMOKE` for a screenshot of it) |
-| `IBIS_DEBUG=1` | the app log also writes `debug` entries: every request with its duration, and the texts sent to and answered by the agent and its tools. These hold what the child wrote; they stay on this computer ([Log viewer](#log-viewer)) |
+| `IBIS_DEBUG=1` | the app log also writes `debug` entries: every request with its duration, and the texts sent to and answered by the agent and its tools. These hold what the child wrote; they stay on this computer ([Log files](#log-files)) |
+| `IBIS_CLAUDE_LOG=<file>` | appends every raw output line of the agents to this file (used by the live scripts). It holds the conversation texts |
 | `IBIS_FSYNC=off` | writes do not wait for the disk (fsync); only for `npm test` (set in `test/test.env`), never for the app |
 | `IBIS_SMOKE=<picture.png>` | self-test: takes a screenshot once the first page has its data, writes the start times to `<picture.png>.startup.json`, prints one line `ibis startup: …` and quits; the window stays hidden (offscreen) and the app has no Dock icon, so it never takes the focus |
 | `IBIS_THEME=light\|dark` | with `IBIS_SMOKE`: forces the light or dark theme for the screenshot |
@@ -522,24 +579,29 @@ Shipped migrations are never changed.
 | v11 | Maths tasks may carry a `check`, a `reading` and hints in steps, wrong answers a diagnosis; no data changes, the version keeps an older app out | 1.0.0-alpha.8 |
 | v12 | Jobs may search the web for sources (`source-search`) and hold finds (`source`, material with source `web`); `sources.json` may list rejected addresses; no data changes, the version keeps an older app out | 1.0.0-alpha.9 |
 | v13 | The self-rating of a topic moves from the goals (`topicLevels`) to the child (`ratings.json`, per topic with a date) | 1.0.0-alpha.9 |
-| v14 | The shared representation library `representations/library.json` (templates with versions and crops), tasks with `representation.source` and `original`, crops in `kids/<id>/originals/`, jobs of kind `representation`; no data changes, the library starts empty, the version keeps an older app out | next release |
-| v15 | A returned worksheet lists one photo per page (`scans`; before: one `scan`) | next release |
-| v16 | Levels need more stars each (`levelFloor` and `levelFloorStars` keep the old level), the profile remembers overcome stumbling blocks (`overcomeBlocks`) and secured topics (`securedTopics`); all stars stay | next release |
-| v17 | Stumbling blocks belong to topics and are derived from answers and approved sheets: subjects lose `stumblingBlocks`, an approved job without a topic gets the topic of its words and tasks; learning records gain the kind `wobbling` | next release |
-| v18 | Plan steps get the kind `finalPass` (the final pass over the whole scope before an exam); no data changes, old plans stay valid, the version keeps an older app out | next release |
-| v19 | Lessons: `kids/<id>/lessons.json` (lessons of app blocks with their progress), jobs of kind `lesson`, plan steps of kind `lesson` with `lessonId`, the setting `lessonApproval`; no data changes, the file starts empty, the version keeps an older app out | next release |
-| v20 | Reference sheets: `kids/<id>/references.json` (one sheet per topic with its versions), jobs of kind `reference`, printed sheets and glossaries in `kids/<id>/prints/`; no data changes, the file starts empty, the version keeps an older app out | next release |
-| v22 | Own pictures: `kids/<id>/avatars.json` keeps every picture Ibis drew and every uploaded photo; a profile picture that is not from the gallery (drawn SVG or photo) moves into it | next release |
-| v27 | Finished jobs name the agent that did them (`timing.agent`); up to now that was always Claude | next release |
-| v28 | Homework photos: jobs of kind `photo-reading` with `homework`, exercises with `homeworkJobId`; no data changes, the version keeps an older app out | next release |
-| v29 | The list of agents in `settings.json` names Codex, switched off; everything else stays | next release |
-| v30 | Language subjects keep a language profile (`subjects.json`: `languages`), words and tasks carry the tag of their language (`questionLang`, `answerLang`); listening stays off until the parents turn it on | next release |
+| v14 | The shared representation library `representations/library.json` (templates with versions and crops), tasks with `representation.source` and `original`, crops in `kids/<id>/originals/`, jobs of kind `representation`; no data changes, the library starts empty, the version keeps an older app out | 1.0.0-alpha.9 |
+| v15 | A returned worksheet lists one photo per page (`scans`; before: one `scan`) | 1.0.0-alpha.9 |
+| v16 | Levels need more stars each (`levelFloor` and `levelFloorStars` keep the old level), the profile remembers overcome stumbling blocks (`overcomeBlocks`) and secured topics (`securedTopics`); all stars stay | 1.0.0-alpha.9 |
+| v17 | Stumbling blocks belong to topics and are derived from answers and approved sheets: subjects lose `stumblingBlocks`, an approved job without a topic gets the topic of its words and tasks; learning records gain the kind `wobbling` | 1.0.0-alpha.9 |
+| v18 | Plan steps get the kind `finalPass` (the final pass over the whole scope before an exam); no data changes, old plans stay valid, the version keeps an older app out | 1.0.0-alpha.9 |
+| v19 | Lessons: `kids/<id>/lessons.json` (lessons of app blocks with their progress), jobs of kind `lesson`, plan steps of kind `lesson` with `lessonId`, the setting `lessonApproval`; no data changes, the file starts empty, the version keeps an older app out | 1.0.0-alpha.10 |
+| v20 | Reference sheets: `kids/<id>/references.json` (one sheet per topic with its versions), jobs of kind `reference`, printed sheets and glossaries in `kids/<id>/prints/`; no data changes, the file starts empty, the version keeps an older app out | 1.0.0-alpha.10 |
+| v21 | `settings.json` keeps a list of agents (`agents`); the Claude model (`model`) moves into the Claude agent | 1.0.0-alpha.11 |
+| v22 | Own pictures: `kids/<id>/avatars.json` keeps every picture Ibis drew and every uploaded photo; a profile picture that is not from the gallery (drawn SVG or photo) moves into it | 1.0.0-alpha.11 |
+| v23 | The old skill folders (`claude-plugin`, `.claude/skills`) go away; the app writes `agent-skills/` at the start | 1.0.0-alpha.11 |
+| v24 | Worksheets may hold the time of printing (`printedAt`), missing tasks and added photos; no data changes, the version keeps an older app out | 1.0.0-alpha.12 |
+| v25 | Notes may hold feedback on a worksheet (`topicId`, `feedback`), diagnoses a text for the child (`kidText`); no data changes, the version keeps an older app out | 1.0.0-alpha.12 |
+| v26 | The list of agents in `settings.json` names Antigravity, switched off; everything else stays | 1.0.0-alpha.12 |
+| v27 | Finished jobs name the agent that did them (`timing.agent`); up to now that was always Claude | 1.0.0-alpha.12 |
+| v28 | Homework photos: jobs of kind `photo-reading` with `homework`, exercises with `homeworkJobId`; no data changes, the version keeps an older app out | 1.0.0-alpha.13 |
+| v29 | The list of agents in `settings.json` names Codex, switched off; everything else stays | 1.0.0-alpha.13 |
+| v30 | Language subjects keep a language profile (`subjects.json`: `languages`), words and tasks carry the tag of their language (`questionLang`, `answerLang`); listening stays off until the parents turn it on | 1.0.0-alpha.13 |
 
 ## Structure
 
 | Folder | Content |
 |---|---|
-| `src/main/` | Electron main process in four layers (`domain`, `application`, `infrastructure`, `presentation`, see `docs/architecture.md`): window, saving files, parents password, settings and data folder, checking and setting up Claude Code (`infrastructure/setup/`) and starting it, Ibis: conversations (`application/conversation/`), MCP server (`infrastructure/ibis/`, tools in `presentation/mcp/`), exams, plans and worksheets. `index.ts` only plugs Electron in and opens the window. |
+| `src/main/` | Electron main process in four layers (`domain`, `application`, `infrastructure`, `presentation`, see `docs/architecture.md`): window, saving files, parents password, settings and data folder, setting up the agents (`infrastructure/setup/`) and running them (`infrastructure/agents/`), Ibis: conversations (`application/conversation/`), MCP server (`infrastructure/ibis/`, tools in `presentation/mcp/`), exams, plans and worksheets. `index.ts` only plugs Electron in and opens the window. |
 | `src/preload/` | Preload: the only functions the renderer may call |
 | `src/renderer/` | Renderer in React: pages (`pages/`), windows (`dialogs/`), building blocks (`components/`), logic (`lib/`), design tokens (`theme/`) |
 | `src/shared/contracts/`, `src/shared/views/` | What the window and the main process agree on (inputs, settings values, dates) and what the window shows (TypeScript types; rules live in the main process) |
@@ -554,6 +616,6 @@ More about this in [`docs/architecture.md`](docs/architecture.md).
 
 ## Technologies
 
-Electron · React · TypeScript · Vite (with electron-vite) · next-yak (styling, like in the DM tool) · Claude Code
+Electron · React · TypeScript · Vite (with electron-vite) · next-yak (styling, like in the DM tool) · Claude Code, Antigravity or Codex as the agent
 
 The role of each technology is in [`docs/architecture.md`](docs/architecture.md#technologies).
