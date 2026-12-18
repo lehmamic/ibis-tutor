@@ -4,6 +4,7 @@ export type LogLevel = (typeof LOG_LEVELS)[number];
 export type LogArea =
   | 'startup'
   | 'claude'
+  | 'antigravity'
   | 'jobs'
   | 'practice'
   | 'migrations'

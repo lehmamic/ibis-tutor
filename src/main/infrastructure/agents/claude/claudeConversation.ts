@@ -2,22 +2,23 @@ import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
 
 import type { AgentAccess, AgentEvent, AgentSession } from '../../../application/abstractions/IAgent.ts';
 import type { ILogger } from '../../../application/abstractions/ILogger.ts';
-import type { ClaudeEffort } from './ClaudeAgentSetup.ts';
-import { accessArgs, scriptsGranted, withScriptsNote } from './claudeArgs.ts';
-import { startCall } from './ClaudeCallLog.ts';
-import { eventReader, isResult, textOf } from './claudeEvents.ts';
 import {
-  CLAUDE_COMMAND,
   endProcess,
   errorEvent,
   FORCE_KILL_AFTER_MS,
   logLimit,
   spawnCodeOf,
   startError,
-  startFailureText,
-} from './claudeProcess.ts';
+} from '../shared/agentProcess.ts';
+import { grantsScripts } from '../shared/appTools.ts';
+import { withScriptsNote } from '../shared/scriptsNote.ts';
+import { lineReader } from '../shared/streamLines.ts';
+import type { ClaudeEffort } from './ClaudeAgentSetup.ts';
+import { accessArgs } from './claudeArgs.ts';
+import { startCall } from './ClaudeCallLog.ts';
+import { eventReader, isResult, textOf } from './claudeEvents.ts';
+import { CLAUDE_COMMAND, startFailureText } from './claudeProcess.ts';
 import { failureOf } from './failureOf.ts';
-import { lineReader } from './streamLines.ts';
 
 export type ConversationOptions = {
   kind: 'talk' | 'practice';
@@ -66,7 +67,7 @@ export function startConversation(options: ConversationOptions): AgentSession {
     const ok = !event.is_error;
     call.answered(answer || String(event.result || ''));
     answer = '';
-    call.turn(ok, Date.now() - turnStarted, event);
+    call.turn(ok, Date.now() - turnStarted);
     onEvent(ok ? { type: 'done', ended: false } : errorEvent('failed', String(event.result || TURN_FAILED), false));
   });
   const exit = (event: AgentEvent) => {
@@ -90,7 +91,7 @@ export function startConversation(options: ConversationOptions): AgentSession {
     queueMicrotask(() => exit(event));
     return { send: () => {}, cancel: () => {}, close: () => {} };
   }
-  call.sent('instructions', withScriptsNote(instructions, folder, scriptsGranted(access)));
+  call.sent('instructions', withScriptsNote(instructions, folder, grantsScripts(access)));
   child.stdout.on('data', (chunk) => reader.push(chunk));
   child.stderr.on('data', (d) => {
     errors = (errors + d).slice(-STDERR_KEPT_CHARS);

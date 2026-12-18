@@ -10,6 +10,7 @@ import type {
 import type { IAgentWording } from '../../../application/abstractions/IAgentWording.ts';
 import { AGENT_EFFORTS } from '../../../domain/agents/types.ts';
 import { kidFolder } from '../../persistence/storage.ts';
+import { withoutScripts } from '../shared/appTools.ts';
 import { claudeEffort } from './ClaudeAgentSetup.ts';
 import { askClaude, type AskOptions } from './claudeAsk.ts';
 import { claudeCall, type ClaudeCallSettings } from './claudeCall.ts';
@@ -32,8 +33,6 @@ export type ClaudeAgentDeps = {
   call?: () => ClaudeCallSettings;
   skillScripts?: () => boolean;
 };
-
-const withoutScripts = ({ skillScripts: _scripts, ...access }: AgentAccess): AgentAccess => access;
 
 export class ClaudeAgent implements IAgent {
   readonly capabilities = CLAUDE_CAPABILITIES;

@@ -138,7 +138,7 @@ test('the end sums the tokens of all turns and counts the tools, a turn has its 
   const call = startCall({ kind: 'talk', folder: '/kid' }, logger);
   for (const tokens of [100, 50]) {
     call.event(result(tokens));
-    call.turn(true, 10, result(tokens));
+    call.turn(true, 10);
   }
   call.end({ outcome: 'ok' });
   assert.deepEqual(

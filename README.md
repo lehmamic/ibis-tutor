@@ -118,6 +118,7 @@ npm run format     # Prettier formats the code (format:check only checks)
 git config blame.ignoreRevsFile .git-blame-ignore-revs   # git blame skips the formatting commits
 node scripts/live-ibis.ts  # plays a child against the real Claude Code (takes about 10 minutes), logs how long the child waits
 node scripts/live-file-access.ts  # checks with the real Claude Code that a job reads its own folder, material and scans, and nothing outside (macOS, needs Microsoft Edge)
+node scripts/live-antigravity.ts [files|security|practice]  # checks the Antigravity adapter with the real agy: material, a scan, a short practice, and what it must not read or do (macOS, needs agy 1.6.0 with a login in the configuration folder of the app, and Microsoft Edge)
 node scripts/live-skills.ts  # checks with the real Claude Code that every Ibis skill loads from the skill store, no skill of the user reaches it, and a maths script runs (macOS, needs the app's Python)
 node scripts/live-representations.ts sample <folder>  # writes a synthetic maths sheet (no private data) as a PNG into <folder>
 node scripts/live-representations.ts run <folder>     # one real material job per photo: library searches, drawings, images back to Claude, new templates, crops (needs rsvg-convert)
@@ -268,7 +269,7 @@ At the start, the app checks every agent at the same time:
 
 | | Claude Code | Antigravity |
 |---|---|---|
-| Version | `claude --version`, at least 2.1.38 | `agy --version`, at least 1.5.28 |
+| Version | `claude --version`, at least 2.1.38 | `agy --version`, at least 1.6.0 |
 | Login | `claude auth status --json` | `agy login --status` |
 | Home | the user's | Ibis' own: `agents/antigravity` in the configuration folder |
 | Models | a fixed list | `agy models` |

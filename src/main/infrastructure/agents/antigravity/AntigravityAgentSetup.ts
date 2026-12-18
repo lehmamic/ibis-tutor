@@ -5,12 +5,11 @@ import { detectProgram, type Found } from '../detectProgram.ts';
 import { installScript } from '../installScript.ts';
 import { loginLink } from '../loginLink.ts';
 import { CHECK_TIMEOUT_MS, type Programs, programs as computer } from '../programs.ts';
+import { MIN_AGY_VERSION } from './agyProgram.ts';
 import { readAccount, readModels, readUsage } from './antigravityAnswers.ts';
 import { antigravityEnv, antigravityHome, makeAntigravityHome } from './antigravityHome.ts';
 
 const AGY = 'agy';
-// Why 1.5.28: the first version with `agy login --status`, the only way to ask for the login without a token file.
-export const ANTIGRAVITY_MIN_VERSION = '1.5.28';
 export const ANTIGRAVITY_INSTALL = {
   unix: 'curl -fsSL https://antigravity.google/cli/install.sh | bash',
   windows: 'irm https://antigravity.google/cli/install.ps1 | iex',
@@ -49,7 +48,7 @@ export function antigravityAgentSetup({
     id: 'antigravity',
     label: 'Antigravity',
     program: 'Antigravity',
-    minVersion: ANTIGRAVITY_MIN_VERSION,
+    minVersion: MIN_AGY_VERSION,
     defaultModel: ANTIGRAVITY_DEFAULT_MODEL,
     fixedModel: null,
     // Why none: the models of agy carry their effort in their name.
@@ -57,7 +56,7 @@ export function antigravityAgentSetup({
     models: () => Promise.resolve([...offered]),
     async detect() {
       if (programs.which(AGY)) await makeAntigravityHome(home);
-      return detectProgram(programs, { name: AGY, minVersion: ANTIGRAVITY_MIN_VERSION, env }, checkLogin);
+      return detectProgram(programs, { name: AGY, minVersion: MIN_AGY_VERSION, env }, checkLogin);
     },
     installStep: () => installScript(ANTIGRAVITY_INSTALL, programs.platform),
     updateStep(path) {

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { type ToolUse, toolUseReader } from './claudeToolUse.ts';
+import type { ToolUse } from '../shared/toolUse.ts';
+import { toolUseReader } from './claudeToolUse.ts';
 
 const FOLDERS = { folder: '/data/kids/kim', store: '/data/agent-skills' };
 

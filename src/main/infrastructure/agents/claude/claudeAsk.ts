@@ -3,12 +3,9 @@ import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
 import { AGENT_TIME_LIMIT_MS, type AgentReply, type AgentTask } from '../../../application/abstractions/IAgent.ts';
 import type { ILogger } from '../../../application/abstractions/ILogger.ts';
 import { whenPathReady } from '../../system/shellPath.ts';
-import type { ClaudeEffort } from './ClaudeAgentSetup.ts';
-import { accessArgs, scriptsGranted, withScriptsNote } from './claudeArgs.ts';
-import { type ClaudeCallOutcome, startCall } from './ClaudeCallLog.ts';
-import { eventReader, isResult } from './claudeEvents.ts';
+import type { AgentCallOutcome } from '../shared/agentCallLog.ts';
+import type { CallEnd } from '../shared/agentFailure.ts';
 import {
-  CLAUDE_COMMAND,
   endProcess,
   ERROR_CHARS,
   errorEvent,
@@ -16,10 +13,16 @@ import {
   logLimit,
   spawnCodeOf,
   startError,
-  startFailureText,
-} from './claudeProcess.ts';
-import { type CallEnd, failureOf } from './failureOf.ts';
-import { lineReader } from './streamLines.ts';
+} from '../shared/agentProcess.ts';
+import { grantsScripts } from '../shared/appTools.ts';
+import { withScriptsNote } from '../shared/scriptsNote.ts';
+import { lineReader } from '../shared/streamLines.ts';
+import type { ClaudeEffort } from './ClaudeAgentSetup.ts';
+import { accessArgs } from './claudeArgs.ts';
+import { startCall } from './ClaudeCallLog.ts';
+import { eventReader, isResult } from './claudeEvents.ts';
+import { CLAUDE_COMMAND, startFailureText } from './claudeProcess.ts';
+import { failureOf } from './failureOf.ts';
 
 export type AskOptions = Omit<AgentTask, 'effort'> & {
   model?: string;
@@ -74,7 +77,7 @@ export async function askClaude({
       if (child) endProcess(child);
       fail({ cancelled: true }, CANCELLED);
     };
-    const finish = (reply: AgentReply, outcome: ClaudeCallOutcome, exitCode?: number | null, spawnCode?: string) => {
+    const finish = (reply: AgentReply, outcome: AgentCallOutcome, exitCode?: number | null, spawnCode?: string) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
@@ -110,7 +113,7 @@ export async function askClaude({
     } catch (e) {
       return failToStart(e);
     }
-    call.sent('instructions', withScriptsNote(instructions, folder, scriptsGranted(access)));
+    call.sent('instructions', withScriptsNote(instructions, folder, grantsScripts(access)));
     call.sent('prompt', prompt);
     const running = child;
     // Why: writing to a process that never started must not crash the app.
