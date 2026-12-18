@@ -1,3 +1,6 @@
+import { resetText } from '../../../shared/contracts/dates.ts';
+import type { AgentState } from '../../domain/agents/agentState.ts';
+
 export const ALREADY_RUNNING = 'Es läuft schon eine Einrichtung. Warte, bis sie fertig ist.';
 export const NO_LOGIN_RUNNING = 'Es läuft gerade keine Anmeldung.';
 export const BAD_CODE = 'Der Code sieht nicht richtig aus. Kopiere ihn nochmals von der Seite.';
@@ -12,3 +15,17 @@ export const updateInTerminal = (program: string) => `${program} lässt sich hie
 export const notRunnableYet = (program: string) => `Ibis kann noch nicht mit ${program} arbeiten.`;
 export const NO_RUNNABLE_AGENT = 'Mindestens ein Agent, mit dem Ibis arbeiten kann, muss eingeschaltet sein.';
 export const API_KEY_ACCOUNT = 'API-Schlüssel';
+export const NO_AGENT_ABLE = 'Kein eingeschalteter Agent kann diese Aufgabe erledigen.';
+export const NO_AGENT_SEARCHES = 'Kein eingeschalteter Agent kann im Internet suchen.';
+
+const NOT_READY: Partial<Record<AgentState, string>> = {
+  missing: 'ist nicht installiert',
+  tooOld: 'ist zu alt',
+  loggedOut: 'ist nicht angemeldet',
+};
+
+export const agentNotReady = (program: string, state: AgentState) =>
+  `${program} ${NOT_READY[state] ?? 'ist nicht bereit'}.`;
+
+export const quotaUsedUp = (programs: string[], resetsAt: string) =>
+  `Das Kontingent von ${programs.join(' und ')} ist aufgebraucht, neu ab ${resetText(resetsAt)}.`;

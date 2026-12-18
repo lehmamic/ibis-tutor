@@ -182,3 +182,24 @@ test('a broken sheet request drops the sheet part, a broken draft only the draft
     ['job-22', { request: { reason: 'neu' }, lessonIds: ['l-1'], draft }],
   ]);
 });
+
+test('a job keeps its agent; a name this version does not know is dropped, the timing stays', async () => {
+  const kid = 'kim-agent';
+  await storage.writeKidFile(kid, 'subjects.json', []);
+  const timing = {
+    kind: 'exercises' as const,
+    pages: 0,
+    files: 0,
+    totalMs: 5,
+    steps: [],
+    outcome: 'read' as const,
+    attempts: 1,
+    finishedAt: '2026-12-18T10:00:00.000Z',
+  };
+  const switched = { ...timing, agent: 'antigravity' as const, insteadOf: 'claude' as const };
+  await saveJob(kid, job('job-1', { status: 'failed', timing: switched }));
+  await saveJob(kid, job('job-2', { status: 'failed', timing: { ...timing, agent: 'codex' as never } }));
+  const jobs = new JsonJobRepository(new JsonSubjectRepository());
+  assert.deepEqual((await jobs.read(kid, 'job-1'))?.timing, switched);
+  assert.deepEqual((await jobs.read(kid, 'job-2'))?.timing, timing);
+});

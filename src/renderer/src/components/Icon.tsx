@@ -34,6 +34,7 @@ export {
   Award,
   BookA,
   BookOpen,
+  Bot,
   Bug,
   CalendarClock,
   CalendarDays,

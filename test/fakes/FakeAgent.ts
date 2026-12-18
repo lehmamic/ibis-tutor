@@ -9,7 +9,7 @@ import type {
 } from '../../src/main/application/abstractions/IAgent.ts';
 import type { IAgentWording } from '../../src/main/application/abstractions/IAgentWording.ts';
 import { AGENT_EFFORTS } from '../../src/main/domain/agents/types.ts';
-import { claudeWording } from '../../src/main/infrastructure/agents/claude/claudeWording.ts';
+import { agentWording } from '../../src/main/infrastructure/agents/shared/agentWording.ts';
 
 export type FakeConversation = AgentConversationJob & {
   onTurnEnd(ok: boolean, error?: string): void;
@@ -45,14 +45,15 @@ const NO_REPLY: FakeReply = () => ({ ok: false, kind: 'failed', error: 'no reply
 
 // Why the Claude wording: the orders of the use cases then read as in the app, so tests can look for skill names.
 export class FakeAgent implements IAgent {
-  readonly capabilities = FAKE_CAPABILITIES;
-  readonly wording: IAgentWording = claudeWording;
+  readonly capabilities: AgentCapabilities;
+  readonly wording: IAgentWording = agentWording;
   readonly asked: AgentTask[] = [];
   readonly sessions: FakeSession[] = [];
   reply: FakeReply;
 
-  constructor(reply: FakeReply = NO_REPLY) {
+  constructor(reply: FakeReply = NO_REPLY, capabilities = FAKE_CAPABILITIES) {
     this.reply = reply;
+    this.capabilities = capabilities;
   }
 
   async ask(task: AgentTask): Promise<AgentReply> {

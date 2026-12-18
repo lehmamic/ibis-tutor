@@ -256,14 +256,20 @@ _Avoid_: Stufe
 ## Agents
 
 **Agent** (`agent`):
-A program that does Ibis' work: conversations and jobs. Known are Claude (Claude Code) and Antigravity; Ibis works only with one that has an adapter (`runnable`), for now Claude; the adapter for Antigravity (`agy`) exists but is not connected yet. The parents choose model and **Aufwand** per agent in the settings (`settings.json`, `agents`).
+A program that does Ibis' work: conversations and jobs. Known are Claude (Claude Code) and Antigravity; Ibis works only with one that has an adapter (`runnable`): Claude everywhere, Antigravity (`agy`) on macOS. The parents choose model and **Aufwand** per agent in the settings (`settings.json`, `agents`).
 _Avoid_: model, provider
 
 **Standard-Agent** (`defaultAgent`):
 The first enabled **Agent** in the list that has an adapter. The order of the list is the priority.
 
 **Active agent** (`active`):
-The **Agent** Ibis works with right now: the first enabled one that has an adapter and is ready, else the **Standard-Agent**.
+The **Agent** Ibis works with right now: the first enabled one that has an adapter, is ready and whose **Limit** is not used up, else the **Standard-Agent**.
+
+**Roster** (`AgentRoster`):
+The `IAgent` in front of all adapters. It chooses the **Agent** for each order and changes to the next one when a **Limit** is used up (ADR-035).
+
+**Recap** (`recap`):
+What the next **Agent** gets when it takes over a running **Episode**: the state and the last messages, never the solution of an open task.
 
 **Agent state** (`AgentState`):
 What the setup found: `missing`, `tooOld`, `loggedOut` or `ready`. A state is not an error.
@@ -284,7 +290,7 @@ A Python file in the `scripts/` folder of a skill (for example `math_verify.py` 
 _Avoid_: maths shell, Bash
 
 **Limit** (`limit`):
-An event of an **Agent** that its usage limit is near (`warning`) or used up (`exhausted`), with the time it resets when the agent says it. Claude Code reports it as `rate_limit_event`.
+An event of an **Agent** that its usage limit is near (`warning`) or used up (`exhausted`), with the time it resets when the agent says it. Claude Code reports it as `rate_limit_event`, Antigravity only as an error. A used-up agent is locked until the reset.
 _Avoid_: quota, rate limit (in app texts)
 
 ## How Ibis talks

@@ -1,11 +1,13 @@
 import type {
   InboxJob,
+  JobAgent,
   JobEndNoteView,
   JobKind,
   JobProgressView,
   JobStep,
   TimingSuggestion,
 } from '../../../shared/views/material.ts';
+import type { AgentId } from '../../../shared/views/setup.ts';
 
 const MINUTE = 60_000;
 
@@ -110,6 +112,14 @@ export function currentText(kind: JobKind, progress: JobProgressView): string {
   return stepText(kind, progress.step, progress);
 }
 
+const AGENT_NAME: Record<AgentId, string> = { claude: 'Claude', antigravity: 'Antigravity' };
+
+export function agentText({ agent, insteadOf }: JobAgent): string | null {
+  if (!agent) return null;
+  const reason = insteadOf ? ` (das Kontingent von ${AGENT_NAME[insteadOf]} war aufgebraucht)` : '';
+  return `Agent: ${AGENT_NAME[agent]}${reason}`;
+}
+
 export function resumedText(kind: JobKind, progress: JobProgressView): string | null {
   const resumed = progress.resumed;
   if (!resumed) return null;
@@ -153,6 +163,6 @@ export const SUGGESTION_TEXT: Record<TimingSuggestion, string> = {
   mathOnlyWhereNeeded:
     'Das Prüfen der Mathe-Aufgaben braucht viel Zeit. Es lohnt sich, nur Material mit Rechnungen so genau prüfen zu lassen.',
   fasterModelOrShorterPrompt:
-    'Das Schreiben der Übungen braucht am meisten Zeit. Ein schnelleres Modell oder ein kürzerer Auftrag an Claude würde helfen.',
+    'Das Schreiben der Übungen braucht am meisten Zeit. Ein schnelleres Modell oder ein kürzerer Auftrag würde helfen.',
   collectMoreData: 'Noch zu wenige Aufträge gemessen. Nach ein paar weiteren Importen gibt es hier Vorschläge.',
 };

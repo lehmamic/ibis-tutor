@@ -2,13 +2,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { FakeAgent } from '../../../../test/fakes/FakeAgent.ts';
+import { rosterOf } from '../../../../test/fakes/rosterOf.ts';
+import type { AgentEvent, IAgent } from '../abstractions/IAgent.ts';
 import type { IbisEvent } from '../abstractions/IIbisEvents.ts';
 import type { ITranscript, TranscriptLine } from '../abstractions/ITranscript.ts';
 import { type HostDeps, IbisHost, TALK_MAX_TURNS } from './IbisHost.ts';
 
-function fakeHost(kidId: string) {
-  const agent = new FakeAgent();
-  const agents = agent.sessions;
+function fakeHost(kidId: string, fake = new FakeAgent(), agent: IAgent = fake) {
+  const agents = fake.sessions;
   const lines: TranscriptLine[] = [];
   const handedOver: IbisEvent[][] = [];
   const journal: string[] = [];
@@ -127,5 +128,107 @@ test('when the agent is missing, the kid sees the pause text, and a new talk sta
   later(5 * 60_000);
   host.kidSays('Bist du wieder da?', 'today');
   assert.equal(agents.length, 2);
+  host.close();
+});
+
+const USED_UP: AgentEvent = { type: 'error', kind: 'exhausted', message: 'limit', ended: false };
+
+function switchingHost(kidId: string) {
+  const [first, second] = [new FakeAgent(), new FakeAgent()];
+  const { roster } = rosterOf(first, second);
+  return { ...fakeHost(kidId, first, roster), next: second.sessions };
+}
+
+test('a talk changes its agent between two rounds: same talk, its history, the open message, events shown again', () => {
+  const { host, agents, next, handedOver } = switchingHost('kid-switch');
+  host.open('today');
+  const talk = talkOf(host)!;
+  talk.say('Hallo, heute üben wir Brüche.');
+  agents[0].job.onTurnEnd(true);
+  host.kidSays('Was ist ein Nenner?', 'today');
+  talk.eventsShown([{ at: '2026-12-18T10:00:00.000Z', text: 'Kid added exam' }]);
+  agents[0].job.onEvent(USED_UP);
+
+  assert.equal(talkOf(host), talk);
+  assert.equal(agents[0].cancelled, true);
+  assert.deepEqual(next[0].job.appTools, agents[0].job.appTools);
+  const [taken] = next[0].sent;
+  assert.match(taken, /take over a running conversation/);
+  assert.match(taken, /Do not greet the kid again/);
+  assert.match(taken, /you: "Hallo, heute üben wir Brüche\."/);
+  assert.match(taken, /\[kid\] Was ist ein Nenner\?$/);
+
+  talk.say('Der Nenner steht unten.');
+  next[0].job.onTurnEnd(true);
+  assert.deepEqual(handedOver, [], 'only the first agent saw the events');
+  assert.equal(host.view().status, 'waiting');
+  assert.deepEqual(
+    host.view().messages.map((m) => m.from),
+    ['ibis', 'kid', 'ibis'],
+  );
+  host.close();
+});
+
+test('a talk whose first message fails on the quota starts anew with the next agent, without a history', () => {
+  const { host, agents, next } = switchingHost('kid-switch-first');
+  host.open('plan');
+  agents[0].job.onEvent(USED_UP);
+  assert.deepEqual(next[0].sent, agents[0].sent);
+  host.close();
+});
+
+test('a practice changes its agent: results and the open task stay, and no solution is in the history', () => {
+  const { host, agents, next } = switchingHost('kid-switch-practice');
+  host.beginPractice({ startedAt: 'now', intro: () => 'Los', covers: 'Brüche', view: { results: [], stars: 0 } });
+  const practice = host.practice()!;
+  const task = {
+    shownId: 's2',
+    topic: 'Brüche',
+    level: 2,
+    kind: 'number' as const,
+    question: ['1/2 + 1/4'],
+    attempts: 1,
+    state: 'retry' as const,
+  };
+  practice.show({ results: [true], stars: 1, mode: 'learn', task });
+  agents[0].job.onTurnEnd(true);
+  practice.tell('[app] The answer 2/6 is wrong.');
+  agents[0].job.onEvent(USED_UP);
+
+  assert.equal(host.practice(), practice);
+  assert.equal(practice.isOpen, true);
+  const taken = next.find((s) => s.job.kind === 'practice')!.sent[0];
+  assert.match(taken, /"shownId":"s2"/);
+  assert.match(taken, /"open":true/);
+  assert.match(taken, /"rightOnFirstTry":\[true\]/);
+  assert.match(taken, /Do not start the practice again/);
+  assert.match(taken, /The answer 2\/6 is wrong\.$/);
+  assert.doesNotMatch(taken, /solution/);
+  assert.deepEqual(host.view().practice?.results, [true]);
+  host.close();
+});
+
+test('without any agent left the kid sees the pause, not an error', () => {
+  const { host, agents, next } = switchingHost('kid-switch-none');
+  host.open('today');
+  agents[0].job.onEvent(USED_UP);
+  next[0].job.onEvent(USED_UP);
+  assert.equal(host.view().status, 'off');
+  host.kidSays('Hallo?', 'today');
+  assert.equal(host.view().messages.at(-1)?.from, 'app');
+  assert.deepEqual([agents.length, next.length], [1, 1]);
+  host.close();
+});
+
+test('the next agent gets the whole time of a turn', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { host, agents, next } = switchingHost('kid-switch-time');
+  host.open('today');
+  t.mock.timers.tick(100_000);
+  agents[0].job.onEvent(USED_UP);
+  t.mock.timers.tick(100_000);
+  assert.equal(next[0].stopped, false);
+  t.mock.timers.tick(20_000);
+  assert.equal(next[0].stopped, true);
   host.close();
 });

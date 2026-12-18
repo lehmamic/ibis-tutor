@@ -16,7 +16,7 @@ import { lineReader } from '../shared/streamLines.ts';
 import type { ClaudeEffort } from './ClaudeAgentSetup.ts';
 import { accessArgs } from './claudeArgs.ts';
 import { startCall } from './ClaudeCallLog.ts';
-import { eventReader, isResult, textOf } from './claudeEvents.ts';
+import { eventReader, isResult, refusalOf, textOf } from './claudeEvents.ts';
 import { CLAUDE_COMMAND, startFailureText } from './claudeProcess.ts';
 import { failureOf } from './failureOf.ts';
 
@@ -59,8 +59,17 @@ export function startConversation(options: ConversationOptions): AgentSession {
     errors = '',
     answer = '',
     turnStarted = Date.now();
+  let refusal: ReturnType<typeof refusalOf> = null;
+  const failed = (message: string, ended: boolean) => {
+    const failure = failureOf({ message, limited: !!refusal });
+    return {
+      failure,
+      event: errorEvent(failure, message || (ended ? STOPPED : TURN_FAILED), ended, refusal?.resetsAt),
+    };
+  };
   const reader = lineReader((event) => {
     call.event(event);
+    refusal = refusalOf(event) ?? refusal;
     events(event);
     if (event.type === 'assistant') answer += textOf(event);
     if (!isResult(event)) return;
@@ -68,7 +77,8 @@ export function startConversation(options: ConversationOptions): AgentSession {
     call.answered(answer || String(event.result || ''));
     answer = '';
     call.turn(ok, Date.now() - turnStarted);
-    onEvent(ok ? { type: 'done', ended: false } : errorEvent('failed', String(event.result || TURN_FAILED), false));
+    if (ok) refusal = null;
+    onEvent(ok ? { type: 'done', ended: false } : failed(String(event.result || ''), false).event);
   });
   const exit = (event: AgentEvent) => {
     if (stopped) return;
@@ -98,15 +108,15 @@ export function startConversation(options: ConversationOptions): AgentSession {
   });
   child.on('error', (e) => exit(endWithStartError(e)));
   child.on('close', (code, closeSignal) => {
-    const failed = !stoppedByUs && (code !== 0 || closeSignal !== null);
-    const failure = failureOf({ message: errors });
+    const broken = !stoppedByUs && (code !== 0 || closeSignal !== null);
+    const { failure, event } = failed(errors.trim(), true);
     call.end({
-      outcome: failed ? failure : 'ok',
+      outcome: broken ? failure : 'ok',
       exitCode: code,
       signal: closeSignal ?? undefined,
       stderr: errors,
     });
-    exit(failed ? errorEvent(failure, errors.trim() || STOPPED, true) : { type: 'done', ended: true });
+    exit(broken ? event : { type: 'done', ended: true });
   });
   // Why: writing after the process ended must not crash the app.
   child.stdin.on('error', () => {});
@@ -121,6 +131,7 @@ export function startConversation(options: ConversationOptions): AgentSession {
     send(text) {
       if (stopped) return;
       turnStarted = Date.now();
+      refusal = null;
       call.sent('prompt', text);
       running.stdin.write(JSON.stringify({ type: 'user', message: { role: 'user', content: text } }) + '\n');
     },

@@ -2,11 +2,13 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
+import type { AgentReply } from '../../src/main/application/abstractions/IAgent.ts';
 import { cleanAgents } from '../../src/main/domain/agents/agents.ts';
 import type { AgentId, AgentSettings } from '../../src/main/domain/agents/types.ts';
 import { antigravityAgentSetup } from '../../src/main/infrastructure/agents/antigravity/AntigravityAgentSetup.ts';
 import { claudeAgentSetup } from '../../src/main/infrastructure/agents/claude/ClaudeAgentSetup.ts';
 import type { RunResult } from '../../src/main/infrastructure/agents/programs.ts';
+import { AgentLimits } from '../../src/main/infrastructure/agents/roster/AgentLimits.ts';
 import type { ToolsEngine } from '../../src/main/infrastructure/setup/setupEngine.ts';
 import { createTools } from '../../src/main/infrastructure/setup/tools.ts';
 import type { AgentTool, ToolsView } from '../../src/shared/views/setup.ts';
@@ -109,7 +111,9 @@ export async function fakeComputer(platform: NodeJS.Platform = 'darwin', runnabl
     which: (name) => (name === 'agy' ? (state.agy ? AGY_PATH : undefined) : state.installed ? CLAUDE_PATH : undefined),
   };
   const views: ToolsView[] = [];
-  const working = { ask: async () => ({ ok: true as const, text: 'OK' }) };
+  const limits = new AgentLimits();
+  const answer = { reply: { ok: true, text: 'OK' } as AgentReply };
+  const working = { ask: async () => answer.reply };
   const tools = createTools({
     engine,
     push: (v) => views.push(v),
@@ -117,11 +121,14 @@ export async function fakeComputer(platform: NodeJS.Platform = 'darwin', runnabl
     setups: [claudeAgentSetup({}, engine), antigravityAgentSetup({ programs: engine, home: agyHome })],
     adapters: Object.fromEntries(runnable.map((id) => [id, working])),
     order: () => cleanAgents(state.order),
+    limits,
     fake: '',
     pythonFake: '',
   });
   return {
     tools,
+    limits,
+    answer,
     state,
     started,
     opened,

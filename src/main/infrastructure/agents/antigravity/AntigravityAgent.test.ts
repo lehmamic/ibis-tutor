@@ -185,6 +185,7 @@ test(
       kidId: 'kim',
       instructions: 'Talk.',
       appTools: APP_TOOLS,
+      recap: () => '',
       onEvent: (e) => {
         if (e.type !== 'done' && e.type !== 'error') return;
         ends.push(e);
@@ -214,6 +215,7 @@ test('a conversation reports a missing login that agy prints on stdout', unixOnl
       kidId: 'kim',
       instructions: 'Talk.',
       appTools: APP_TOOLS,
+      recap: () => '',
       onEvent: (e) => {
         if (e.type === 'error') resolve(e);
       },

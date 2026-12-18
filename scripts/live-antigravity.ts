@@ -11,7 +11,7 @@ const repo = path.resolve(import.meta.dirname, '..');
 const storage = await import(repo + '/src/main/infrastructure/persistence/storage.ts');
 const { installSkillStore } = await import(repo + '/src/main/infrastructure/agents/skillStore.ts');
 const { AntigravityAgent } = await import(repo + '/src/main/infrastructure/agents/antigravity/AntigravityAgent.ts');
-const { antigravityWording } = await import(repo + '/src/main/infrastructure/agents/antigravity/antigravityWording.ts');
+const { agentWording } = await import(repo + '/src/main/infrastructure/agents/shared/agentWording.ts');
 const { EPISODE_PREFIX } = await import(repo + '/src/main/infrastructure/agents/antigravity/agyEpisode.ts');
 const { MIN_AGY_VERSION } = await import(repo + '/src/main/infrastructure/agents/antigravity/agyProgram.ts');
 const { AgentWork, FILES_ACCESS } = await import(repo + '/src/main/infrastructure/jobs/AgentWork.ts');
@@ -288,7 +288,7 @@ async function practice(): Promise<void> {
   await server.start();
   let view: IbisView | null = null;
   const host = new IbisHost(KID, {
-    wording: antigravityWording,
+    wording: agentWording,
     transcript: fileTranscript,
     journal: new FileJournal(),
     events: new JsonlEventLog(logger, ibisEventText),

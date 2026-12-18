@@ -1,5 +1,5 @@
 import { checkProblem, needsCheck } from '../content/mathContent.ts';
-import { readingFile, stepsOf } from './jobProgress.ts';
+import { agentOf, readingFile, stepsOf } from './jobProgress.ts';
 import { expectedDuration, slowAfterMs } from './jobTimings.ts';
 import type { BatchFileView, Job, JobKind, JobProgressView, JobRun, JobTiming } from './types.ts';
 
@@ -16,6 +16,7 @@ export function progressView(kind: JobKind, run: JobRun, timings: JobTiming[]): 
     pages: run.pages,
     startedAt: run.startedAt,
     ...(run.resumed ? { resumed: run.resumed } : {}),
+    ...agentOf(run),
     expected,
     slowAfterMs: slowAfterMs(expected),
   };

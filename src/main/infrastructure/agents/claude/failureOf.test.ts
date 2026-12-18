@@ -23,6 +23,26 @@ test('a message that only mentions authentication is not a login problem', () =>
   assert.equal(failureOf({ message: 'see https://example.org/login for status' }), 'failed');
 });
 
+test('the texts of Claude Code 2.1.352 for a used-up quota are exhausted, and so is any error after a refusal', () => {
+  for (const message of [
+    "You've hit your limit · resets 3pm",
+    "You've hit your session limit",
+    "You've hit your org's monthly spend limit",
+    'Claude usage limit reached',
+    "You're out of extra usage",
+    "You're out of usage credits",
+    'Credit balance is too low',
+  ])
+    assert.equal(failureOf({ message }), 'exhausted', message);
+  assert.equal(failureOf({ message: 'Overloaded', limited: true }), 'exhausted');
+});
+
+test('a login problem wins over a used-up quota, and other limits are none', () => {
+  assert.equal(failureOf({ message: 'Not logged in', limited: true }), 'notLoggedIn');
+  for (const message of ['Prompt is too long', 'Reached the maximum number of turns', 'limit must be a number'])
+    assert.equal(failureOf({ message }), 'failed', message);
+});
+
 test('our own timer and our own cancel win over any message', () => {
   assert.equal(failureOf({ timedOut: true, message: 'Not logged in' }), 'timeout');
   assert.equal(failureOf({ cancelled: true, timedOut: true }), 'cancelled');

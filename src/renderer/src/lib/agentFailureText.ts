@@ -23,6 +23,11 @@ const textsFor = (program: string): Record<AgentFailure, FailureText> => ({
     kid: '',
     parents: '',
   },
+  exhausted: {
+    what: 'Das Kontingent ist aufgebraucht.',
+    kid: 'Versuch es später nochmals. Deine Eltern sehen in den Einstellungen, ab wann es weitergeht.',
+    parents: 'Warte, bis es wieder da ist, oder schalte einen weiteren Agent ein.',
+  },
   badAnswer: {
     what: 'Das Bild von Ibis war nicht in Ordnung.',
     kid: 'Versuch es nochmals, vielleicht mit einer einfacheren Beschreibung.',

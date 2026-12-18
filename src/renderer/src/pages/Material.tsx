@@ -184,8 +184,8 @@ export function Material({ subjectId, topicId }: { subjectId?: string; topicId?:
         <h2>Eingang</h2>
         <Muted $small>
           {adults
-            ? 'Was Claude erstellt, kommt hierher und ist gleich zum Üben bereit.'
-            : 'Was Claude erstellt, kommt zuerst hierher. Erst wenn Papa oder Mama es freigibt, kannst du damit üben.'}
+            ? 'Was Ibis erstellt, kommt hierher und ist gleich zum Üben bereit.'
+            : 'Was Ibis erstellt, kommt zuerst hierher. Erst wenn Papa oder Mama es freigibt, kannst du damit üben.'}
         </Muted>
         <InboxList jobs={inbox} empty="Noch leer." />
       </Sheet>

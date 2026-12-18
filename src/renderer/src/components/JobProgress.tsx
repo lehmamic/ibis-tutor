@@ -49,7 +49,7 @@ export function JobProgress({
       </StepList>
       <Status>
         <span role="status" aria-atomic="true">
-          Claude {currentText(kind, progress)}
+          Ibis {currentText(kind, progress)}
         </span>
         <span>
           <Icon of={Timer} size={14} /> <time aria-label="verstrichene Zeit">{clockText(elapsed)}</time>
@@ -69,7 +69,7 @@ export function JobProgress({
       {slow && (
         <Notice $tone="warm" role="status">
           <Icon of={Hourglass} size={16} />
-          <span>Das dauert länger als üblich. Claude arbeitet noch, du kannst ruhig etwas anderes machen.</span>
+          <span>Das dauert länger als üblich. Ibis arbeitet noch, du kannst ruhig etwas anderes machen.</span>
         </Notice>
       )}
     </Stack>

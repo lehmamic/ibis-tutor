@@ -7,7 +7,7 @@ export type JobStatusView = { label: string; tone?: Tone; mark: StatusMark };
 export const FILES_SHOWN_OPEN = 4;
 
 const STATUS: Record<InboxJob['status'], JobStatusView> = {
-  running: { label: 'Claude liest …', tone: 'warn', mark: 'busy' },
+  running: { label: 'Ibis liest …', tone: 'warn', mark: 'busy' },
   waiting: { label: 'wartet auf Freigabe', mark: 'wait' },
   approved: { label: 'freigegeben', tone: 'good', mark: 'done' },
   rejected: { label: 'verworfen', tone: 'past', mark: 'past' },

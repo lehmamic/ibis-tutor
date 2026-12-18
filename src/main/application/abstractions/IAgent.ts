@@ -42,7 +42,7 @@ export type AgentAccess = {
 
 export type AgentActivity = Exclude<JobActivity, { type: 'files' }>;
 
-export type AgentErrorKind = 'timeout' | 'cancelled' | 'failed';
+export type AgentErrorKind = 'timeout' | 'cancelled' | 'failed' | 'exhausted';
 
 export type AgentSetupProblem = 'notFound' | 'notLoggedIn';
 
@@ -51,7 +51,14 @@ export type AgentEvent =
   | { type: 'activity'; activity: AgentActivity }
   | { type: 'usage'; model?: string; inputTokens?: number; outputTokens?: number }
   | { type: 'limit'; level: 'warning' | 'exhausted'; resetsAt?: string }
-  | { type: 'error'; kind: AgentErrorKind; message: string; setup?: AgentSetupProblem; ended: boolean }
+  | {
+      type: 'error';
+      kind: AgentErrorKind;
+      message: string;
+      setup?: AgentSetupProblem;
+      resetsAt?: string;
+      ended: boolean;
+    }
   | { type: 'done'; ended: boolean };
 
 export type AgentTask = {
@@ -69,13 +76,16 @@ export type AgentTask = {
 };
 
 export type AgentReply =
-  { ok: true; text: string } | { ok: false; kind: AgentErrorKind; error: string; setup?: AgentSetupProblem };
+  | { ok: true; text: string }
+  | { ok: false; kind: AgentErrorKind; error: string; setup?: AgentSetupProblem; resetsAt?: string };
 
 export type AgentConversationJob = {
   kind: ConversationKind;
   kidId: string;
   instructions: string;
   appTools: AppToolAccess;
+  // Why from the caller: the words of Ibis go through the tools, so no agent and no roster has the history.
+  recap: () => string;
   onEvent: (event: AgentEvent) => void;
 };
 

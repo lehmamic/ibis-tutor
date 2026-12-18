@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { AGENT_IDS } from '../../../domain/agents/types.ts';
 import { MAX_MATERIAL_PAGES } from '../../../domain/material/cleanResult.ts';
 import type { JobActivity } from '../../../domain/material/jobProgress.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
@@ -10,7 +11,10 @@ import { JOB_ID } from '../jobSchemas.ts';
 const MAX_FILES = 40;
 const fileName = z.string().min(1).max(200);
 
+const agent = z.enum(AGENT_IDS);
+
 const activity = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('agent'), agent, insteadOf: agent.optional() }),
   z.object({
     type: z.literal('files'),
     files: z.array(fileName).max(MAX_FILES),

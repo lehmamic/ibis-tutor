@@ -2,6 +2,7 @@ import type { Task } from './content.ts';
 import type { Diagnosis, SubjectId } from './kids.ts';
 import type { LessonDraft, ReferenceDraft } from './lessons.ts';
 import type { KidScene, ParamValues } from './representations.ts';
+import type { AgentId } from './setup.ts';
 
 export type MaterialTree = {
   subject: string;
@@ -94,7 +95,7 @@ export type JobFileProgress = { file: string; state: FileState; reason?: string 
 
 export type StepTime = { step: JobStep; ms: number };
 
-export type JobRun = {
+export type JobRun = JobAgent & {
   startedAt: string;
   step: JobStep;
   stepStartedAt: string;
@@ -106,7 +107,7 @@ export type JobRun = {
 
 export type JobOutcome = 'read' | 'checked' | 'failed' | 'cancelled';
 
-export type JobTiming = {
+export type JobTiming = JobAgent & {
   kind: JobKind;
   pages: number;
   files: number;
@@ -145,7 +146,9 @@ export type TemplateView = { id: string; version: number; name: string; original
 
 export type StepState = 'done' | 'running' | 'next';
 
-export type JobProgressView = {
+export type JobAgent = { agent?: AgentId; insteadOf?: AgentId };
+
+export type JobProgressView = JobAgent & {
   step: JobStep;
   steps: { step: JobStep; state: StepState }[];
   file?: number;

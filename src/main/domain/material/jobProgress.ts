@@ -1,6 +1,8 @@
-import type { FileState, JobFileProgress, JobKind, JobOutcome, JobRun, JobStep, JobTiming } from './types.ts';
+import type { AgentId } from '../agents/types.ts';
+import type { FileState, JobAgent, JobFileProgress, JobKind, JobOutcome, JobRun, JobStep, JobTiming } from './types.ts';
 
 export type JobActivity =
+  | { type: 'agent'; agent: AgentId; insteadOf?: AgentId }
   | { type: 'files'; files: string[]; pages: number }
   | { type: 'read' | 'readDone' | 'readFailed'; file: string }
   | { type: 'skill'; name: string }
@@ -84,6 +86,17 @@ function withFile(run: JobRun, file: string, change: (f: JobFileProgress) => Job
   return changed ? { ...run, files } : run;
 }
 
+export const agentOf = ({ agent, insteadOf }: JobAgent): JobAgent => ({
+  ...(agent ? { agent } : {}),
+  ...(insteadOf ? { insteadOf } : {}),
+});
+
+function withAgent(run: JobRun, worker: JobAgent): JobRun {
+  if (run.agent === worker.agent && run.insteadOf === worker.insteadOf) return run;
+  const { agent: _agent, insteadOf: _insteadOf, ...rest } = run;
+  return { ...rest, ...agentOf(worker) };
+}
+
 function answerCounts(kind: JobKind, run: JobRun): boolean {
   if (run.files.length) return run.files.every((f) => isFinished(f.state));
   return kind !== 'worksheet-check' || run.step !== 'starting';
@@ -97,6 +110,8 @@ export function nextProgress(kind: JobKind, run: JobRun, activity: JobActivity, 
 
 function fold(kind: JobKind, run: JobRun, activity: JobActivity, now: string): JobRun {
   switch (activity.type) {
+    case 'agent':
+      return withAgent(run, activity);
     case 'files':
       return {
         ...run,
@@ -159,5 +174,6 @@ export function closeRun(kind: JobKind, run: JobRun, outcome: JobOutcome, attemp
     outcome,
     attempts,
     finishedAt: now,
+    ...agentOf(run),
   };
 }

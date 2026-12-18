@@ -341,15 +341,19 @@ import { ListWorksheetsQuery, ListWorksheetsQueryHandler } from '../application/
 import type { WorksheetDeps } from '../application/worksheets/WorksheetDeps.ts';
 import { RecordFollowsMissionChange } from '../application/workspace/eventHandlers/RecordFollowsMissionChange.ts';
 import type { WorkspaceDeps } from '../application/workspace/WorkspaceDeps.ts';
-import { activeAgent } from '../domain/agents/activeAgent.ts';
 import type { AgentId } from '../domain/agents/types.ts';
 import { FlashcardBox } from '../domain/methods/FlashcardBox.ts';
 import { MethodToolbox } from '../domain/methods/MethodToolbox.ts';
 import { AsyncActorContext } from '../infrastructure/actor/AsyncActorContext.ts';
+import { sandboxFor } from '../infrastructure/agents/antigravity/agySandbox.ts';
+import { AntigravityAgent } from '../infrastructure/agents/antigravity/AntigravityAgent.ts';
 import { antigravityAgentSetup } from '../infrastructure/agents/antigravity/AntigravityAgentSetup.ts';
 import { ClaudeAgent } from '../infrastructure/agents/claude/ClaudeAgent.ts';
 import { claudeAgentSetup } from '../infrastructure/agents/claude/ClaudeAgentSetup.ts';
 import { type Programs, programs as computer } from '../infrastructure/agents/programs.ts';
+import { AgentLimits } from '../infrastructure/agents/roster/AgentLimits.ts';
+import { AgentRoster } from '../infrastructure/agents/roster/AgentRoster.ts';
+import { withForcedLimit } from '../infrastructure/agents/roster/forcedLimit.ts';
 import { installSkillStore, requirementFiles, skillScriptsRoot } from '../infrastructure/agents/skillStore.ts';
 import { accessContext } from '../infrastructure/auth/AccessContext.ts';
 import { parentsPassword } from '../infrastructure/auth/FileParentsPassword.ts';
@@ -509,35 +513,42 @@ const skillScripts = new SandboxSkillScripts({
   skillsRoot: skillScriptsRoot,
 });
 
+const allowsScripts = () => skillScripts.available();
+// Why Antigravity only with its sandbox: outside of it the agent could read and write every file of the user (ADR-034).
 const agentAdapters: Partial<Record<AgentId, IAgent>> = {
-  claude: new ClaudeAgent({ skillScripts: () => skillScripts.available() }),
+  claude: withForcedLimit('claude', new ClaudeAgent({ skillScripts: allowsScripts })),
+  ...(sandboxFor()
+    ? { antigravity: withForcedLimit('antigravity', new AntigravityAgent({ skillScripts: allowsScripts })) }
+    : {}),
 };
-const runnableAgents = (Object.keys(agentAdapters) as AgentId[]).filter((id) => agentAdapters[id]);
+const runnableAgents = Object.keys(agentAdapters) as AgentId[];
+const agentLimits = new AgentLimits();
+
+const recheckAgents = (): void => {
+  tools?.check().catch(warnFailure('setup', 'agents.recheck.failed'));
+};
+
+const roster = new AgentRoster({
+  agents: agentAdapters,
+  list: () => jsonSettings.agents(),
+  // Why without the setup too: a job of a test or a script may run before the setup is plugged in.
+  stateOf: (id) => tools?.stateOf(id) ?? 'checking',
+  limits: agentLimits,
+  programOf: (id) => agentSetups.find((s) => s.id === id)?.label ?? id,
+  usage: async (id) => (await tools?.usage(id)) ?? { known: false, buckets: [] },
+  recheck: recheckAgents,
+  logger: appLogger,
+});
 let pluggedAgent: IAgent | null = null;
 
-// Why without the setup too: a job of a test or a script may run before the setup is plugged in.
-const activeId = (): AgentId =>
-  tools?.activeAgent() ?? activeAgent(jsonSettings.agents(), () => 'checking', runnableAgents);
-
-function currentAgent(): IAgent {
-  const adapter = pluggedAgent ?? agentAdapters[activeId()];
-  if (!adapter) throw new Error('No agent adapter is registered');
-  return adapter;
-}
-
-// Why a forwarding agent: the jobs and the conversations are made once, and the active agent can still change.
+// Why a forwarding agent: the jobs and the conversations are made once, and a test plugs in its own agent later.
 const agent: IAgent = {
   get capabilities() {
-    return currentAgent().capabilities;
+    return (pluggedAgent ?? roster).capabilities;
   },
-  wording: {
-    skill: (name) => currentAgent().wording.skill(name),
-    get jsonOnly() {
-      return currentAgent().wording.jsonOnly;
-    },
-  },
-  ask: (task) => currentAgent().ask(task),
-  converse: (job) => currentAgent().converse(job),
+  wording: roster.wording,
+  ask: (task) => (pluggedAgent ?? roster).ask(task),
+  converse: (job) => (pluggedAgent ?? roster).converse(job),
 };
 
 const setupNow = (): Tools => {
@@ -594,9 +605,7 @@ const ibis = new IbisSessions(
   {
     push: (kidId, view) => screen.send('ibis', kidId, view),
     openPage: (kidId, page, focus, target) => screen.send('ibis-page', kidId, page, focus, target),
-    recheckAgent: () => {
-      tools?.check().catch(warnFailure('setup', 'agents.recheck.failed'));
-    },
+    recheckAgent: recheckAgents,
   },
   conversationPorts,
   agent,
@@ -1197,13 +1206,14 @@ export function plugIn(plugs: Plugs): void {
     setups: agentSetups,
     adapters: agentAdapters,
     order: () => jsonSettings.agents(),
+    limits: agentLimits,
   });
   tools = t;
   let readyAgent: string | null = null;
   t.onChange(({ agents, active }) => {
-    const state = agents.find((a) => a.id === active)?.state;
-    if (state === 'checking') return;
-    const ready = state === 'ready' ? active : null;
+    const agent = agents.find((a) => a.id === active);
+    if (agent?.state === 'checking') return;
+    const ready = agent?.state === 'ready' && agent.limit?.level !== 'exhausted' ? active : null;
     if (ready && ready !== readyAgent) ibis.agentReady();
     readyAgent = ready;
   });

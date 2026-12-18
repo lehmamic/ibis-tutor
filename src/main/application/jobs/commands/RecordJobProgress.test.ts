@@ -24,6 +24,7 @@ test('a step of a running job is saved, a step that changes nothing or a job tha
 });
 
 const EVERY_ACTIVITY: Record<JobActivity['type'], JobActivity> = {
+  agent: { type: 'agent', agent: 'antigravity', insteadOf: 'claude' },
   files: { type: 'files', files: ['a.jpg'], pages: 1 },
   read: { type: 'read', file: 'a.jpg' },
   readDone: { type: 'readDone', file: 'a.jpg' },
@@ -40,6 +41,7 @@ test('every activity the Claude stream reports passes the check', async () => {
   for (const activity of Object.values(EVERY_ACTIVITY))
     await w.mediator.send(RecordJobProgressCommand, { kidId: KID, jobId: 'job-1', activity });
   assert.equal(w.job().run?.step, 'writing');
+  assert.deepEqual([w.job().run?.agent, w.job().run?.insteadOf], ['antigravity', 'claude']);
 });
 
 test('a step that is not one of the known kinds is refused', async () => {

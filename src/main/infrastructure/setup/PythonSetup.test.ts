@@ -5,11 +5,20 @@ import path from 'node:path';
 import { test } from 'node:test';
 
 import { fakeComputer } from '../../../../test/fakes/setupComputer.ts';
+import { AgentLimits } from '../agents/roster/AgentLimits.ts';
 import { PYTHON_DOWNLOAD, pythonVersionOk } from './PythonSetup.ts';
 import type { ToolsEngine } from './setupEngine.ts';
 import { createTools } from './tools.ts';
 
-const NO_AGENTS = { push: () => {}, setups: [], adapters: {}, order: () => [], fake: '', pythonFake: '' };
+const NO_AGENTS = {
+  push: () => {},
+  setups: [],
+  adapters: {},
+  order: () => [],
+  limits: new AgentLimits(),
+  fake: '',
+  pythonFake: '',
+};
 
 test('pythonVersionOk: 3.9 or newer', () => {
   assert.equal(pythonVersionOk('3.9.6'), true);

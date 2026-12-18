@@ -23,7 +23,7 @@ const { sheetHtml } = await import(repo + '/src/main/infrastructure/worksheets/w
 const { worksheetView } = await import(repo + '/src/main/application/worksheets/worksheetView.ts');
 const { addDays, today } = await import(repo + '/src/shared/contracts/dates.ts');
 const { ClaudeAgent } = await import(repo + '/src/main/infrastructure/agents/claude/ClaudeAgent.ts');
-const { claudeWording } = await import(repo + '/src/main/infrastructure/agents/claude/claudeWording.ts');
+const { agentWording } = await import(repo + '/src/main/infrastructure/agents/shared/agentWording.ts');
 const { JsonlEventLog } = await import(repo + '/src/main/infrastructure/events/JsonlEventLog.ts');
 const { FileJournal } = await import(repo + '/src/main/infrastructure/ibis/FileJournal.ts');
 const { fileTranscript } = await import(repo + '/src/main/infrastructure/ibis/FileTranscript.ts');
@@ -112,7 +112,7 @@ let view: IbisView | null = null;
 let seen = 0;
 const liveModel = process.env.IBIS_TUTOR_MODEL || 'sonnet';
 const host = new IbisHost(KID, {
-  wording: claudeWording,
+  wording: agentWording,
   transcript: fileTranscript,
   journal: new FileJournal(),
   events: new JsonlEventLog(appLogger, ibisEventText),
