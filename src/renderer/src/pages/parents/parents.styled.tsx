@@ -262,6 +262,9 @@ export const RowDetail = styled.div`
   flex-direction: column;
   gap: var(--space-2-5);
   min-width: 0;
+  &:empty {
+    display: none;
+  }
 `;
 
 export const Segmented = styled.div`

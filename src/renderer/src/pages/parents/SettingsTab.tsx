@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { failed } from '../../../../shared/contracts/api.ts';
 import { ago } from '../../../../shared/contracts/dates.ts';
@@ -10,17 +10,8 @@ import {
   type UpdateChannel,
   type WeekStart,
 } from '../../../../shared/contracts/settings.ts';
+import { type AmountsView, type AmountView, type UpdateView } from '../../../../shared/views/settings.ts';
 import {
-  type AgentChange,
-  type AgentEffortView,
-  type AgentView,
-  type AmountsView,
-  type AmountView,
-  type UpdateView,
-} from '../../../../shared/views/settings.ts';
-import {
-  ChevronDown,
-  ChevronUp,
   CircleCheck,
   Download,
   FolderOpen,
@@ -31,29 +22,25 @@ import {
   RotateCcw,
   Send,
   Sun,
-  TriangleAlert,
 } from '../../components/Icon.tsx';
+import { PythonSetupRow } from '../../components/PythonSetupRow.tsx';
 import { Select } from '../../components/Select.tsx';
-import { ToolsSetup } from '../../components/ToolsSetup.tsx';
 import { Button, ErrorText, Field, Muted, Notice, Row, Stack } from '../../components/ui.styled.tsx';
+import { useSetupActions } from '../../lib/useSetupActions.tsx';
 import { useTools } from '../../lib/useTools.ts';
 import { useUpdates } from '../../lib/useUpdates.ts';
 import { ibis, useKid, useSettings } from '../../store.tsx';
+import { AgentsSetting } from './AgentsSetting.tsx';
 import {
   FolderPath,
-  GroupHead,
-  RowControl,
-  RowDetail,
   RowFolderPath,
-  RowLabel,
   RowValue,
   Segmented,
-  SettingRow,
   SettingsCard,
-  SettingsGroup,
   SettingsPage,
   Switch,
 } from './parents.styled.tsx';
+import { CardsGroup, Fixed, Group, Setting } from './SettingParts.tsx';
 
 export function SettingsTab({ onSettingsChanged }: { onSettingsChanged: () => Promise<void> }) {
   const settings = useSettings();
@@ -71,13 +58,16 @@ export function SettingsTab({ onSettingsChanged }: { onSettingsChanged: () => Pr
         {mode === 'kids' && <LessonApprovalSetting approval={settings.lessonApproval} onChanged={onSettingsChanged} />}
       </Group>
 
-      <Group
+      <CardsGroup
         title="Werkzeuge"
         about="Die Programme, mit denen Ibis arbeitet. Einen Agent braucht es, Python ist optional."
       >
         <AgentsSetting />
-        <SourceSearchSetting on={settings.sourceSearch} onChanged={onSettingsChanged} />
-      </Group>
+        <SettingsCard>
+          <PythonSetting />
+          <SourceSearchSetting on={settings.sourceSearch} onChanged={onSettingsChanged} />
+        </SettingsCard>
+      </CardsGroup>
 
       <Group
         title="Übungsmenge"
@@ -115,44 +105,6 @@ export function SettingsTab({ onSettingsChanged }: { onSettingsChanged: () => Pr
         <LogSetting />
       </Group>
     </SettingsPage>
-  );
-}
-
-function Group({ title, about, children }: { title: string; about: string; children: ReactNode }) {
-  const id = useId();
-  return (
-    <SettingsGroup aria-labelledby={id}>
-      <GroupHead>
-        <h2 id={id}>{title}</h2>
-        <p>{about}</p>
-      </GroupHead>
-      <SettingsCard>{children}</SettingsCard>
-    </SettingsGroup>
-  );
-}
-
-function Setting({
-  name,
-  hint,
-  control,
-  detail,
-}: {
-  name: string;
-  hint?: ReactNode;
-  control: (ids: { name: string; hint?: string }) => ReactNode;
-  detail?: ReactNode;
-}) {
-  const id = useId();
-  const ids = { name: id + '-name', hint: hint ? id + '-hint' : undefined };
-  return (
-    <SettingRow>
-      <RowLabel>
-        <b id={ids.name}>{name}</b>
-        {hint && <small id={ids.hint}>{hint}</small>}
-      </RowLabel>
-      <RowControl>{control(ids)}</RowControl>
-      {detail && <RowDetail>{detail}</RowDetail>}
-    </SettingRow>
   );
 }
 
@@ -208,12 +160,6 @@ function Choices<T extends string | number>({
     </Segmented>
   );
 }
-
-const Fixed = ({ children }: { children: ReactNode }) => (
-  <Notice>
-    <Icon of={TriangleAlert} size={18} /> {children}
-  </Notice>
-);
 
 const MINUTES = [10, 15, 20, 30, 45, 60, 90, 120];
 
@@ -585,195 +531,6 @@ function NewPasswordForm({
   );
 }
 
-const OTHER = '__other__';
-const EFFORT_LABELS: Record<AgentEffortView, string> = { low: 'Wenig', normal: 'Normal', high: 'Viel' };
-const AUTOMATIC = '__auto__';
-
-const changeOf = (a: AgentView): AgentChange => ({
-  id: a.id,
-  enabled: a.enabled,
-  ...(a.savedModel ? { model: a.savedModel } : {}),
-  ...(a.effort ? { effort: a.effort } : {}),
-});
-
-function AgentsSetting() {
-  const [tools] = useTools();
-  const [agents, setAgents] = useState<AgentView[] | null>(null);
-  const [error, setError] = useState('');
-  const states = tools?.agents.map((agent) => `${agent.id} ${agent.state}`).join();
-  useEffect(() => {
-    void ibis.agents().then((r) => (failed(r) ? setError(r.error) : setAgents(r)));
-  }, [states]);
-
-  async function save(next: AgentView[]) {
-    const r = await ibis.setAgents(next.map(changeOf));
-    if (failed(r)) return setError(r.error);
-    setError('');
-    setAgents(r);
-  }
-
-  const several = !!agents && agents.filter((agent) => agent.runnable).length > 1;
-  const settingOf = (id: string) => {
-    const index = agents?.findIndex((agent) => agent.id === id) ?? -1;
-    if (!agents || index < 0) return null;
-    const agent = agents[index];
-    const move = (step: number) => {
-      const next = [...agents];
-      [next[index], next[index + step]] = [next[index + step], next[index]];
-      return save(next);
-    };
-    return (
-      <AgentSetting
-        key={`${id} ${agent.model}`}
-        agent={agent}
-        several={several}
-        onChange={(changed) => save(agents.map((a) => (a.id === id ? changed : a)))}
-        onMove={several && agent.runnable ? move : undefined}
-        first={index === 0}
-        last={index === agents.length - 1}
-      />
-    );
-  };
-  return (
-    <>
-      <ToolsSetup
-        afterAgent={(id) => {
-          const ready = tools?.agents.find((agent) => agent.id === id)?.state === 'ready';
-          const runnable = agents?.find((agent) => agent.id === id)?.runnable;
-          return ready || runnable ? settingOf(id) : null;
-        }}
-      />
-      {error && <ErrorText role="alert">{error}</ErrorText>}
-    </>
-  );
-}
-
-function AgentSetting({
-  agent,
-  several,
-  onChange,
-  onMove,
-  first,
-  last,
-}: {
-  agent: AgentView;
-  several: boolean;
-  onChange: (agent: AgentView) => Promise<void>;
-  onMove?: (step: number) => Promise<void>;
-  first: boolean;
-  last: boolean;
-}) {
-  const fixed = agent.fixedModel !== null;
-  const known = agent.models.some((m) => m.id === agent.model);
-  const [other, setOther] = useState(!known);
-  const [custom, setCustom] = useState(known ? '' : agent.model);
-  const setModel = (model: string) => onChange({ ...agent, savedModel: model.trim() });
-
-  return (
-    <>
-      <Setting
-        name={several && agent.isDefault ? `Modell von ${agent.label} (Standard)` : `Modell von ${agent.label}`}
-        hint={
-          !agent.runnable
-            ? `Gilt, sobald Ibis mit ${agent.label} arbeiten kann.`
-            : several
-              ? 'Der erste eingeschaltete Agent ist der Standard. Ein Wechsel gilt ab dem nächsten Auftrag.'
-              : 'Ibis im Gespräch und beim Üben, Material lesen, Arbeitsblätter prüfen. Ein Wechsel gilt ab dem nächsten Auftrag.'
-        }
-        control={() => (
-          <Select
-            aria-label={`Modell von ${agent.label}`}
-            disabled={fixed}
-            value={other ? OTHER : agent.model}
-            auto
-            onChange={(v) => {
-              if (v === OTHER) return setOther(true);
-              setOther(false);
-              void setModel(v);
-            }}
-            options={[
-              ...agent.models.map((m) => ({ value: m.id, label: m.hint ? `${m.label} (${m.hint})` : m.label })),
-              { value: OTHER, label: 'Anderes Modell …' },
-            ]}
-          />
-        )}
-        detail={
-          (other || onMove || fixed) && (
-            <>
-              {other && (
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    if (custom.trim()) void setModel(custom);
-                  }}
-                >
-                  <Row>
-                    <Field>
-                      Name des Modells
-                      <input
-                        value={custom}
-                        disabled={fixed}
-                        onChange={(e) => setCustom(e.target.value)}
-                        placeholder={`z.B. ${agent.models[0]?.id ?? agent.model}`}
-                        maxLength={60}
-                      />
-                    </Field>
-                    <Button
-                      type="submit"
-                      $variant="ghost"
-                      disabled={fixed || !custom.trim() || custom.trim() === agent.model}
-                    >
-                      Verwenden
-                    </Button>
-                  </Row>
-                </form>
-              )}
-              {onMove && (
-                <Row>
-                  <Switch>
-                    <input
-                      type="checkbox"
-                      role="switch"
-                      checked={agent.enabled}
-                      onChange={(e) => void onChange({ ...agent, enabled: e.target.checked })}
-                    />
-                    Eingeschaltet
-                  </Switch>
-                  <Button type="button" $variant="quiet" $small disabled={first} onClick={() => void onMove(-1)}>
-                    <Icon of={ChevronUp} size={16} /> Nach oben
-                  </Button>
-                  <Button type="button" $variant="quiet" $small disabled={last} onClick={() => void onMove(1)}>
-                    <Icon of={ChevronDown} size={16} /> Nach unten
-                  </Button>
-                </Row>
-              )}
-              {fixed && <Fixed>Das Modell ist mit IBIS_TUTOR_MODEL fest eingestellt ({agent.fixedModel}).</Fixed>}
-            </>
-          )
-        }
-      />
-      {agent.efforts.length > 0 && (
-        <Setting
-          name={`Aufwand von ${agent.label}`}
-          hint={`Wie gründlich ${agent.label} nachdenkt. Mehr Aufwand dauert länger.`}
-          control={() => (
-            <Select
-              aria-label={`Aufwand von ${agent.label}`}
-              value={agent.effort ?? AUTOMATIC}
-              auto
-              onChange={(v) => void onChange({ ...agent, effort: v === AUTOMATIC ? null : (v as AgentEffortView) })}
-              options={[
-                { value: AUTOMATIC, label: 'Automatisch (Ibis wählt pro Auftrag)' },
-                ...agent.efforts.map((e) => ({ value: e, label: EFFORT_LABELS[e] })),
-              ]}
-            />
-          )}
-        />
-      )}
-    </>
-  );
-}
-
 const THEMES: { value: AppTheme; label: string; icon: LucideIcon }[] = [
   { value: 'system', label: 'System', icon: Monitor },
   { value: 'light', label: 'Hell', icon: Sun },
@@ -976,6 +733,12 @@ function AmountSetting({
       detail={error && <ErrorText role="alert">{error}</ErrorText>}
     />
   );
+}
+
+function PythonSetting() {
+  const [view, setView] = useTools();
+  const actions = useSetupActions(setView);
+  return view && <PythonSetupRow view={view} actions={actions} />;
 }
 
 function SourceSearchSetting({ on, onChanged }: { on: boolean; onChanged: () => Promise<void> }) {
