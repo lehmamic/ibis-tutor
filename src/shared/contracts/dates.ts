@@ -54,6 +54,16 @@ export const monthGrid = (s: string, first = 1): string[] => {
   return Array.from({ length: sixWeeksOfDays }, (_, i) => addDays(start, i));
 };
 
+const RESET = new Intl.DateTimeFormat('de-CH', {
+  weekday: 'short',
+  day: 'numeric',
+  month: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
+export const resetText = (iso: string): string => RESET.format(new Date(iso));
+
 export const ago = (iso: string, now: Date = new Date()): string => {
   const then = new Date(iso);
   const minutes = Math.floor((now.getTime() - then.getTime()) / 60_000);

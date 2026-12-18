@@ -1,3 +1,4 @@
+import type { IbisMessage, TutorView } from '../../../shared/views/ibis.ts';
 import type { IAgentWording } from '../abstractions/IAgentWording.ts';
 import type { PracticeEnd } from '../abstractions/IIbisSessions.ts';
 import { suggestionText } from './suggestionText.ts';
@@ -10,6 +11,31 @@ const COMMON = [
 ].join(' ');
 
 export const PAUSE_TEXT = 'Ibis kann gerade nicht antworten. Du kannst trotzdem alles selbst machen.';
+
+const TAKE_OVER =
+  '[app] You take over a running conversation from another assistant. The last message at the end may be half done: check with your tools what is already there, and never repeat what was already said or saved.';
+
+const SPEAKERS: Record<IbisMessage['from'], string> = { kid: 'kid', ibis: 'you', app: 'app' };
+
+const RECAP_MESSAGES = 20;
+
+const lastMessages = (messages: IbisMessage[]): string =>
+  messages
+    .slice(-RECAP_MESSAGES)
+    .map(({ from, text }) => `${SPEAKERS[from]}: ${JSON.stringify(text)}`)
+    .join('\n');
+
+function practiceState({ task, results, mode, coach, summary }: TutorView): object {
+  return {
+    mode,
+    tasksDone: results.length,
+    // Why not in a test: the kid sees only at the end which answers were right, and so does Ibis.
+    ...(mode === 'test' ? {} : { rightOnFirstTry: results }),
+    ...(coach ? { youSaidLast: coach.text } : {}),
+    ...(summary ? { summary } : {}),
+    ...(task ? { task: { ...task, open: task.state === 'ask' || task.state === 'retry' } } : {}),
+  };
+}
 
 export function conversationOrders(w: IAgentWording) {
   const companion = w.skill('companion');
@@ -31,6 +57,21 @@ export function conversationOrders(w: IAgentWording) {
       `[app] The kid opened Ibis Tutor (page: ${page}). Load the skill ${companion}, call get_overview, then greet the kid in one sentence and say what is due today.`,
     warm: `[app] Load the skill ${companion} and call get_overview now. Then wait without saying anything: the kid is practising, and you will get the next message when the practice is finished.`,
     fresh: `[app] A new conversation starts (the last one ended). Load the skill ${companion} and call get_overview, then answer the next message.`,
+    talkRecap: (messages: IbisMessage[]) =>
+      [
+        TAKE_OVER,
+        `Load the skill ${companion} and call get_overview first. Do not greet the kid again.`,
+        `What was said so far:\n${lastMessages(messages)}`,
+        'The last message, now for you:',
+      ].join('\n'),
+    practiceRecap: (start: string, view: TutorView) =>
+      [
+        TAKE_OVER,
+        `Load the skill ${w.skill('practice-session')} first. Do not start the practice again.`,
+        `The practice started with this message:\n${JSON.stringify(start)}`,
+        `What the kid sees now:\n${JSON.stringify(practiceState(view))}`,
+        'The last message, now for you:',
+      ].join('\n'),
     note: '[app] This conversation ends now. Write your note with the note tool (what happened, what was decided, what is next). Do not say anything to the kid.',
   };
 }

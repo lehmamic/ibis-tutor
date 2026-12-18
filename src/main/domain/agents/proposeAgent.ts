@@ -1,5 +1,5 @@
-import type { AgentStates } from './activeAgent.ts';
 import type { AgentState } from './agentState.ts';
+import type { AgentStates } from './chooseAgent.ts';
 import { AGENT_IDS, type AgentId } from './types.ts';
 
 const INSTALLED: readonly AgentState[] = ['loggedOut', 'tooOld'];

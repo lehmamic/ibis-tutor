@@ -12,7 +12,7 @@ export function ApprovalsTab({ kids }: { kids: Profile[] }) {
     <Stack>
       <h1>Freigaben</h1>
       <Muted $small>
-        Was Claude aus Material macht, wartet hier. Erst nach deiner Freigabe kann das Kind damit üben.
+        Was Ibis aus Material macht, wartet hier. Erst nach deiner Freigabe kann das Kind damit üben.
       </Muted>
       <FeedbackDrafts />
       {kids.map((k) => (

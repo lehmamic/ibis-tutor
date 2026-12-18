@@ -1644,3 +1644,35 @@ test('v26: the list of agents gets Antigravity, switched off; every other field 
   await MIGRATIONS[25].run({ home: empty, legacyHome: null, log: quiet });
   assert.equal(await exists(path.join(empty, 'settings.json')), false, 'a new folder gets no settings.json');
 });
+
+test('v27: a finished job names Claude as its agent; running and broken jobs stay; safe to run twice', async () => {
+  const home = await tempDir('v27');
+  const file = (name: string) => path.join(home, 'kids', 'kim', 'inbox', name);
+  const read = async (name: string) => JSON.parse(await fs.readFile(file(name), 'utf8'));
+  const timing = { kind: 'material', pages: 1, files: 1, totalMs: 5, steps: [], outcome: 'read', attempts: 1 };
+  const done = { id: 'job-1', status: 'waiting', timing, future: 1 };
+  const running = { id: 'job-2', status: 'running', run: { step: 'starting' } };
+  const switched = {
+    id: 'job-3',
+    status: 'approved',
+    timing: { ...timing, agent: 'antigravity', insteadOf: 'claude' },
+  };
+  await write(path.join(home, 'version.json'), { format: 26, app: '1.0.0-alpha.12', migrations: [] });
+  await write(file('job-1.json'), done);
+  await write(file('job-2.json'), running);
+  await write(file('job-3.json'), switched);
+  await write(file('job-4.json'), '{ broken');
+
+  const report = await migrate({ home, appVersion: '1.0.0-alpha.13', migrations: MIGRATIONS.slice(0, 27), log: quiet });
+  assert.equal(report.failed, undefined);
+  assert.deepEqual([report.from, report.to], [26, 27]);
+  assert.ok(report.backup, 'a backup is made first');
+  await MIGRATIONS[26].run({ home, legacyHome: null, log: quiet });
+  assert.deepEqual(await read('job-1.json'), { ...done, timing: { ...timing, agent: 'claude' } });
+  assert.deepEqual(await read('job-2.json'), running);
+  assert.deepEqual(await read('job-3.json'), switched);
+  assert.equal(await fs.readFile(file('job-4.json'), 'utf8'), '{ broken');
+
+  const empty = await tempDir('v27b');
+  await MIGRATIONS[26].run({ home: empty, legacyHome: null, log: quiet });
+});

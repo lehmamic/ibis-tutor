@@ -13,7 +13,10 @@ export const numberOf = (value: unknown): number | undefined =>
 
 const SECONDS_TO_MS = 1000;
 
-function limitOf(event: StreamEvent): AgentEvent | null {
+type LimitEvent = Extract<AgentEvent, { type: 'limit' }>;
+
+function limitOf(event: StreamEvent): LimitEvent | null {
+  if (event.type !== 'rate_limit_event') return null;
   const info = objectOf(event.rate_limit_info);
   const level = typeof info?.status === 'string' ? LIMIT_LEVELS[info.status] : undefined;
   if (!level) return null;
@@ -22,6 +25,13 @@ function limitOf(event: StreamEvent): AgentEvent | null {
     ? { type: 'limit', level }
     : { type: 'limit', level, resetsAt: new Date(resetsAt * SECONDS_TO_MS).toISOString() };
 }
+
+// Why overage is no refusal: Claude goes on with paid usage, so a later failure has another cause.
+export const refusalOf = (event: StreamEvent): LimitEvent | null => {
+  if (objectOf(event.rate_limit_info)?.isUsingOverage === true) return null;
+  const limit = limitOf(event);
+  return limit?.level === 'exhausted' ? limit : null;
+};
 
 function usageOfResult(event: StreamEvent): AgentEvent {
   const usage = objectOf(event.usage);

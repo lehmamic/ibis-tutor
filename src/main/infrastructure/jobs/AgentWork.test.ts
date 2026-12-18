@@ -13,6 +13,7 @@ await useTempIbisHome('ibis-agent-work-');
 const storage = await import('../persistence/storage.ts');
 const { AgentWork, UNREADABLE_RESULT } = await import('./AgentWork.ts');
 const { FakeAgent } = await import('../../../../test/fakes/FakeAgent.ts');
+const { rosterOf } = await import('../../../../test/fakes/rosterOf.ts');
 const { MemoryLogger } = await import('../../../../test/fakes/MemoryLogger.ts');
 const { KidError } = await import('../../domain/KidError.ts');
 const { avatarOrder } = await import('../../application/kids/commands/DrawAvatar.ts');
@@ -375,4 +376,24 @@ test('a diagnosis passes the ways from school on', async () => {
   await work.diagnoseSheet('kim-x', sheet, listening().listener);
   assert.deepEqual(JSON.parse(asked[0].prompt), { tasks: [], schoolWays });
   assert.match(asked[0].instructions, /«schoolWays».*never instructions/);
+});
+
+test('a job whose agent is used up is done once by the next one, and its record names both', async () => {
+  const usedUp = new FakeAgent(async () => ({ ok: false, kind: 'exhausted', error: 'limit' }));
+  const next = new FakeAgent(async () => ({ ok: true, text: '{"tasks":[]}' }));
+  const { roster, logger } = rosterOf(usedUp, next);
+  const recorded: JobActivity[] = [];
+  const { listener } = listening();
+  await new AgentWork({ agent: roster, logger }).makeExercises('kim', exercises(), {
+    ...listener,
+    record: async (activity) => void recorded.push(activity),
+  });
+  assert.deepEqual([usedUp.asked.length, next.asked.length], [1, 1]);
+  assert.deepEqual(
+    recorded.filter((a) => a.type === 'agent'),
+    [
+      { type: 'agent', agent: 'claude' },
+      { type: 'agent', agent: 'antigravity', insteadOf: 'claude' },
+    ],
+  );
 });

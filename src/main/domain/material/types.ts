@@ -1,3 +1,4 @@
+import type { AgentId } from '../agents/types.ts';
 import type { Task } from '../content/types.ts';
 import type { SubjectId } from '../kids/types.ts';
 import type { JobLesson, JobReference } from '../lessons/types.ts';
@@ -95,7 +96,9 @@ export type JobFileProgress = { file: string; state: FileState; reason?: string 
 
 export type StepTime = { step: JobStep; ms: number };
 
-export type JobRun = {
+export type JobAgent = { agent?: AgentId; insteadOf?: AgentId };
+
+export type JobRun = JobAgent & {
   startedAt: string;
   step: JobStep;
   stepStartedAt: string;
@@ -107,7 +110,7 @@ export type JobRun = {
 
 export type JobOutcome = 'read' | 'checked' | 'failed' | 'cancelled';
 
-export type JobTiming = {
+export type JobTiming = JobAgent & {
   kind: JobKind;
   pages: number;
   files: number;
@@ -132,7 +135,7 @@ export type TemplateView = { id: string; version: number; name: string; original
 
 export type StepState = 'done' | 'running' | 'next';
 
-export type JobProgressView = {
+export type JobProgressView = JobAgent & {
   step: JobStep;
   steps: { step: JobStep; state: StepState }[];
   file?: number;

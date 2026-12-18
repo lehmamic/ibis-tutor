@@ -8,6 +8,8 @@ import { fakeAgy, openConfine } from '../../../../test/fakes/fakeAgy.ts';
 import { MemoryLogger } from '../../../../test/fakes/MemoryLogger.ts';
 import { useTempIbisHome } from '../../../../test/helpers/tempIbisHome.ts';
 import type { AgentEvent, AgentReply, IAgent } from '../../application/abstractions/IAgent.ts';
+import type { SkillName } from '../../application/abstractions/IAgentWording.ts';
+import { agentWording } from './shared/agentWording.ts';
 
 await useTempIbisHome('ibis-agent-contract-');
 const { kidFolder } = await import('../persistence/storage.ts');
@@ -24,26 +26,36 @@ const unixOnly = { skip: process.platform === 'win32' };
 const folder = kidFolder(KID);
 fs.mkdirSync(folder, { recursive: true });
 
-type Mode = 'json' | 'turns' | 'failedTurn' | 'slow' | 'error' | 'login' | 'missing';
+type Mode = 'json' | 'turns' | 'failedTurn' | 'usedUp' | 'usedUpTurn' | 'slow' | 'error' | 'login' | 'missing';
 
 const claudeText = (text: string) =>
   JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text }] } });
 const claudeResult = (result: string, failed = false) =>
   JSON.stringify({ type: 'result', is_error: failed, result, usage: { input_tokens: 3, output_tokens: 5 } });
+const RESET_S = 1_893_488_400;
+const claudeRefusal = (more: object = {}) =>
+  JSON.stringify({ type: 'rate_limit_event', rate_limit_info: { status: 'rejected', resetsAt: RESET_S, ...more } });
 const say = (...lines: string[]) => lines.map((line) => `printf '%s\\n' '${line}'`).join('\n');
 
 const CLAUDE_SCRIPTS: Record<Exclude<Mode, 'missing'>, string> = {
   json: say(claudeText('{"words":["chat","chien"]}'), claudeResult('{"words":["chat","chien"]}')),
   turns: `read -r a\n${say(claudeText('Got it, 815.'), claudeResult('Got it, 815.'))}\nread -r b\n${say(claudeText('815.'), claudeResult('815.'))}\ncat > /dev/null`,
   failedTurn: `read -r a\n${say(claudeResult('Overloaded', true))}\nread -r b\n${say(claudeText('815.'), claudeResult('815.'))}\ncat > /dev/null`,
+  usedUp: `${say(claudeRefusal(), claudeResult('You have hit your limit', true))}\nexit 1`,
+  usedUpTurn: `read -r a\n${say(claudeRefusal(), claudeResult('You have hit your limit', true))}\ncat > /dev/null`,
   slow: 'exec sleep 20',
   error: `${say(claudeResult('Overloaded', true))}\nexit 1`,
   login: `${say(claudeResult('Not logged in', true))}\nexit 1`,
 };
 
-function claude(mode: Mode, logger: MemoryLogger): IAgent {
+function claudeScript(script: string | null): string {
   const command = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'contract-claude-')), 'claude');
-  if (mode !== 'missing') fs.writeFileSync(command, `#!/bin/sh\n${CLAUDE_SCRIPTS[mode]}\n`, { mode: 0o755 });
+  if (script !== null) fs.writeFileSync(command, `#!/bin/sh\n${script}\n`, { mode: 0o755 });
+  return command;
+}
+
+function claude(mode: Mode, logger: MemoryLogger): IAgent {
+  const command = claudeScript(mode === 'missing' ? null : CLAUDE_SCRIPTS[mode]);
   return new ClaudeAgent({
     call: () => ({ model: 'sonnet' }),
     ask: (options) => askClaude({ ...options, command, logger }),
@@ -59,6 +71,8 @@ const AGY_SCRIPTS: Record<Exclude<Mode, 'missing'>, (fixture: (name: string) => 
   turns: (fixture) => `read -r a\n${fixture('turn1')}\nread -r b\n${fixture('turn2')}\ncat > /dev/null`,
   failedTurn: (fixture) =>
     `read -r a\n${say(agyResult('ERROR', 'Overloaded'))}\nread -r b\n${fixture('turn2')}\ncat > /dev/null`,
+  usedUp: () => `${say(agyResult('ERROR', 'individual quota reached'))}\nexit 1`,
+  usedUpTurn: () => `read -r a\n${say(agyResult('ERROR', 'individual quota reached'))}\ncat > /dev/null`,
   slow: () => 'exec sleep 20',
   error: () => `${say(agyResult('ERROR', 'Overloaded'))}\nexit 1`,
   login: () => "echo 'error: authentication failed or timed out' >&2\nexit 1",
@@ -115,6 +129,7 @@ for (const [name, agentWith] of [
       kidId: KID,
       instructions: 'Talk.',
       appTools: { url: 'http://127.0.0.1:1/mcp', token: TOKEN, callId: 'episode-1' },
+      recap: () => '',
       onEvent: (e) => {
         events.push(e);
         if (e.type === 'done' || e.type === 'error') ended();
@@ -230,6 +245,31 @@ for (const [name, agentWith] of [
     assert.deepEqual(events.at(-1), { type: 'error', kind: 'failed', message: 'Overloaded', ended: true });
   });
 
+  test(`${name}: a used-up quota has its own kind, in a call and in a turn`, unixOnly, async () => {
+    const { reply, events } = await ask('usedUp');
+    assert.equal(reasonOf(reply), 'exhausted');
+    const last = events.at(-1);
+    assert.deepEqual(last?.type === 'error' && [last.kind, last.ended], ['exhausted', true]);
+    const { events: heard, session, turn } = converse('usedUpTurn');
+    await turn('One.');
+    session.close();
+    assert.deepEqual(
+      endsOf(heard).map((e) => e.type === 'error' && [e.kind, e.ended]),
+      [['exhausted', false]],
+    );
+  });
+
+  // Why: the roster renders an order before it chooses the agent; an agent with other words needs another seam.
+  test(`${name}: words the orders like every agent`, () => {
+    const { wording } = agentWith('json', new MemoryLogger());
+    const skills: SkillName[] = ['companion', 'practice-session', 'material', 'representations', 'lesson'];
+    assert.deepEqual(
+      skills.map((skill) => wording.skill(skill)),
+      skills.map((skill) => agentWording.skill(skill)),
+    );
+    assert.equal(wording.jsonOnly, agentWording.jsonOnly);
+  });
+
   test(`${name}: a missing login and a missing program are setup problems`, unixOnly, async () => {
     assert.equal(reasonOf((await ask('login')).reply), 'notLoggedIn');
     assert.equal(reasonOf((await ask('missing')).reply), 'notFound');
@@ -241,3 +281,45 @@ for (const [name, agentWith] of [
     );
   });
 }
+
+test('Claude: the reply and the turn say when the quota is back', unixOnly, async () => {
+  const reset = new Date(RESET_S * 1000).toISOString();
+  const task = { kind: 'test', instructions: 'Answer.', prompt: PROMPT, folder } as const;
+  const reply = await claude('usedUp', new MemoryLogger()).ask(task);
+  assert.equal(!reply.ok && reply.resetsAt, reset);
+});
+
+test('Claude: after a refusal any error is a used-up quota, but not while paid overage goes on', unixOnly, async () => {
+  for (const [more, kind] of [
+    [{}, 'exhausted'],
+    [{ isUsingOverage: false }, 'exhausted'],
+    [{ isUsingOverage: true }, 'failed'],
+  ] as const) {
+    const command = claudeScript(`${say(claudeRefusal(more), claudeResult('Overloaded', true))}\nexit 1`);
+    const reply = await askClaude({ kind: 'test', instructions: 'Answer.', prompt: PROMPT, folder, command });
+    assert.equal(reasonOf(reply), kind, JSON.stringify(more));
+  }
+});
+
+test('Claude: a crash after a good turn is no used-up quota', unixOnly, async () => {
+  const events: AgentEvent[] = [];
+  await new Promise<void>((resolve) => {
+    const session = startConversation({
+      kind: 'talk',
+      kidId: KID,
+      instructions: 'Talk.',
+      folder,
+      access: {},
+      command: claudeScript(`read -r a\n${say(claudeRefusal(), claudeResult('815.'))}\nexit 3`),
+      onEvent: (e) => {
+        events.push(e);
+        if (e.type === 'error') resolve();
+      },
+    });
+    session.send('One.');
+  });
+  assert.deepEqual(
+    endsOf(events).map((e) => (e.type === 'error' ? [e.kind, e.ended] : e.type)),
+    ['done', ['failed', true]],
+  );
+});

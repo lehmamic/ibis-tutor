@@ -7,12 +7,14 @@ import { type MaterialChange } from '../../../shared/contracts/inputs.ts';
 import { uploadedName } from '../../../shared/contracts/material.ts';
 import type { InboxJob, JobKind } from '../../../shared/views/material.ts';
 import { jobStatus, jobSummary, type StatusMark } from '../lib/inboxCard.ts';
+import { agentText } from '../lib/jobTexts.ts';
 import { ibis, useAdults, useKid } from '../store.tsx';
 import { BatchFiles } from './BatchFiles.tsx';
 import { Combobox, type ComboChoice } from './Combobox.tsx';
 import { FindDetails } from './FindDetails.tsx';
 import {
   BookOpen,
+  Bot,
   ChevronDown,
   CircleCheck,
   ClipboardCheck,
@@ -178,6 +180,7 @@ function CardBody({
   const { profile, subjects, topics, topicOf } = useKid();
   const adults = useAdults();
   const { act, correct } = actions;
+  const worker = agentText(job.progress ?? job.timing ?? {});
   const showDrafts = review || reviewed;
   return (
     <Body id={id}>
@@ -240,12 +243,15 @@ function CardBody({
           onCancel={job.actions.cancel ? () => void act(() => ibis.cancelJob(profile.id, job.id)) : undefined}
         />
       )}
+      {worker && (
+        <Muted $small>
+          <Icon of={Bot} size={14} /> {worker}
+        </Muted>
+      )}
       {job.status === 'running' && !job.progress && (
         <Steps>
           <li data-state="done">Hochgeladen</li>
-          <li data-state="running">
-            Claude liest und macht Übungen{(job.attempts || 0) > 1 ? ' (neu gestartet)' : ''}
-          </li>
+          <li data-state="running">Ibis liest und macht Übungen{(job.attempts || 0) > 1 ? ' (neu gestartet)' : ''}</li>
           <li>{adults ? 'Bereit zum Üben' : 'Wartet auf Freigabe'}</li>
         </Steps>
       )}

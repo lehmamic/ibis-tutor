@@ -9,7 +9,7 @@ import type { Mediator } from '../src/main/application/abstractions/Mediator.ts'
 import { LIBRARY_SECTION, REVISION_SECTION } from '../src/main/application/content/orderRules.ts';
 import { materialOrder } from '../src/main/application/jobs/queries/GetMaterialPrompt.ts';
 import { revisionOrder } from '../src/main/application/jobs/queries/GetRevisionPrompt.ts';
-import { claudeWording } from '../src/main/infrastructure/agents/claude/claudeWording.ts';
+import { agentWording } from '../src/main/infrastructure/agents/shared/agentWording.ts';
 import { JOB_TOOLS } from '../src/main/infrastructure/ibis/IbisSessions.ts';
 import { registerJobTools } from '../src/main/presentation/mcp/jobTools.ts';
 import { registerPracticeTools } from '../src/main/presentation/mcp/practiceTools.ts';
@@ -86,10 +86,10 @@ test('the sections and answer fields the job prompts name exist in the skills', 
   const representations = await readSkill('representations');
   const material = await readSkill('material');
   const LIBRARY_RULE = materialOrder({ id: 'job-1' } as never, { subjects: [], topics: [], goals: [] }).instructions(
-    claudeWording,
+    agentWording,
     true,
   );
-  const REVISION_INSTRUCTIONS = revisionOrder.instructions(claudeWording);
+  const REVISION_INSTRUCTIONS = revisionOrder.instructions(agentWording);
   assert.ok(LIBRARY_RULE.includes(LIBRARY_SECTION) && REVISION_INSTRUCTIONS.includes(REVISION_SECTION));
   for (const section of [LIBRARY_SECTION, REVISION_SECTION])
     assert.ok(representations.includes(`## ${section}`), `representations has no section "${section}"`);

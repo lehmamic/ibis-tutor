@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { clockText, expectedText, resumedText, stepText } from './jobTexts.ts';
+import { agentText, clockText, expectedText, resumedText, stepText } from './jobTexts.ts';
 
-test('steps read like what Claude does, with the file of a batch', () => {
+test('steps read like what Ibis does, with the file of a batch', () => {
   assert.equal(stepText('material', 'reading', { file: 2, files: 5, pages: 5 }), 'liest Datei 2 von 5');
   assert.equal(stepText('material', 'reading', { files: 1, pages: 4 }), 'liest das Material (4 Seiten)');
   assert.equal(stepText('exercises', 'starting'), 'denkt nach');
@@ -32,4 +32,13 @@ test('a resumed job says where it was', () => {
     'Nach dem Neustart wieder aufgenommen. Zuletzt: liest Datei 2 von 3.',
   );
   assert.equal(resumedText('material', { ...progress, resumed: undefined }), null);
+});
+
+test('a job names its agent and why another one did it', () => {
+  assert.equal(agentText({}), null);
+  assert.equal(agentText({ agent: 'claude' }), 'Agent: Claude');
+  assert.equal(
+    agentText({ agent: 'antigravity', insteadOf: 'claude' }),
+    'Agent: Antigravity (das Kontingent von Claude war aufgebraucht)',
+  );
 });

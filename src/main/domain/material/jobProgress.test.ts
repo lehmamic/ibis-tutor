@@ -135,3 +135,15 @@ test('a file stays a problem only while its last read failed', () => {
   assert.deepEqual(again.files[0], { file: 'a.jpg', state: 'problem', reason: UNREADABLE });
   assert.equal(nextProgress('material', read, { type: 'readDone', file: 'b.jpg' }, at(5)), null);
 });
+
+test('a run knows the agent that works, and its timing keeps the agent and the reason', () => {
+  const now = '2026-12-18T10:00:00.000Z';
+  const first = nextProgress('material', freshRun(now), { type: 'agent', agent: 'claude' }, now)!;
+  assert.equal(first.agent, 'claude');
+  assert.equal(nextProgress('material', first, { type: 'agent', agent: 'claude' }, now), null);
+  const second = nextProgress('material', first, { type: 'agent', agent: 'antigravity', insteadOf: 'claude' }, now)!;
+  const { agent, insteadOf } = closeRun('material', second, 'read', 1, now);
+  assert.deepEqual([agent, insteadOf], ['antigravity', 'claude']);
+  const back = nextProgress('material', second, { type: 'agent', agent: 'claude' }, now)!;
+  assert.ok(!('insteadOf' in back));
+});

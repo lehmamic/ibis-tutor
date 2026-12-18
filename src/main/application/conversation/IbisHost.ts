@@ -47,10 +47,10 @@ export type HostDeps = ConversationPorts & {
   handOver?: (events: IbisEvent[]) => Promise<void>;
 };
 
-// Why only the ends: text, activity, usage and limit of a conversation are not used yet (AG 7 reads limits).
 const sessionEnds =
-  (onTurnEnd: (ok: boolean, error?: string) => void, onExit: (error?: string) => void) =>
+  (ep: Episode, onTurnEnd: (ok: boolean, error?: string) => void, onExit: (error?: string) => void) =>
   (event: AgentEvent): void => {
+    if (event.type === 'activity' && event.activity.type === 'agent') ep.agentChanged();
     if (event.type !== 'done' && event.type !== 'error') return;
     const error = event.type === 'error' ? event.message : undefined;
     if (event.ended) onExit(error);
@@ -112,6 +112,7 @@ export class IbisHost implements IIbisHost {
   }
 
   private startTalk(first: string): TalkEpisode {
+    let said = false;
     const ep: TalkEpisode = new TalkEpisode(
       this.kidId,
       {
@@ -122,6 +123,7 @@ export class IbisHost implements IIbisHost {
         },
         onSay: (text, options, form) => {
           if (ep !== this.talk || this.owner === 'practice') return false;
+          said = true;
           this.add({ from: 'ibis', text, options, form });
           this.remember(ep, 'ibis', text);
           return true;
@@ -143,7 +145,9 @@ export class IbisHost implements IIbisHost {
       kidId: this.kidId,
       instructions: this.orders.talk,
       appTools: this.deps.server.appTools(ep),
+      recap: () => (said || ep.okTurns ? this.orders.talkRecap(this.messages) : ''),
       onEvent: sessionEnds(
+        ep,
         (ok, error) => {
           ep.turnEnded(ok, error);
           this.handOverEvents(ep, ok);
@@ -319,6 +323,7 @@ export class IbisHost implements IIbisHost {
   }
 
   beginPractice({ startedAt, intro, covers, view }: PracticeBegin): void {
+    const start = intro(this.deps.wording);
     const before = this.practiceEpisode;
     if (before) {
       before.stop();
@@ -354,7 +359,9 @@ export class IbisHost implements IIbisHost {
       kidId: this.kidId,
       instructions: this.orders.practice,
       appTools: this.deps.server.appTools(ep),
+      recap: () => (ep.hasBegun ? this.orders.practiceRecap(start, ep.view()) : ''),
       onEvent: sessionEnds(
+        ep,
         (ok, error) => {
           ep.turnEnded(ok, error);
           this.changed();
@@ -367,7 +374,7 @@ export class IbisHost implements IIbisHost {
       ),
     });
     ep.connect(conversation);
-    ep.tell(intro(this.deps.wording));
+    ep.tell(start);
     this.practiceView = ep.view();
 
     if (this.talk) void this.retire(this.talk);

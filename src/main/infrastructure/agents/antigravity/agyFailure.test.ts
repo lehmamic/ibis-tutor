@@ -15,6 +15,8 @@ test('another message is failed', () => {
 test('a used-up quota is recognised', () => {
   assert.ok(limitReached('code 429: RESOURCE_EXHAUSTED'));
   assert.ok(!limitReached('interrupted'));
+  for (const message of ['individual quota reached', 'third-party quota reached', 'code 429: RESOURCE_EXHAUSTED'])
+    assert.equal(agyFailure({ message }), 'exhausted', message);
 });
 
 test('addresses and accounts are taken out of a message', () => {

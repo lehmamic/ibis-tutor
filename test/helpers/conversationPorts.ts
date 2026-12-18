@@ -1,6 +1,6 @@
 import { ibisEventText } from '../../src/main/application/conversation/eventText.ts';
 import type { ConversationPorts } from '../../src/main/application/conversation/IbisHost.ts';
-import { claudeWording } from '../../src/main/infrastructure/agents/claude/claudeWording.ts';
+import { agentWording } from '../../src/main/infrastructure/agents/shared/agentWording.ts';
 import { JsonlEventLog } from '../../src/main/infrastructure/events/JsonlEventLog.ts';
 import { FileJournal } from '../../src/main/infrastructure/ibis/FileJournal.ts';
 import { fileTranscript } from '../../src/main/infrastructure/ibis/FileTranscript.ts';
@@ -10,7 +10,7 @@ import { systemStopwatch } from '../../src/main/infrastructure/system/SystemCloc
 
 // Why the real files: these integration tests check what lands in the kid folder, so only the agent is faked.
 export const fileConversationPorts = (): ConversationPorts => ({
-  wording: claudeWording,
+  wording: agentWording,
   transcript: fileTranscript,
   journal: new FileJournal(),
   events: new JsonlEventLog(appLogger, ibisEventText),

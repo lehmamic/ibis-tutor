@@ -8,16 +8,16 @@ import type {
   IAgent,
 } from '../../../application/abstractions/IAgent.ts';
 import type { IAgentWording } from '../../../application/abstractions/IAgentWording.ts';
-import { ANTIGRAVITY_DEFAULT_MODEL } from '../../../domain/agents/antigravityModels.ts';
 import { AGENT_EFFORTS } from '../../../domain/agents/types.ts';
 import { kidFolder } from '../../persistence/storage.ts';
+import { agentWording } from '../shared/agentWording.ts';
 import { withoutScripts } from '../shared/appTools.ts';
 import { agyEffort } from './agyArgs.ts';
 import { askAgy } from './agyAsk.ts';
 import type { AgyCallSettings } from './agyCall.ts';
+import { agyCallSettings } from './agyCallSettings.ts';
 import { converseWithAgy } from './agyConversation.ts';
 import { type AgyRuntime, agyRuntime } from './agyRun.ts';
-import { antigravityWording } from './antigravityWording.ts';
 
 export const ANTIGRAVITY_CAPABILITIES: AgentCapabilities = {
   oneShotJson: true,
@@ -37,16 +37,12 @@ export type AntigravityAgentDeps = {
 
 export class AntigravityAgent implements IAgent {
   readonly capabilities = ANTIGRAVITY_CAPABILITIES;
-  readonly wording: IAgentWording = antigravityWording;
+  readonly wording: IAgentWording = agentWording;
   readonly #call: () => AgyCallSettings;
   readonly #skillScripts: () => boolean;
   readonly #runtime: AgyRuntime;
 
-  constructor({
-    call = () => ({ model: ANTIGRAVITY_DEFAULT_MODEL }),
-    skillScripts = () => false,
-    runtime,
-  }: AntigravityAgentDeps = {}) {
+  constructor({ call = agyCallSettings, skillScripts = () => false, runtime }: AntigravityAgentDeps = {}) {
     this.#call = call;
     this.#skillScripts = skillScripts;
     this.#runtime = agyRuntime(runtime);

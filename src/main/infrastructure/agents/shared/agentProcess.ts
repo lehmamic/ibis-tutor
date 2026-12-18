@@ -41,15 +41,20 @@ export const errorOf = (failure: CallFailure): { kind: AgentErrorKind; setup?: A
     ? { kind: 'failed', setup: failure as AgentSetupProblem }
     : { kind: failure as AgentErrorKind };
 
-export const failedReply = (failure: CallFailure, error: string): AgentReply => ({
+const resetOf = (failure: CallFailure, resetsAt: string | undefined): { resetsAt?: string } =>
+  failure === 'exhausted' && resetsAt ? { resetsAt } : {};
+
+export const failedReply = (failure: CallFailure, error: string, resetsAt?: string): AgentReply => ({
   ok: false,
   ...errorOf(failure),
+  ...resetOf(failure, resetsAt),
   error: error.slice(0, ERROR_CHARS),
 });
 
-export const errorEvent = (failure: CallFailure, message: string, ended: boolean): AgentEvent => ({
+export const errorEvent = (failure: CallFailure, message: string, ended: boolean, resetsAt?: string): AgentEvent => ({
   type: 'error',
   ...errorOf(failure),
+  ...resetOf(failure, resetsAt),
   message: message.slice(0, ERROR_CHARS),
   ended,
 });

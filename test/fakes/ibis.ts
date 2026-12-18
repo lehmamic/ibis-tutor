@@ -22,7 +22,7 @@ import type { IbisDeps } from '../../src/main/application/ibis/IbisDeps.ts';
 import { RecordFollowsMissionChange } from '../../src/main/application/workspace/eventHandlers/RecordFollowsMissionChange.ts';
 import type { Profile } from '../../src/main/domain/kids/types.ts';
 import type { PracticeTask } from '../../src/main/domain/practice/types.ts';
-import { claudeWording } from '../../src/main/infrastructure/agents/claude/claudeWording.ts';
+import { agentWording } from '../../src/main/infrastructure/agents/shared/agentWording.ts';
 import { ibisHandlers } from '../../src/main/presentation/handlers/ibisHandlers.ts';
 import { workspaceHandlers } from '../../src/main/presentation/handlers/workspaceHandlers.ts';
 import { addDays } from '../../src/shared/contracts/dates.ts';
@@ -75,7 +75,7 @@ export class FakePracticeEpisode implements IPracticeEpisode {
     this.token = token;
     this.kidId = kidId;
     this.startedAt = begin.startedAt;
-    this.intro = begin.intro(claudeWording);
+    this.intro = begin.intro(agentWording);
     this.covers = begin.covers;
     this.view = begin.view;
   }

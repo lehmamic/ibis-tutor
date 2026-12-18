@@ -5,6 +5,7 @@ import { AGY_PATH, CLAUDE_PATH, fakeComputer, toolOf } from '../../../../test/fa
 import type { ToolsView } from '../../../shared/views/setup.ts';
 import { ANTIGRAVITY_INSTALL } from '../agents/antigravity/AntigravityAgentSetup.ts';
 import { CLAUDE_INSTALL } from '../agents/claude/ClaudeAgentSetup.ts';
+import { AgentLimits } from '../agents/roster/AgentLimits.ts';
 import type { ToolsEngine } from './setupEngine.ts';
 import { createTools } from './tools.ts';
 
@@ -317,6 +318,7 @@ test('IBIS_TOOLS_FAKE shows states without asking a real agent; a plain value me
         { id: 'antigravity', enabled: false },
       ],
       fake,
+      limits: new AgentLimits(),
       pythonFake: 'noPackages',
     });
     const v = await tools.check();
@@ -326,4 +328,52 @@ test('IBIS_TOOLS_FAKE shows states without asking a real agent; a plain value me
   assert.deepEqual(await states('loggedOut'), ['loggedOut', 'missing']);
   assert.deepEqual(await states('claude=tooOld,antigravity=ready'), ['tooOld', 'ready']);
   assert.deepEqual(await states('antigravity=loggedOut'), ['missing', 'loggedOut']);
+});
+
+async function bothReady() {
+  const computer = await fakeComputer('darwin', ['claude', 'antigravity']);
+  Object.assign(computer.state, {
+    installed: true,
+    loggedIn: true,
+    agy: { version: '1.6.0', loggedIn: true },
+    order: [
+      { id: 'claude', enabled: true },
+      { id: 'antigravity', enabled: true },
+    ],
+  });
+  await computer.tools.check();
+  return computer;
+}
+
+test('a used-up quota is shown at once: the next agent is active, and with none left the view says until when', async () => {
+  const { limits, last } = await bothReady();
+  const until = limits.lock('claude');
+  assert.equal(last().active, 'antigravity');
+  assert.deepEqual(toolOf(last(), 'claude').limit, { level: 'exhausted', resetsAt: until });
+  assert.equal(last().usedUpUntil, undefined);
+  limits.lock('antigravity');
+  assert.equal(last().active, 'claude');
+  assert.equal(last().usedUpUntil, until);
+  limits.clear('claude');
+  assert.deepEqual([last().active, last().usedUpUntil], ['claude', undefined]);
+});
+
+test('a test call locks an agent that is used up and opens one that answers', async () => {
+  const { tools, limits, answer } = await bothReady();
+  const resetsAt = new Date(Date.now() + 3_600_000).toISOString();
+  answer.reply = { ok: false, kind: 'exhausted', error: 'limit', resetsAt };
+  const result = await tools.testCall('claude');
+  assert.deepEqual([!result.ok && result.reason, result.limit], ['exhausted', { level: 'exhausted', resetsAt }]);
+  assert.equal(limits.lockedUntil('claude'), resetsAt);
+  answer.reply = { ok: true, text: 'OK' };
+  await tools.testCall('claude');
+  assert.equal(limits.lockedUntil('claude'), undefined);
+});
+
+test('a finished login opens an agent that was used up: it may be another account', async () => {
+  const { tools, limits, started } = await bothReady();
+  limits.lock('claude');
+  tools.login('claude', false);
+  await started[0].exit(0);
+  assert.equal(limits.lockedUntil('claude'), undefined);
 });

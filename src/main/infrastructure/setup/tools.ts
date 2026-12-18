@@ -3,10 +3,12 @@ import type { IAgent } from '../../application/abstractions/IAgent.ts';
 import type { IAgentSetup } from '../../application/abstractions/IAgentSetup.ts';
 import type { ISetup } from '../../application/abstractions/ISetup.ts';
 import { notRunnableYet } from '../../application/setup/messages.ts';
-import { activeAgent } from '../../domain/agents/activeAgent.ts';
+import type { AgentState } from '../../domain/agents/agentState.ts';
+import { activeAgent, type AgentRoom, chooseAgent } from '../../domain/agents/chooseAgent.ts';
 import { proposeAgent } from '../../domain/agents/proposeAgent.ts';
 import type { AgentId, AgentSettings } from '../../domain/agents/types.ts';
 import { KidError } from '../../domain/KidError.ts';
+import type { AgentLimits } from '../agents/roster/AgentLimits.ts';
 import { fakeStateOf, withFake } from './agentFakes.ts';
 import { AgentSetups } from './AgentSetups.ts';
 import { testAgent } from './agentTest.ts';
@@ -21,6 +23,7 @@ export type ToolsDeps = {
   setups: readonly IAgentSetup[];
   adapters: Partial<Record<AgentId, Pick<IAgent, 'ask'>>>;
   order: () => AgentSettings[];
+  limits: AgentLimits;
   fake?: string;
   pythonFake?: string;
 };
@@ -28,12 +31,13 @@ export type ToolsDeps = {
 export type Tools = ISetup & {
   mathPython(): MathPython | null;
   activeAgent(): AgentId;
+  stateOf(id: AgentId): AgentState;
   onChange(listener: (view: ToolsView) => void): void;
   stop(): void;
 };
 
 export function createTools(deps: ToolsDeps): Tools {
-  const { engine, push, adapters, order } = deps;
+  const { engine, push, adapters, order, limits } = deps;
   const { fake = process.env.IBIS_TOOLS_FAKE, pythonFake = process.env.IBIS_PYTHON_FAKE } = deps;
   const setups = deps.setups.map((setup) => withFake(setup, fake));
   const runnable = setups.map((setup) => setup.id).filter((id) => adapters[id]);
@@ -55,13 +59,25 @@ export function createTools(deps: ToolsDeps): Tools {
   };
 
   const jobs = new SetupJobs(engine, changed);
-  const agents = new AgentSetups({ engine, jobs, setups, runnable, recheck });
+  const agents = new AgentSetups({ engine, jobs, setups, runnable, recheck, limits });
   const python = new PythonSetup({ engine, jobs, options: deps.python, recheck, fake: pythonFake });
 
-  const active = () => activeAgent(order(), agents.stateOf, runnable);
+  const room = (): AgentRoom => ({
+    list: order(),
+    stateOf: agents.stateOf,
+    runnable,
+    lockedUntil: (id) => limits.lockedUntil(id),
+  });
+  const active = () => activeAgent(room());
+  const usedUp = (): Pick<ToolsView, 'usedUpUntil'> => {
+    const choice = chooseAgent(room());
+    return 'reason' in choice && choice.reason === 'exhausted' ? { usedUpUntil: choice.resetsAt } : {};
+  };
+  limits.onChange(changed);
   const view = (): ToolsView => ({
     agents: agents.tools(order()),
     active: active(),
+    ...usedUp(),
     proposed: proposeAgent(agents.stateOf, runnable),
     python: python.tool,
     job: jobs.current,
@@ -88,6 +104,7 @@ export function createTools(deps: ToolsDeps): Tools {
     view,
     check,
     activeAgent: active,
+    stateOf: agents.stateOf,
     mathPython: () => python.mathPython,
     onChange: (listener) => void listeners.push(listener),
     agentsChanged: () => viewAfter(changed),
@@ -105,7 +122,11 @@ export function createTools(deps: ToolsDeps): Tools {
     async testCall(id): Promise<AgentTestResult> {
       const adapter = adapters[id];
       if (!adapter) throw new KidError(notRunnableYet(setups.find((s) => s.id === id)?.program ?? id));
-      return testAgent(adapter, fakeStateOf(fake, id));
+      const result = await testAgent(adapter, fakeStateOf(fake, id));
+      if (result.ok) limits.clear(id);
+      if (!result.ok && result.reason === 'exhausted') limits.lock(id, result.limit?.resetsAt);
+      else if (result.limit?.level === 'warning') limits.warn(id, result.limit.resetsAt);
+      return result;
     },
     python: {
       install: async () => {

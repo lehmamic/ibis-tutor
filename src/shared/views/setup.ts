@@ -1,3 +1,5 @@
+export type AgentId = 'claude' | 'antigravity';
+
 export type AgentToolState = 'checking' | 'missing' | 'tooOld' | 'loggedOut' | 'ready';
 
 export type AgentTool = {
@@ -15,6 +17,7 @@ export type AgentTool = {
   installCommand: string;
   updateCommand: string;
   updateInApp: boolean;
+  limit?: AgentLimit;
 };
 
 export type PythonTool =
@@ -54,12 +57,13 @@ export type ToolsView = {
   agents: AgentTool[];
   active: string;
   proposed: string;
+  usedUpUntil?: string;
   python: PythonTool;
   job: ToolsJob | null;
   terminal: boolean;
 };
 
-export type AgentFailure = 'notFound' | 'notLoggedIn' | 'timeout' | 'cancelled' | 'badAnswer' | 'failed';
+export type AgentFailure = 'notFound' | 'notLoggedIn' | 'timeout' | 'cancelled' | 'exhausted' | 'badAnswer' | 'failed';
 
 export type AvatarAnswer = { ok: true; svg: string } | { ok: false; reason: AgentFailure };
 

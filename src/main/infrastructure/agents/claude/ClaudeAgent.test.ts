@@ -47,6 +47,7 @@ const conversation = (kind: AgentConversationJob['kind']): AgentConversationJob 
   kidId: 'kid-a',
   instructions: 'order',
   appTools: APP_TOOLS,
+  recap: () => '',
   onEvent: () => {},
 });
 

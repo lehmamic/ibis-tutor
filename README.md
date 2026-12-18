@@ -119,6 +119,7 @@ git config blame.ignoreRevsFile .git-blame-ignore-revs   # git blame skips the f
 node scripts/live-ibis.ts  # plays a child against the real Claude Code (takes about 10 minutes), logs how long the child waits
 node scripts/live-file-access.ts  # checks with the real Claude Code that a job reads its own folder, material and scans, and nothing outside (macOS, needs Microsoft Edge)
 node scripts/live-antigravity.ts [files|security|practice]  # checks the Antigravity adapter with the real agy: material, a scan, a short practice, and what it must not read or do (macOS, needs agy 1.6.0 with a login in the configuration folder of the app, and Microsoft Edge)
+node scripts/live-failover.ts  # checks with the real Claude Code and the real agy that an order and a running practice go on with Antigravity when the quota of Claude counts as used up (macOS, about 1 minute)
 node scripts/live-skills.ts  # checks with the real Claude Code that every Ibis skill loads from the skill store, no skill of the user reaches it, and a maths script runs (macOS, needs the app's Python)
 node scripts/live-representations.ts sample <folder>  # writes a synthetic maths sheet (no private data) as a PNG into <folder>
 node scripts/live-representations.ts run <folder>     # one real material job per photo: library searches, drawings, images back to Claude, new templates, crops (needs rsvg-convert)
@@ -263,7 +264,7 @@ The sections [Setting up the agents](#setting-up-the-agents), [Python for the ma
 
 ## Setting up the agents
 
-An agent is the program that does Ibis' work. The app knows Claude Code and Antigravity (ADR-032). Ibis can work only with an agent that has an adapter; right now that is Claude Code. Antigravity is found, installed and logged in, but it cannot be chosen yet.
+An agent is the program that does Ibis' work. The app knows Claude Code and Antigravity (ADR-032). Both have an adapter. Antigravity works only on macOS, because it runs in the app's sandbox (ADR-034).
 
 At the start, the app checks every agent at the same time:
 
@@ -273,11 +274,24 @@ At the start, the app checks every agent at the same time:
 | Login | `claude auth status --json` | `agy login --status` |
 | Home | the user's | Ibis' own: `agents/antigravity` in the configuration folder |
 | Models | a fixed list | `agy models` |
-| Quota | only the limit the test call reports | `agy usage --json`, on «Kontingent anzeigen» |
+| Quota | the limit a call reports | `agy usage --json`, on «Kontingent anzeigen» and when a call fails on the quota |
 
 - An agent is missing, too old, not logged in or ready. These are states, not errors. A version that cannot be read does not count as too old.
-- The **active** agent is the first one in the settings that is switched on, has an adapter and is ready. If none is ready, it is the first one switched on that has an adapter.
+- The **active** agent is the first one in the settings that is switched on, has an adapter, is ready and whose quota is not used up. If there is none, it is the first one switched on that has an adapter.
 - What an agent needs: its `IAgentSetup` in `src/main/infrastructure/agents/<agent>/`. The jobs (install, update, login) run in `src/main/infrastructure/setup/`.
+
+### When a quota is used up
+
+The app changes to the next agent of the list by itself (ADR-035).
+
+- A job is sent again to the next agent. Its card names the agent and why it changed.
+- A talk or a practice goes on at the same place. The child gets no message about it.
+- The used-up agent is not asked again before its reset. Without a known reset the app waits 15 minutes. A login or a successful test call ends the wait.
+- The settings show the limit, the reset and who works until then.
+- If every agent is used up, the Ibis column says from when on Ibis is back.
+- A search for web sources needs Claude Code. While its quota is used up, the search fails with a message.
+
+`IBIS_LIMIT_FAKE=claude` makes the quota of an agent count as used up, `IBIS_LIMIT_FAKE=claude=60` with a reset in 60 minutes. `node scripts/live-failover.ts` uses it to check the change with the real agents.
 
 ### Where setup is offered
 
@@ -454,6 +468,7 @@ For testing and trying out, environment variables win over the settings.
 | `IBIS_UPDATE_CHANNEL=stable\|prerelease` | fixed channel |
 | `IBIS_UPDATE_INTERVAL=<minutes>` | how often it looks (default 240) |
 | `IBIS_UPDATE_URL=<url>` | updates from this folder instead of GitHub (needs `latest-mac.yml`); also works during development |
+| `IBIS_LIMIT_FAKE=<agent>[=<minutes>],…` | the quota of the agents counts as used up, with a reset in that many minutes (see [When a quota is used up](#when-a-quota-is-used-up)) |
 | `IBIS_TOOLS_FAKE=<agent>=<state>,…` | the agents count as `missing`, `tooOld`, `loggedOut` or `ready`; a plain state means Claude Code (see [Setting up the agents](#setting-up-the-agents)) |
 | `IBIS_PYTHON_FAKE=missing\|noPackages\|ready` | Python counts as missing, without packages or ready (see [Python for the math scripts](#python-for-the-math-scripts)) |
 | `IBIS_LOG_DIR=<folder>` | the app log goes there instead of the system's log folder (macOS `~/Library/Logs/Ibis Tutor/`) |
@@ -514,6 +529,7 @@ Shipped migrations are never changed.
 | v19 | Lessons: `kids/<id>/lessons.json` (lessons of app blocks with their progress), jobs of kind `lesson`, plan steps of kind `lesson` with `lessonId`, the setting `lessonApproval`; no data changes, the file starts empty, the version keeps an older app out | next release |
 | v20 | Reference sheets: `kids/<id>/references.json` (one sheet per topic with its versions), jobs of kind `reference`, printed sheets and glossaries in `kids/<id>/prints/`; no data changes, the file starts empty, the version keeps an older app out | next release |
 | v22 | Own pictures: `kids/<id>/avatars.json` keeps every picture Ibis drew and every uploaded photo; a profile picture that is not from the gallery (drawn SVG or photo) moves into it | next release |
+| v27 | Finished jobs name the agent that did them (`timing.agent`); up to now that was always Claude | next release |
 
 ## Structure
 

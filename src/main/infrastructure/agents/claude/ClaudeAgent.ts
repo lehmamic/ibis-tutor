@@ -10,12 +10,12 @@ import type {
 import type { IAgentWording } from '../../../application/abstractions/IAgentWording.ts';
 import { AGENT_EFFORTS } from '../../../domain/agents/types.ts';
 import { kidFolder } from '../../persistence/storage.ts';
+import { agentWording } from '../shared/agentWording.ts';
 import { withoutScripts } from '../shared/appTools.ts';
 import { claudeEffort } from './ClaudeAgentSetup.ts';
 import { askClaude, type AskOptions } from './claudeAsk.ts';
 import { claudeCall, type ClaudeCallSettings } from './claudeCall.ts';
 import { type ConversationOptions, startConversation } from './claudeConversation.ts';
-import { claudeWording } from './claudeWording.ts';
 
 export const CLAUDE_CAPABILITIES: AgentCapabilities = {
   oneShotJson: true,
@@ -36,7 +36,7 @@ export type ClaudeAgentDeps = {
 
 export class ClaudeAgent implements IAgent {
   readonly capabilities = CLAUDE_CAPABILITIES;
-  readonly wording: IAgentWording = claudeWording;
+  readonly wording: IAgentWording = agentWording;
   readonly #ask: (options: AskOptions) => Promise<AgentReply>;
   readonly #converse: (options: ConversationOptions) => AgentSession;
   readonly #call: () => ClaudeCallSettings;

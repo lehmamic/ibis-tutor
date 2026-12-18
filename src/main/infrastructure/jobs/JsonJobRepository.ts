@@ -2,13 +2,14 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 import type { IJobRepository } from '../../application/abstractions/IJobRepository.ts';
+import { isAgentId } from '../../domain/agents/agents.ts';
 import type { DomainEvent } from '../../domain/DomainEvent.ts';
 import { KidError } from '../../domain/KidError.ts';
 import { PROFILE_GONE } from '../../domain/kids/messages.ts';
 import { withKnownSubject } from '../../domain/material/jobSubject.ts';
 import { MaterialJob } from '../../domain/material/MaterialJob.ts';
 import { JOB_NOT_FOUND } from '../../domain/material/messages.ts';
-import type { Job } from '../../domain/material/types.ts';
+import type { Job, JobAgent } from '../../domain/material/types.ts';
 import { validLessonBlocks } from '../persistence/normalize.ts';
 import { kidFolder, readJson, writeFileAtomic } from '../persistence/storage.ts';
 
@@ -113,6 +114,12 @@ function normalizeReference(j: Job): void {
   if (j.reference.restart !== undefined && j.reference.restart !== true) delete j.reference.restart;
 }
 
+// Why dropped: a name this version does not know must not reach the card of the job.
+function dropUnknownAgents(record: JobAgent | undefined): void {
+  if (!record) return;
+  for (const key of ['agent', 'insteadOf'] as const) if (!isAgentId(record[key])) delete record[key];
+}
+
 // Why drop instead of fail: a broken run, timing, find, search, lesson or sheet only loses that part, never the job.
 function normalizeJob(job: unknown): Job | null {
   const j = job as Job | null;
@@ -121,6 +128,8 @@ function normalizeJob(job: unknown): Job | null {
   j.subject = typeof j.subject === 'string' ? j.subject : '';
   if (j.run !== undefined && !isRun(j.run)) delete j.run;
   if (j.timing !== undefined && !isTiming(j.timing)) delete j.timing;
+  dropUnknownAgents(j.run);
+  dropUnknownAgents(j.timing);
   if (j.find !== undefined && !isFind(j.find)) delete j.find;
   if (j.search !== undefined && !isSearch(j.search)) delete j.search;
   normalizeLesson(j);

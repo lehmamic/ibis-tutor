@@ -23,6 +23,8 @@ export async function testAgent(agent: Pick<IAgent, 'ask'>, fake: string | null 
         limits.push({ level: event.level, ...(event.resetsAt ? { resetsAt: event.resetsAt } : {}) });
     },
   });
+  if (!reply.ok && reply.kind === 'exhausted')
+    limits.push({ level: 'exhausted', ...(reply.resetsAt ? { resetsAt: reply.resetsAt } : {}) });
   const limit = limits.at(-1);
   const result = { durationMs: Date.now() - started, ...(limit ? { limit } : {}) };
   return reply.ok ? { ok: true, ...result } : { ok: false, reason: reply.setup ?? reply.kind, ...result };

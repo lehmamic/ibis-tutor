@@ -61,6 +61,12 @@ export class TalkEpisode extends Episode implements ITalkEpisode {
     this.#shownEvents = [...events];
   }
 
+  // Why dropped: only the agent before saw them; the next overview shows them again to the one that works now.
+  override agentChanged(): void {
+    this.#shownEvents = [];
+    super.agentChanged();
+  }
+
   takeShownEvents(): IbisEvent[] {
     const events = this.#shownEvents;
     this.#shownEvents = [];

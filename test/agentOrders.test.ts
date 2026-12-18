@@ -14,7 +14,7 @@ import { sourceSearchOrder } from '../src/main/application/sources/queries/GetSo
 import { diagnosisOrder } from '../src/main/application/worksheets/queries/GetSheetDiagnosisPrompt.ts';
 import { worksheetCheckOrder } from '../src/main/application/worksheets/queries/GetWorksheetCheckPrompt.ts';
 import type { Job } from '../src/main/domain/material/types.ts';
-import { claudeWording } from '../src/main/infrastructure/agents/claude/claudeWording.ts';
+import { agentWording } from '../src/main/infrastructure/agents/shared/agentWording.ts';
 
 // Why a fixture: it holds the texts as they were in the infrastructure before CA 25 (with the skill names of ADR 028),
 // so moving the orders into the application changed no byte of what Claude reads.
@@ -22,7 +22,7 @@ const golden: Record<string, string> = JSON.parse(
   fs.readFileSync(path.join(import.meta.dirname, 'fixtures', 'agentOrders.json'), 'utf8'),
 );
 
-const w = claudeWording;
+const w = agentWording;
 const job = (over: Partial<Job>): Job => ({ id: 'job-1', ...over }) as Job;
 const material = materialOrder(job({}), { subjects: [], topics: [], goals: [] });
 const talk = conversationOrders(w);

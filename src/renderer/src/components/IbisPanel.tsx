@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 
-import { activeAgentOf, agentProblem } from '../lib/agentState.ts';
+import { activeAgentOf, agentProblem, canAnswer, pauseText } from '../lib/agentState.ts';
 import { pythonInstalling } from '../lib/toolsJob.ts';
 import { uploadFiles } from '../lib/uploadMaterial.ts';
 import { useTools } from '../lib/useTools.ts';
@@ -17,7 +17,7 @@ import {
   Talk,
   Typing,
 } from './IbisPanel.styled.tsx';
-import { Icon, PencilLine, Send, TriangleAlert, Wrench, X } from './Icon.tsx';
+import { Hourglass, Icon, PencilLine, Send, TriangleAlert, Wrench, X } from './Icon.tsx';
 import { Modal } from './Modal.tsx';
 import { Ibis } from './Pictures.tsx';
 import { PlanForm } from './PlanForms.tsx';
@@ -46,9 +46,10 @@ export function IbisPanel({ page }: { page: string }) {
   };
   const agent = activeAgentOf(tools);
   const problem = agentProblem(agent);
+  const pause = pauseText(tools);
   const installing = pythonInstalling(tools);
   // Why: Ibis greets on open; when the agent becomes ready later, the panel is already open, so it greets now.
-  const agentOk = agent?.state === 'ready';
+  const agentOk = canAnswer(tools);
   const wasOk = useRef<boolean | null>(null);
   useEffect(() => {
     if (agentOk && wasOk.current === false && profile) void ibis.ibisOpen(profile.id, ibisPageName(page));
@@ -92,7 +93,9 @@ export function IbisPanel({ page }: { page: string }) {
           <Ibis size={40} />
           <div style={{ flex: 1 }}>
             <h2>Ibis</h2>
-            <small>{problem ? 'ist nicht bereit' : STATUS[view?.status ?? 'starting']}</small>
+            <small>
+              {problem ? 'ist nicht bereit' : pause ? 'macht eine Pause' : STATUS[view?.status ?? 'starting']}
+            </small>
           </div>
           {drawerOpen && (
             <Button
@@ -132,12 +135,18 @@ export function IbisPanel({ page }: { page: string }) {
                 ))}
               </Options>
             )}
-            {busy && !problem && (
+            {busy && !problem && !pause && (
               <Typing role="status" aria-label="Ibis denkt nach">
                 <span />
                 <span />
                 <span />
               </Typing>
+            )}
+            {pause && (
+              <Notice $tone="warm" role="status">
+                <Icon of={Hourglass} size={18} />
+                <span>{pause}</span>
+              </Notice>
             )}
             {problem && (
               <Notice $tone="warm" role="status">

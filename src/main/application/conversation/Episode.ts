@@ -64,10 +64,19 @@ export abstract class Episode {
     this.turnSentNumber = this.ports.transcript.lastNumber();
     if (this.status !== 'starting') this.status = 'thinking';
     this.conversation.send(text);
+    this.startTurnTimer();
+  }
+
+  private startTurnTimer(): void {
     if (this.turnTimer) clearTimeout(this.turnTimer);
     this.turnTimer = setTimeout(() => this.fail(NOT_ANSWERING), TURN_LIMIT_MS);
     // Why: a waiting timer must not keep the program alive.
     this.turnTimer.unref?.();
+  }
+
+  // Why: the next agent starts the same message anew, so it gets the whole time of a turn.
+  agentChanged(): void {
+    if (this.busy) this.startTurnTimer();
   }
 
   turnEnded(ok: boolean, error?: string): void {

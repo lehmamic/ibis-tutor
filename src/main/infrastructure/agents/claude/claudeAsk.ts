@@ -20,7 +20,7 @@ import { lineReader } from '../shared/streamLines.ts';
 import type { ClaudeEffort } from './ClaudeAgentSetup.ts';
 import { accessArgs } from './claudeArgs.ts';
 import { startCall } from './ClaudeCallLog.ts';
-import { eventReader, isResult } from './claudeEvents.ts';
+import { eventReader, isResult, refusalOf } from './claudeEvents.ts';
 import { CLAUDE_COMMAND, startFailureText } from './claudeProcess.ts';
 import { failureOf } from './failureOf.ts';
 
@@ -62,10 +62,12 @@ export async function askClaude({
     let err = '';
     let plain = '';
     let result: ResultEvent | null = null;
+    let refusal: ReturnType<typeof refusalOf> = null;
     const events = onEvent ? eventReader(logLimit(call, onEvent)) : null;
     const reader = lineReader(
       (event) => {
         call.event(event);
+        refusal = refusalOf(event) ?? refusal;
         if (isResult(event)) result = event;
         events?.(event);
       },
@@ -86,9 +88,9 @@ export async function askClaude({
       resolve(reply);
     };
     const fail = (end: CallEnd, error: string, exitCode?: number | null) => {
-      const failure = failureOf(end);
-      if (!settled) onEvent?.(errorEvent(failure, error, true));
-      finish(failedReply(failure, error), failure, exitCode, spawnCodeOf(end.spawnError));
+      const failure = failureOf({ ...end, limited: !!refusal });
+      if (!settled) onEvent?.(errorEvent(failure, error, true, refusal?.resetsAt));
+      finish(failedReply(failure, error, refusal?.resetsAt), failure, exitCode, spawnCodeOf(end.spawnError));
     };
     const failToStart = (e: unknown) => {
       const spawnError = startError(e, folder);

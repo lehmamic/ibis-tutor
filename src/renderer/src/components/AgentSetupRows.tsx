@@ -10,6 +10,7 @@ import {
   type ToolsView,
 } from '../../../shared/views/setup.ts';
 import { agentFailureText } from '../lib/agentFailureText.ts';
+import { limitNote } from '../lib/agentState.ts';
 import { agentTexts } from '../lib/agentTexts.ts';
 import { limitText, usageText } from '../lib/quotaText.ts';
 import { jobErrorText } from '../lib/toolsJob.ts';
@@ -54,6 +55,7 @@ function ProgramRow({ agent, view, actions }: Props) {
   const row = `${id}-program`;
   const job = jobOf(view, agent, ['install', 'update']);
   const canConfirm = confirming && !busy;
+  const limit = limitNote(agent, view);
   return (
     <SetupLine
       name={program}
@@ -98,6 +100,11 @@ function ProgramRow({ agent, view, actions }: Props) {
             </Muted>
           )}
           {state !== 'missing' && agent.path && <Muted $small>Gefunden in {agent.path}</Muted>}
+          {limit && (
+            <Muted $small role="status">
+              <Icon of={Gauge} size={14} /> {limit}
+            </Muted>
+          )}
           {state === 'ready' && !busy && <AgentChecks agent={agent} row={row} actions={actions} />}
           {canConfirm && state === 'missing' && (
             <Notice $tone="warm">

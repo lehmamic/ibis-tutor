@@ -1,4 +1,6 @@
+import { resetText } from '../../../shared/contracts/dates.ts';
 import { type AgentTool, type ToolsView } from '../../../shared/views/setup.ts';
+import { limitText } from './quotaText.ts';
 
 export const agentIn = (view: ToolsView | null, id: string | undefined): AgentTool | undefined =>
   view?.agents.find((agent) => agent.id === id);
@@ -9,6 +11,20 @@ export const agentsChecked = (view: ToolsView): boolean => view.agents.every((ag
 
 export const agentNotReady = (agent: AgentTool | undefined): boolean =>
   !!agent && agent.state !== 'ready' && agent.state !== 'checking';
+
+export const canAnswer = (view: ToolsView | null): boolean =>
+  activeAgentOf(view)?.state === 'ready' && !view?.usedUpUntil;
+
+export const pauseText = (view: ToolsView | null): string | null =>
+  view?.usedUpUntil
+    ? `Ibis macht eine Pause: Das Kontingent ist aufgebraucht, neu ab ${resetText(view.usedUpUntil)}.`
+    : null;
+
+export function limitNote(agent: AgentTool, view: ToolsView): string | null {
+  if (!agent.limit) return null;
+  const standIn = agent.limit.level === 'exhausted' && !view.usedUpUntil ? activeAgentOf(view) : undefined;
+  return limitText(agent.limit) + (standIn && standIn.id !== agent.id ? ` Bis dahin arbeitet ${standIn.label}.` : '');
+}
 
 export function agentProblem(agent: AgentTool | undefined): string | null {
   if (agent?.state === 'missing') return `${agent.program} ist auf diesem Computer nicht installiert.`;

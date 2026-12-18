@@ -14,6 +14,7 @@ import {
 import type { AgentState } from '../../domain/agents/agentState.ts';
 import type { AgentId, AgentSettings } from '../../domain/agents/types.ts';
 import { KidError } from '../../domain/KidError.ts';
+import type { AgentLimits } from '../agents/roster/AgentLimits.ts';
 import { appLogger } from '../system/SwitchableLogger.ts';
 import type { ToolsEngine } from './setupEngine.ts';
 import type { SetupJobs } from './SetupJobs.ts';
@@ -26,6 +27,7 @@ export type AgentSetupsDeps = {
   setups: readonly IAgentSetup[];
   runnable: readonly AgentId[];
   recheck: () => Promise<unknown>;
+  limits: AgentLimits;
 };
 
 export class AgentSetups {
@@ -85,7 +87,7 @@ export class AgentSetups {
   }
 
   login(id: AgentId, withCode: boolean): void {
-    const { jobs, recheck } = this.#deps;
+    const { jobs, recheck, limits } = this.#deps;
     const setup = this.#installed(id);
     jobs.start({
       kind: 'login',
@@ -94,7 +96,10 @@ export class AgentSetups {
       read: (output) => ({ url: setup.loginUrl(output), codeWanted: setup.codeWanted(output) }),
       done: async (code, missing) => {
         await recheck();
-        if (this.stateOf(id) === 'ready') return { ok: true };
+        if (this.stateOf(id) === 'ready') {
+          limits.clear(id);
+          return { ok: true };
+        }
         const error: ToolsJobError = missing ? 'programGone' : code === 0 ? 'loginNotArrived' : 'loginFailed';
         return { ok: false, error };
       },
@@ -146,6 +151,7 @@ export class AgentSetups {
   #tool(setup: IAgentSetup): AgentTool {
     const detected = this.#detected.get(setup.id);
     const update = setup.updateStep(detected?.path);
+    const limit = this.#deps.limits.of(setup.id);
     return {
       state: 'checking',
       ...detected,
@@ -157,6 +163,7 @@ export class AgentSetups {
       installCommand: setup.installStep().typed,
       updateCommand: update.typed,
       updateInApp: update.command !== null,
+      ...(limit ? { limit } : {}),
     };
   }
 

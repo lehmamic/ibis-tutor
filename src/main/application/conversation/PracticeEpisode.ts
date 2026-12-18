@@ -32,6 +32,10 @@ export class PracticeEpisode extends Episode implements IPracticeEpisode {
     return this.status === 'done';
   }
 
+  get hasBegun(): boolean {
+    return this.okTurns > 0 || !!this.part.task || !!this.coach;
+  }
+
   close(): void {
     this.stop();
   }
