@@ -5,6 +5,7 @@ import { MakeExercisesCommand } from '../../application/material/commands/MakeEx
 import { RemoveMaterialFileCommand } from '../../application/material/commands/RemoveMaterialFile.ts';
 import { ReplaceMaterialFileCommand } from '../../application/material/commands/ReplaceMaterialFile.ts';
 import { ReportRepresentationMismatchCommand } from '../../application/material/commands/ReportRepresentationMismatch.ts';
+import { UploadHomeworkCommand } from '../../application/material/commands/UploadHomework.ts';
 import { UploadMaterialCommand } from '../../application/material/commands/UploadMaterial.ts';
 import { WithdrawMaterialCommand } from '../../application/material/commands/WithdrawMaterial.ts';
 import { GetMaterialOverviewQuery } from '../../application/material/queries/GetMaterialOverview.ts';
@@ -20,6 +21,9 @@ import { id, type Register, sendFromWindow } from './channels.ts';
 export function registerMaterialChannels(register: Register, mediator: Mediator): void {
   register('material:upload', (kidId, files, context) =>
     mediator.send(UploadMaterialCommand, { kidId: id(kidId), files, context }),
+  );
+  register('material:homework', (kidId, files, context, ask) =>
+    mediator.send(UploadHomeworkCommand, { kidId: id(kidId), files, context, ask }),
   );
   register('material:text', (kidId, text, context) =>
     sendFromWindow(mediator, AddMaterialTextCommand, { kidId, text, context }),

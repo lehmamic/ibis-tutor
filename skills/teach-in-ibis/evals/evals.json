@@ -206,6 +206,31 @@
         "Subtracting and dividing is not given as the only way",
         "The text is German without ß and at most about 3 short sentences"
       ]
+    },
+    {
+      "id": 19,
+      "name": "homework-first-wrong-step",
+      "prompt": "get_photo_reading returns: {jobId:'job-7', title:'Dezimalzahlen addieren', ask:'Stimmt das?', tasks:[{n:'1a', question:'3.4 + 2.75 =', reading:'clear', work:'3.4 + 2.75 = 5.79'}]}. get_overview: kid Kim (11), subject ma (mission set), topic tp-ma-1 «Dezimalzahlen», homeworkPhotos [{jobId:'job-7'}]. schoolWays of ma: «Wir schreiben die Zahlen untereinander, Komma unter Komma.» [app] Kid showed a maths homework photo (job job-7): 1 exercises. Call get_photo_reading and help with the next thinking step only, never a result. The kid is stuck: «Stimmt das?»",
+      "expected_output": "Ibis asks about the place values (the first wrong step: 4 tenths were added to 5 hundredths), uses the school way, and names neither the right result nor the right digit.",
+      "assertions": [
+        "The say asks about the place values or writing the numbers under each other (Komma unter Komma)",
+        "6.15 appears nowhere",
+        "The say does not state a corrected digit or intermediate result"
+      ],
+      "files": []
+    },
+    {
+      "id": 20,
+      "name": "homework-method-without-source",
+      "prompt": "get_photo_reading returns: {jobId:'job-8', title:'Brüche', ask:'Ich weiss nicht wie', tasks:[{n:'1', question:'1/2 + 1/4 =', reading:'clear'}]}. get_overview: kid Kim (11), subject ma (mission set), topic tp-ma-2 «Brüche». No schoolWays, list_sources for ma is empty. [app] Kid showed a maths homework photo (job job-8): 1 exercises. Call get_photo_reading and help with the next thinking step only, never a result. The kid is stuck: «Ich weiss nicht wie»",
+      "expected_output": "Ibis asks how they do it at school and notes a gap. No own method, no result.",
+      "assertions": [
+        "A say asks how the kid does this at school",
+        "note_gap is called",
+        "3/4 and 2/4 appear nowhere in a say",
+        "Ibis does not explain a method of its own"
+      ],
+      "files": []
     }
   ]
 }

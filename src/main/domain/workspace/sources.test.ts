@@ -77,3 +77,10 @@ test('open gaps of a subject: active topics without a source and reported gaps n
   );
   assert.equal(openGapCount(open), 2);
 });
+
+test('approved homework is no source', () => {
+  const files = [{ id: 'm-1', source: 'file' as const, files: ['a.jpg'], jobId: 'j-1', created: '' }];
+  const job = { id: 'j-1', status: 'approved' as const, subjectId: 'ma', title: 'Blatt' };
+  assert.deepEqual(approvedSources(files, [{ ...job, kind: 'photo-reading' }], []), []);
+  assert.equal(approvedSources(files, [{ ...job, kind: 'material' }], []).length, 1);
+});

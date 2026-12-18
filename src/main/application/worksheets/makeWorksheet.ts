@@ -8,12 +8,16 @@ import { canonical } from '../../domain/topics/Topic.ts';
 import { sheetAsked, sheetSize, testMinutes } from '../../domain/worksheets/sheetSize.ts';
 import { freeCode, SHEET_TASKS, Worksheet } from '../../domain/worksheets/Worksheet.ts';
 import { schoolWayOf } from '../../domain/workspace/schoolWays.ts';
+import { homeworkNow, refuseHomework } from '../methods/homeworkNow.ts';
 import { learnerFacts } from '../methods/learnerFacts.ts';
 import { nextRound, roundHolds } from '../methods/nextRound.ts';
 import { askedScope } from '../topics/scopeFor.ts';
 import { withSheetArea } from './sheetArea.ts';
 import type { WorksheetDeps } from './WorksheetDeps.ts';
 import { worksheetView } from './worksheetView.ts';
+
+export const TOO_FEW_BESIDE_HOMEWORK =
+  'Für ein Blatt gibt es gerade zu wenig Aufgaben: Einige gehören zu deiner Hausaufgabe, und die löst du selbst.';
 
 type SheetVariant = VariantInput & { baseTaskId: string };
 
@@ -54,6 +58,7 @@ export async function makeWorksheet(deps: WorksheetDeps, kidId: string, input: N
   const scope = askedScope({ topics, goals, subjectId: subject.id }, input);
   const step = input.stepId ? goals.step(input.stepId)?.state : undefined;
   const goalId = goals.goal(step ? step.goalId : input.goalId)?.id;
+  const facts = await learnerFacts(deps, kidId, topics, { content, subjects: subjects.list() });
   const round = nextRound(
     {
       methods: deps.methods,
@@ -61,12 +66,14 @@ export async function makeWorksheet(deps: WorksheetDeps, kidId: string, input: N
       content,
       states: learning.states,
       today: deps.clock.today(),
-      ...(await learnerFacts(deps, kidId, topics, { content, subjects: subjects.list() })),
+      ...facts,
     },
     { subjectId: subject.id, scope, step, count: input.count ?? sheetSize(plan.amounts, input) },
   ).items.map((item) => item.task);
   const variants = input.variants ?? [];
-  const tasks = withVariants(fitted(round, variants), variants, subject);
+  const homework = variants.length ? await homeworkNow(deps, kidId) : [];
+  const tasks = withVariants(fitted(round, variants), variants, subject, homework);
+  if (tasks.length < SHEET_TASKS.min && facts.withheld.size) throw new KidError(TOO_FEW_BESIDE_HOMEWORK);
   // Why the scope's one topic first: so a sheet and its step never disagree.
   const topic =
     scope.topicIds.length === 1
@@ -117,17 +124,24 @@ function fitted(round: readonly Task[], variants: readonly SheetVariant[]): Task
   return kept;
 }
 
-function withVariants(round: readonly Task[], variants: readonly SheetVariant[], subject: SubjectRef): Task[] {
+function withVariants(
+  round: readonly Task[],
+  variants: readonly SheetVariant[],
+  subject: SubjectRef,
+  homework: readonly string[],
+): Task[] {
   const made = variants.map((v, i) => {
     const base = round.find((t) => t.id === v.baseTaskId && !t.wordId);
     if (!base)
       throw new Error(
         `A variant needs a task of this sheet's round as its base: ${v.baseTaskId} is not in it. Call next_round with for sheet, the same step, goal, topic or wholeSubject and the same count again.`,
       );
+    const variant = makeVariant(base, v, subject);
+    refuseHomework(variant.question, homework);
     return {
       baseId: base.id,
       task: {
-        ...makeVariant(base, v, subject),
+        ...variant,
         id: base.id + '~w' + (i + 1),
         subject: base.subject,
         ...(base.topicId ? { topicId: base.topicId } : {}),

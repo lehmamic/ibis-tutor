@@ -75,7 +75,8 @@ export function MaterialOverview() {
                   <span>
                     <Icon of={e.source === 'text' ? PencilLine : Camera} size={16} /> <b>{e.title}</b>
                     <Muted $small>
-                      {new Date(e.created).toLocaleDateString('de-CH')} · {e.tasks} Übungen · {e.words} Wörter
+                      {new Date(e.created).toLocaleDateString('de-CH')} ·{' '}
+                      {e.homework ? 'Hausaufgabe' : `${e.tasks} Übungen · ${e.words} Wörter`}
                       {e.goal ? ' · für ' + e.goal : ''} · {percent(e.solveRate)}
                     </Muted>
                   </span>

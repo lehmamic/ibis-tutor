@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { homeworkJob } from '../../../../../test/fakes/homework.ts';
 import { ibisWorld, KID } from '../../../../../test/fakes/ibis.ts';
+import { REPEATS_HOMEWORK } from '../../methods/homeworkNow.ts';
 import { ActInPracticeCommand } from './ActInPractice.ts';
 import { ShowTaskCommand } from './ShowTask.ts';
 
@@ -41,4 +43,14 @@ test('after a right answer the next task comes at once', async () => {
   const next = await w.tool(ShowTaskCommand, { taskId: 'a2' });
   assert.equal(next.held, undefined);
   assert.equal(episode.view.task?.shownId, next.shownId);
+});
+
+test('a task of the open homework is refused, after two weeks it is shown', async () => {
+  const w = ibisWorld();
+  await w.start();
+  w.jobs.files.set('job-hw', homeworkJob(['Frage a1']));
+  await assert.rejects(w.tool(ShowTaskCommand, { taskId: 'a1' }), { message: REPEATS_HOMEWORK.message });
+  assert.ok(await w.tool(ShowTaskCommand, { taskId: 'a2' }));
+  w.jobs.files.set('job-hw', homeworkJob(['Frage a1'], { created: '2026-11-22T08:00:00.000Z' }));
+  assert.ok(await w.tool(ShowTaskCommand, { taskId: 'a1' }));
 });

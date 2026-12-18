@@ -1,10 +1,12 @@
 import type { Task, Word } from '../../domain/content/types.ts';
 import type { StepKind } from '../../domain/goals/types.ts';
+import { repeatsHomework } from '../../domain/material/homework.ts';
 import type { ItemStates } from '../../domain/methods/types.ts';
 import { chooseArea, type PracticeArea } from '../../domain/practice/practiceArea.ts';
 import { liveTopics, practiceScope, scopeItems } from '../../domain/topics/scope.ts';
 import type { ItemKind, PracticeScope, TopicProps } from '../../domain/topics/types.ts';
 import { SHEET_TASKS } from '../../domain/worksheets/Worksheet.ts';
+import { homeworkNow } from '../methods/homeworkNow.ts';
 import { roundHolds } from '../methods/nextRound.ts';
 import { currentTopicIds, topicLives } from '../topics/currentTopics.ts';
 import { topicActivity } from '../topics/topicActivity.ts';
@@ -44,14 +46,17 @@ export async function defaultArea(
   kidId: string,
   subjectId: string,
   use: AreaUse,
-  content: AreaContent,
+  given: AreaContent,
 ): Promise<PracticeArea | undefined> {
-  const [book, goalBook, missions, activity] = await Promise.all([
+  const [book, goalBook, missions, activity, homework] = await Promise.all([
     deps.topics.read(kidId),
     deps.goals.read(kidId),
     deps.missions.read(kidId),
     topicActivity(deps, kidId),
+    homeworkNow(deps, kidId),
   ]);
+  // Why: a round never takes tasks of the open homework, so an area with only such tasks would start nothing.
+  const content = { ...given, tasks: given.tasks.filter((t) => !repeatsHomework(t.question, homework)) };
   const today = deps.clock.today();
   const topics = book.list();
   const goals = goalBook.goals.map((g) => g.state);

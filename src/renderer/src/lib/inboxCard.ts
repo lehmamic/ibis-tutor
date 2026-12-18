@@ -19,6 +19,8 @@ const ADULT_STATUS: Partial<typeof STATUS> = {
   approved: { label: 'bereit zum Üben', tone: 'good', mark: 'done' },
 };
 
+const HOMEWORK_READY: JobStatusView = { label: 'Ibis kann dir helfen', tone: 'good', mark: 'done' };
+
 const FILE_STATE_ORDER: FileState[] = ['read', 'reading', 'waiting', 'problem'];
 
 export const FILE_STATE_TEXT: Record<FileState, string> = {
@@ -31,6 +33,8 @@ export const FILE_STATE_TEXT: Record<FileState, string> = {
 const FILE_STATE_PLURAL: Partial<Record<FileState, string>> = { problem: 'Probleme' };
 
 export function jobStatus(job: InboxJob, adults: boolean): JobStatusView {
+  if (job.homework?.reading && (job.status === 'approved' || (job.status === 'waiting' && !adults)))
+    return HOMEWORK_READY;
   return (adults && ADULT_STATUS[job.status]) || STATUS[job.status];
 }
 
@@ -46,8 +50,10 @@ export function countOf(n: number, one: string, many: string): string {
 }
 
 export function jobSummary(job: InboxJob, fileCount: number): string {
+  const exercises = job.homework?.reading?.tasks.length ?? 0;
   const parts = [
     fileCount > 1 ? countOf(fileCount, 'Datei', 'Dateien') : '',
+    exercises ? countOf(exercises, 'Aufgabe', 'Aufgaben') : '',
     job.result?.tasks.length ? countOf(job.result.tasks.length, 'Übung', 'Übungen') : '',
     job.result?.words.length ? countOf(job.result.words.length, 'Wort', 'Wörter') : '',
   ];

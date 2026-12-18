@@ -89,6 +89,7 @@ For every Markdown document an agent writes or changes here.
 
 - No pre-filled content and no teaching material in code: no words, tasks, book names or characters.
 - Content comes only through material upload → Claude → approval by the parents, or as a web find from the source-search job → approval by the parents (ADR 021).
+- Exception: Ibis may use the transcription of a homework photo before the approval. It holds no solution, and no task, variant, sheet or lesson may repeat an open homework (ADR 036).
 
 ## Security
 

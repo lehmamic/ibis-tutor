@@ -1676,3 +1676,16 @@ test('v27: a finished job names Claude as its agent; running and broken jobs sta
   const empty = await tempDir('v27b');
   await MIGRATIONS[26].run({ home: empty, legacyHome: null, log: quiet });
 });
+
+test('v28: jobs stay as they are; the version only keeps an older app out of a homework photo', async () => {
+  const home = await tempDir('v28');
+  const file = path.join(home, 'kids/kim/inbox/job-1.json');
+  await write(path.join(home, 'version.json'), { format: 27, app: '1.0.0-alpha.12', migrations: [] });
+  await write(file, { id: 'job-1', kind: 'material', status: 'waiting' });
+  const before = await fs.readFile(file, 'utf8');
+  const report = await migrate({ home, appVersion: '1.0.0-alpha.13', migrations: MIGRATIONS.slice(0, 28), log: quiet });
+  assert.equal(report.failed, undefined);
+  assert.equal(report.to, 28);
+  await MIGRATIONS[27].run({ home, legacyHome: null, log: quiet });
+  assert.equal(await fs.readFile(file, 'utf8'), before);
+});

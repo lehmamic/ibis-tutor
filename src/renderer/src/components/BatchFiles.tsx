@@ -101,7 +101,7 @@ export function BatchFiles({ job, files, act }: { job: InboxJob; files: BatchFil
 }
 
 function counts(job: InboxJob, view: BatchFileView): string {
-  if (!job.result || !(view.state === 'read' || view.state === 'problem')) return '';
+  if (!(job.result ?? job.homework?.reading) || !(view.state === 'read' || view.state === 'problem')) return '';
   return [
     view.words ? countOf(view.words, 'Wort', 'Wörter') : '',
     view.tasks ? countOf(view.tasks, 'Aufgabe', 'Aufgaben') : '',

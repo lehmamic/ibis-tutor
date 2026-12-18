@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { TODAY } from '../../../../../test/fakes/goals.ts';
+import { homeworkJob } from '../../../../../test/fakes/homework.ts';
 import { jobMediator, waitingJob } from '../../../../../test/fakes/practice.ts';
 import { feedbackNote, STEP_QUESTION, STEP_WAY } from '../../../../../test/fakes/sheetFeedback.ts';
 import { sourceJob } from '../../../../../test/fakes/sources.ts';
@@ -11,6 +12,7 @@ import type { Task, Word } from '../../../domain/content/types.ts';
 import { KidError } from '../../../domain/KidError.ts';
 import { DEFAULT_AGE } from '../../../domain/kids/KidProfile.ts';
 import type { Profile, Session } from '../../../domain/kids/types.ts';
+import { agentWording } from '../../../infrastructure/agents/shared/agentWording.ts';
 import { GetExercisesPromptQuery } from './GetExercisesPrompt.ts';
 
 const KID = 'kim';
@@ -168,4 +170,20 @@ test('without feedback the prompt names none of it', async () => {
   w.profiles.files.set(KID, { id: KID } as Profile);
   const prompt = await w.ask();
   for (const key of ['schoolWays', 'difficulty', 'unclear']) assert.equal(key in prompt, false, key);
+});
+
+test('exercises from a homework bring its questions and the rule; others stay as they were', async () => {
+  const w = world({ topicId: 'tp-a', homeworkJobId: 'job-hw' });
+  w.profiles.files.set(KID, { id: KID } as Profile);
+  w.jobs.files.set('job-hw', homeworkJob(['3.4 + 2.75 =']));
+  const prompt = await w.ask();
+  assert.deepEqual(prompt.homework, ['3.4 + 2.75 =']);
+  assert.match(prompt.order(agentWording), /never with the same numbers/);
+
+  const plain = world({ topicId: 'tp-a' });
+  plain.profiles.files.set(KID, { id: KID } as Profile);
+  plain.jobs.files.set('job-hw', homeworkJob(['3.4 + 2.75 =']));
+  const without = await plain.ask();
+  assert.ok(!('homework' in without));
+  assert.doesNotMatch(without.order(agentWording), /homework/);
 });

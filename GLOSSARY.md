@@ -91,6 +91,13 @@ How the child solves a kind of task at school, in its own words. It comes from a
 **Material** (`material`):
 Everything that comes into the app to learn from: photos, PDFs, typed text.
 
+**Hausaufgabe als Foto** (`homework`, job kind `photo-reading`):
+A photo of a maths homework the child still has to solve. Ibis transcribes it and helps with the next thinking step; no solution is stored. It is open for 14 days from the upload and is never a source. Its **Freigabe** means: make similar exercises with other numbers.
+_Avoid_: Abgabe, Arbeitsblatt (that is a sheet Ibis made)
+
+**Abschrift** (`homework reading`):
+What stands on a **Hausaufgabe als Foto**: each exercise, its **Lesesicherheit** and what the child already wrote, without any solution.
+
 **Freigabe** (`approval`):
 The parents' yes to new content before the child sees it.
 

@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { homeworkJob } from '../../../../../test/fakes/homework.ts';
 import { ibisWorld } from '../../../../../test/fakes/ibis.ts';
 import { VARIANT_NEEDS_CHECK } from '../../../domain/content/variant.ts';
+import { REPEATS_HOMEWORK } from '../../methods/homeworkNow.ts';
 import { ShowSolutionCommand } from './ShowSolution.ts';
 import { ShowTaskCommand } from './ShowTask.ts';
 import { ShowVariantCommand } from './ShowVariant.ts';
@@ -36,4 +38,19 @@ test('a maths variant without a check, or with one that disagrees, never reaches
   assert.equal(episode.view.task, undefined);
   const check = { way: 'secondWay' as const, result: 'Kreis' };
   assert.deepEqual((await w.tool(ShowVariantCommand, { ...variant, check })).solutions, ['Kreis']);
+});
+
+test('a variant with the numbers of the open homework is refused, with other numbers it is shown', async () => {
+  const w = ibisWorld();
+  const episode = await w.start({ topicId: 'tp-m' });
+  w.jobs.files.set('job-hw', homeworkJob(['3.4 + 2.75 =']));
+  const variant = { baseTaskId: 'm1', hint: '', explain: '' };
+  const same = { ...variant, question: ['Wie viel ist 2.75 plus 3.4?'], solutions: ['6.15'] };
+  const check = (result: string) => ({ way: 'reverse' as const, result });
+  await assert.rejects(w.tool(ShowVariantCommand, { ...same, check: check('6.15') }), {
+    message: REPEATS_HOMEWORK.message,
+  });
+  assert.equal(episode.view.task, undefined);
+  const other = { ...variant, question: ['Wie viel ist 2.5 plus 3.1?'], solutions: ['5.6'], check: check('5.6') };
+  assert.ok(await w.tool(ShowVariantCommand, other));
 });

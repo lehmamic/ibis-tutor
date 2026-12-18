@@ -36,6 +36,7 @@ const OPEN_LIMIT = (goalId: string) =>
   ` Its limit is not resolved yet: resolve it with resolve_scope, ask the kid, then save it with update_goal (${goalId}); until then practice uses the topics.`;
 
 const SHORT_TEXT = 50;
+const ASK_IN_EVENT = 80;
 const short = (text: string) => (text.length > SHORT_TEXT ? text.slice(0, SHORT_TEXT - 1) + '…' : text);
 
 const limitNow = (limit: LimitFacts | undefined) =>
@@ -159,6 +160,11 @@ export function eventText(event: DomainEvent): string | undefined {
       return `Worksheet ${e.code} (${e.sheetId}): first wrong steps found, ${e.found.map((f) => `task ${f.n} ${f.label}`).join(', ')}. They count as stumbling blocks of the topic; use them for the plan and the next practice.`;
     case 'MaterialRead':
       return `Material "${e.title}" was read (${e.subject || 'no subject found'}${e.topics.length ? ': ' + e.topics.join(', ') : ''}, ${e.tasks} tasks). ${e.adults ? 'It could not be taken over yet.' : "It waits for the parents' approval."}`;
+    case 'HomeworkRead':
+      // Why the rule first: an event holds only 300 characters, and the kid's words come last.
+      return `Kid showed a maths homework photo (job ${e.jobId}): ${e.tasks} exercises${e.unsure ? `, ${e.unsure} unsure` : ''}. Call get_photo_reading and help with the next thinking step only, never a result.${e.ask ? ` The kid is stuck: "${e.ask.length > ASK_IN_EVENT ? e.ask.slice(0, ASK_IN_EVENT - 1) + '…' : e.ask}"` : ''}`;
+    case 'HomeworkApproved':
+      return `${e.by === 'learner' ? 'The learner' : 'The parents'} asked for similar exercises from homework photo ${e.jobId}. They are being made and wait for approval; the homework itself stays unsolved.`;
     case 'SubjectAdded':
       return `Kid added subject «${e.name}» (${e.subjectId}).`;
     case 'MaterialCorrected':

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { FakeLocks, LIVE_CONVERSATIONS, RecordingEventLog } from '../../../../../test/fakes/goals.ts';
+import { homeworkJob } from '../../../../../test/fakes/homework.ts';
 import { materialWorld } from '../../../../../test/fakes/materials.ts';
 import { practiceWorld, waitingJob } from '../../../../../test/fakes/practice.ts';
 import { find, sourceJob } from '../../../../../test/fakes/sources.ts';
@@ -38,6 +39,17 @@ test('the inbox lists the jobs of the runner', async () => {
     (await mediator.send(ListInboxQuery, { kidId: KID })).map((j) => j.id),
     ['job-1'],
   );
+});
+
+test('the inbox shows a homework transcription only while it can be used, never an old one', async () => {
+  for (const status of ['waiting', 'approved', 'running', 'failed', 'rejected'] as const) {
+    const { w, mediator } = setup();
+    const job = homeworkJob(['3 + 4 ='], { status });
+    w.jobs.files.set(job.id, { ...job, homework: { ...job.homework, ask: 'Nummer 1' } });
+    const [shown] = await mediator.send(ListInboxQuery, { kidId: KID });
+    assert.equal(shown.homework?.ask, 'Nummer 1');
+    assert.equal(!!shown.homework?.reading, status === 'waiting' || status === 'approved', status);
+  }
 });
 
 test('each job in the inbox carries the name a new subject for it would get', async () => {
