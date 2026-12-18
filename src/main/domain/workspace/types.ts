@@ -17,6 +17,8 @@ export type MissionFile = Record<string, MissionEntry>;
 
 export type Author = 'ibis' | 'parents';
 
+export type NoteAuthor = Author | 'kid';
+
 export type GlossaryTerm = {
   id: string;
   subject: string;
@@ -57,11 +59,28 @@ export type SourceNotesFile = {
   rejected?: string[];
 };
 
+export const SHEET_FEEDBACK_REASONS = ['otherWay', 'looksDifferent', 'tooHard', 'tooEasy', 'unclear'] as const;
+
+export type SheetFeedbackReason = (typeof SHEET_FEEDBACK_REASONS)[number];
+
+export type NoteFeedback = {
+  reason: SheetFeedbackReason;
+  sheetId: string;
+  code: string;
+  n?: number;
+  taskId?: string;
+  question?: string;
+  level?: number;
+  photo?: string;
+};
+
 export type Note = {
   id: string;
   subject?: string;
+  topicId?: string;
   text: string;
-  by: Author;
+  by: NoteAuthor;
+  feedback?: NoteFeedback;
   created: string;
   updated: string;
 };

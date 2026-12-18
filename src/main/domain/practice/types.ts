@@ -49,7 +49,7 @@ export type MathLabel =
   | 'misread'
   | 'other';
 
-export type Diagnosis = { label: MathLabel; step: string; correction?: string };
+export type Diagnosis = { label: MathLabel; step: string; correction?: string; kidText?: string };
 
 export type Attempt = CheckResult & { answer: string; diagnosis?: Diagnosis };
 

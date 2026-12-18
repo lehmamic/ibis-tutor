@@ -28,6 +28,7 @@ import { MismatchButton, OriginalCrop, TracedNote } from '../components/represen
 import { FigureForm } from '../components/representation/FigureForm.tsx';
 import { Representation } from '../components/representation/Representation.tsx';
 import { Difficulty, RewardParts } from '../components/Rewards.tsx';
+import { SchoolWay } from '../components/SchoolWay.tsx';
 import { scopeHref, ScopePath, useGoalTopics } from '../components/Topics.tsx';
 import {
   Bar,
@@ -670,12 +671,14 @@ function Round({
           {task.note && <span>{task.note}</span>}
           {task.diff && <FormDiff diff={task.diff} />}
           <span>{task.explain}</span>
+          <SchoolWay way={task.schoolWay} />
         </Feedback>
       )}
       {state === 'shown' && (
         <Feedback $ok={false}>
           <strong>Lösung: {task.solution}</strong>
           <span>{task.explain}</span>
+          <SchoolWay way={task.schoolWay} />
         </Feedback>
       )}
 

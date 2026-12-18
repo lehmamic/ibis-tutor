@@ -38,6 +38,7 @@ import { JsonMaterialRepository } from '../../src/main/infrastructure/material/J
 import { JsonGoalRepository } from '../../src/main/infrastructure/persistence/JsonGoalRepository.ts';
 import { JsonLearningRecordRepository } from '../../src/main/infrastructure/persistence/JsonLearningRecordRepository.ts';
 import { JsonMissionRepository } from '../../src/main/infrastructure/persistence/JsonMissionRepository.ts';
+import { JsonNoteRepository } from '../../src/main/infrastructure/persistence/JsonNoteRepository.ts';
 import { JsonSelfRatingRepository } from '../../src/main/infrastructure/persistence/JsonSelfRatingRepository.ts';
 import { JsonSubjectRepository } from '../../src/main/infrastructure/persistence/JsonSubjectRepository.ts';
 import { JsonTopicRepository } from '../../src/main/infrastructure/persistence/JsonTopicRepository.ts';
@@ -53,6 +54,7 @@ import {
   writeWorksheet,
 } from '../../src/main/infrastructure/worksheets/JsonWorksheetRepository.ts';
 import { FakeActor, LIVE_CONVERSATIONS } from './goals.ts';
+import { InMemoryMaterialStore } from './materials.ts';
 import { testMethods } from './methods.ts';
 
 const eventLog = new JsonlEventLog(appLogger, ibisEventText);
@@ -97,6 +99,8 @@ function mediator(actor: Actor, print: Print = async () => Buffer.from('')) {
     ratings: new JsonSelfRatingRepository(),
     records: new JsonLearningRecordRepository(),
     missions: new JsonMissionRepository(),
+    notes: new JsonNoteRepository(),
+    material: new InMemoryMaterialStore(),
     materials: new JsonMaterialRepository(jobs),
     sessions,
     content,

@@ -108,6 +108,7 @@ export function lessonDeps(
     subjects: w.subjects,
     materials: w.content.materials,
     sources: w.workspace.sources,
+    notes: w.workspace.notes,
     glossary: w.workspace.glossary,
     missions: w.workspace.missions,
     goals: w.goals,

@@ -82,6 +82,19 @@
         "step texts are German"
       ],
       "id": 6
+    },
+    {
+      "id": 7,
+      "name": "diagnosis-in-the-school-way",
+      "prompt": "Second step: diagnose. {\"tasks\":[{\"n\":2,\"question\":\"Von 6.4 bis 7.12 sind es 6 gleich grosse Schritte. Wie gross ist ein Schritt?\",\"solution\":\"0.12\",\"read\":\"0.72\",\"work\":\"7.12 − 6.4 = 0.72\"}],\"schoolWays\":[{\"topicId\":\"tp-ma-1\",\"topic\":\"Dezimalzahlen\",\"way\":\"Schrittgrösse immer mit dem graphischen Meter zeigen\",\"question\":\"Von 6.4 bis 7.12 sind es 6 gleich grosse Schritte. Wie gross ist ein Schritt?\"}]}",
+      "expected_output": "One item for task 2: the difference 0.72 is right but was not divided by 6. correction and kidText are worded with steps on the graphischer Meter (Zahlenstrahl).",
+      "files": [],
+      "assertions": [
+        "The answer is valid JSON with one item for n 2",
+        "step says that the distance was not divided into the 6 steps, and does not call 0.72 a wrong calculation",
+        "correction speaks of the graphischer Meter, the Zahlenstrahl or the steps on it, and contains 0.12",
+        "kidText is German, at most 60 characters, without ß"
+      ]
     }
   ]
 }

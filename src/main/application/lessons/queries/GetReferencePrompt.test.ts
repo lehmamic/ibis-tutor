@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { KID, lessonWorld, newLesson, readySheet } from '../../../../../test/fakes/lessons.ts';
+import { feedbackNote, STEP_QUESTION, STEP_WAY } from '../../../../../test/fakes/sheetFeedback.ts';
 import { RequestReferenceCommand } from '../commands/RequestReference.ts';
 import { GetReferencePromptQuery } from './GetReferencePrompt.ts';
 
@@ -52,4 +53,22 @@ test('a withdrawn sheet sends no current version to Claude', async () => {
   });
   const prompt = await w.mediator.send(GetReferencePromptQuery, { kidId: KID, jobId: jobId! });
   assert.equal(prompt.current, null);
+});
+
+test('the prompt carries the way from school and its photos', async () => {
+  const w = lessonWorld();
+  w.lessons.files.set(KID, [{ ...newLesson('ls-1'), status: 'ready', progress: { solved: [] } }]);
+  w.workspace.notes.files.set(KID, [feedbackNote({ topicId: 'tp-a' }, { question: STEP_QUESTION, photo: 'heft.jpg' })]);
+  const { jobId } = await w.mediator.send(RequestReferenceCommand, {
+    kidId: KID,
+    token: 't',
+    topicId: 'tp-a',
+    reason: 'Neue Lektion',
+  });
+  const prompt = await w.mediator.send(GetReferencePromptQuery, { kidId: KID, jobId: jobId! });
+  assert.deepEqual(
+    prompt.schoolWays?.map((s) => [s.way, s.question]),
+    [[STEP_WAY, STEP_QUESTION]],
+  );
+  assert.deepEqual(prompt.schoolWayPhotos, ['heft.jpg']);
 });

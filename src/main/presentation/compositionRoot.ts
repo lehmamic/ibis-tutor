@@ -268,6 +268,10 @@ import {
   AddWorksheetPhotosCommandHandler,
 } from '../application/worksheets/commands/AddWorksheetPhotos.ts';
 import {
+  ChangeSheetFeedbackCommand,
+  ChangeSheetFeedbackCommandHandler,
+} from '../application/worksheets/commands/ChangeSheetFeedback.ts';
+import {
   ClarifyWorksheetItemCommand,
   ClarifyWorksheetItemCommandHandler,
 } from '../application/worksheets/commands/ClarifyWorksheetItem.ts';
@@ -287,6 +291,10 @@ import {
   FailWorksheetCheckCommand,
   FailWorksheetCheckCommandHandler,
 } from '../application/worksheets/commands/FailWorksheetCheck.ts';
+import {
+  GiveSheetFeedbackCommand,
+  GiveSheetFeedbackCommandHandler,
+} from '../application/worksheets/commands/GiveSheetFeedback.ts';
 import { OpenWorksheetCommand, OpenWorksheetCommandHandler } from '../application/worksheets/commands/OpenWorksheet.ts';
 import {
   RecordSheetDiagnosisCommand,
@@ -296,6 +304,10 @@ import {
   RecordWorksheetCheckCommand,
   RecordWorksheetCheckCommandHandler,
 } from '../application/worksheets/commands/RecordWorksheetCheck.ts';
+import {
+  RemoveSheetFeedbackCommand,
+  RemoveSheetFeedbackCommandHandler,
+} from '../application/worksheets/commands/RemoveSheetFeedback.ts';
 import {
   RemoveWorksheetCommand,
   RemoveWorksheetCommandHandler,
@@ -316,6 +328,10 @@ import {
   GetWorksheetResultQuery,
   GetWorksheetResultQueryHandler,
 } from '../application/worksheets/queries/GetWorksheetResult.ts';
+import {
+  ListSheetFeedbackQuery,
+  ListSheetFeedbackQueryHandler,
+} from '../application/worksheets/queries/ListSheetFeedback.ts';
 import { ListWorksheetsQuery, ListWorksheetsQueryHandler } from '../application/worksheets/queries/ListWorksheets.ts';
 import type { WorksheetDeps } from '../application/worksheets/WorksheetDeps.ts';
 import { RecordFollowsMissionChange } from '../application/workspace/eventHandlers/RecordFollowsMissionChange.ts';
@@ -606,6 +622,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     practices: runningPractices,
     sessions,
     ratings,
+    notes,
     records,
     materials,
     jobs,
@@ -625,6 +642,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     subjects,
     ratings,
     records,
+    notes,
     missions,
     materials,
     jobs,
@@ -651,6 +669,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     sessions,
     learning,
     methods,
+    notes,
     sources: sourceNotes,
     lessons,
     references,
@@ -777,6 +796,8 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     ratings,
     records,
     missions,
+    notes,
+    material: materialFiles,
     materials,
     sessions,
     content,
@@ -830,6 +851,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     subjects,
     materials,
     sources: sourceNotes,
+    notes,
     glossary,
     missions,
     goals,
@@ -1018,6 +1040,10 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(AddWorksheetPhotosCommand, new AddWorksheetPhotosCommandHandler(worksheetDeps)),
       register(RemoveWorksheetCommand, new RemoveWorksheetCommandHandler(worksheetDeps)),
       register(CorrectWorksheetReadingCommand, new CorrectWorksheetReadingCommandHandler(worksheetDeps)),
+      register(GiveSheetFeedbackCommand, new GiveSheetFeedbackCommandHandler(worksheetDeps)),
+      register(ChangeSheetFeedbackCommand, new ChangeSheetFeedbackCommandHandler(worksheetDeps)),
+      register(RemoveSheetFeedbackCommand, new RemoveSheetFeedbackCommandHandler(worksheetDeps)),
+      register(ListSheetFeedbackQuery, new ListSheetFeedbackQueryHandler(worksheetDeps)),
       register(GetWorksheetResultQuery, new GetWorksheetResultQueryHandler(worksheetDeps)),
       register(ListWorksheetsQuery, new ListWorksheetsQueryHandler(worksheetDeps)),
       register(GetWorksheetCheckPromptQuery, new GetWorksheetCheckPromptQueryHandler(worksheetDeps)),

@@ -67,7 +67,7 @@ export type MathLabel =
   | 'misread'
   | 'other';
 
-export type Diagnosis = { label: MathLabel; step: string; correction?: string };
+export type Diagnosis = { label: MathLabel; step: string; correction?: string; kidText?: string };
 
 export type AdultNote = { misconception?: string; picture?: string; question?: string };
 

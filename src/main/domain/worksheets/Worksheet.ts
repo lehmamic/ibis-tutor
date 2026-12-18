@@ -66,7 +66,7 @@ export type WrongItem = { task: Task; item: WorksheetItemResult };
 export function mathMistakes(sheet: Readonly<WorksheetRecord>, subject: SubjectRef): WrongItem[] {
   return (sheet.check ?? []).flatMap((item) => {
     const task = sheet.tasks[item.n - 1];
-    const wrong = item.correct === false && item.read !== '';
+    const wrong = item.correct === false && item.read !== '' && !item.diagnosis;
     return task && !task.wordId && wrong && needsCheck(subject, task.kind) ? [{ task, item }] : [];
   });
 }
@@ -242,6 +242,7 @@ export class Worksheet extends Entity {
     s.check = (s.check ?? []).map((item) => found.get(item.n) ?? item);
     delete s.adding;
     const items = [...found.values()].sort((x, y) => x.n - y.n);
+    if (items.some((i) => i.correct === false && i.read)) delete s.diagnosed;
     const tasks = items.filter((i) => i.correct !== null).map((i) => this.#sessionTask(i.n, !!i.correct, i.tag));
     const { right, total, unsure } = checkCount(s.check);
     const event: WorksheetChecked = {

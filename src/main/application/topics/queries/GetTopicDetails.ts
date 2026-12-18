@@ -18,7 +18,17 @@ import { topicStateView } from '../topicStateView.ts';
 
 type Deps = Pick<
   TopicDeps,
-  'topics' | 'content' | 'learning' | 'methods' | 'sessions' | 'jobs' | 'subjects' | 'ratings' | 'records' | 'clock'
+  | 'topics'
+  | 'content'
+  | 'learning'
+  | 'methods'
+  | 'sessions'
+  | 'jobs'
+  | 'subjects'
+  | 'ratings'
+  | 'records'
+  | 'notes'
+  | 'clock'
 >;
 
 const schema = z.object({ kidId, topicId: requiredText(60) });

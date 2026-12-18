@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { TODAY } from '../../../../../test/fakes/goals.ts';
 import { ibisWorld } from '../../../../../test/fakes/ibis.ts';
 import { newLesson } from '../../../../../test/fakes/lessons.ts';
+import { feedbackNote, STEP_WAY } from '../../../../../test/fakes/sheetFeedback.ts';
 import { addDays } from '../../../../shared/contracts/dates.ts';
 import type { Session } from '../../../domain/kids/types.ts';
 import { GetTopicStateQuery } from './GetTopicState.ts';
@@ -147,4 +148,26 @@ test('a new topic with a ready lesson gets the advice to start with it', async (
   const [state] = await w.tool(GetTopicStateQuery, { topicId: 'tp-a' });
   assert.equal(state.practised, 0);
   assert.deepEqual(state.lesson, { recommend: 'new', lessonId: 'ls-1' });
+});
+
+test('the topic names its ways from school, and the same mistake on sheets alone makes a stumbling block', async () => {
+  const w = ibisWorld();
+  w.workspace.notes.files.set('kim', [feedbackNote({ topicId: 'tp-a' }), feedbackNote({ id: 'n-2', topicId: 'tp-b' })]);
+  const sheet = (date: string, ids: string[]) => ({
+    ...session(
+      date,
+      ids.map((id) => answer(id, false, 'Übertrag')),
+    ),
+    mode: 'worksheet' as const,
+  });
+  w.record.sessions.push(sheet(addDays(TODAY, -5), ['a1', 'a2']), sheet(addDays(TODAY, -2), ['a1']));
+  const [state] = await w.tool(GetTopicStateQuery, { topicId: 'tp-a' });
+  assert.deepEqual(
+    state.schoolWays.map((s) => s.way),
+    [STEP_WAY],
+  );
+  assert.deepEqual(
+    state.blocks.map((b) => [b.label, b.n, b.days]),
+    [['Übertrag', 3, 2]],
+  );
 });

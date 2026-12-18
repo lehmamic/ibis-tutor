@@ -25,6 +25,7 @@ export type PracticeTaskView = {
   // Why: set only once the task is over, so the window never holds the solution of an open task.
   solution?: string;
   explain?: string;
+  schoolWay?: string;
 };
 
 export type PracticeView = {

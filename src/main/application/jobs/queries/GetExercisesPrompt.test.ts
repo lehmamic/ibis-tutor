@@ -3,6 +3,7 @@ import { test } from 'node:test';
 
 import { TODAY } from '../../../../../test/fakes/goals.ts';
 import { jobMediator, waitingJob } from '../../../../../test/fakes/practice.ts';
+import { feedbackNote, STEP_QUESTION, STEP_WAY } from '../../../../../test/fakes/sheetFeedback.ts';
 import { sourceJob } from '../../../../../test/fakes/sources.ts';
 import { topic } from '../../../../../test/fakes/topics.ts';
 import { addDays } from '../../../../shared/contracts/dates.ts';
@@ -144,4 +145,27 @@ test('approved finds of the topic go into the prompt as summaries; waiting and r
   const whole = world({});
   whole.profiles.files.set(KID, { id: KID } as Profile);
   assert.deepEqual((await whole.ask()).sources, []);
+});
+
+test('new exercises follow the way from school, the wished level and what was unclear', async () => {
+  const w = world({ topicId: 'tp-a' });
+  w.profiles.files.set(KID, { id: KID } as Profile);
+  const created = `${TODAY}T08:00:00.000Z`;
+  w.workspace.notes.files.set(KID, [
+    feedbackNote({ topicId: 'tp-old' }, { question: STEP_QUESTION }),
+    feedbackNote({ id: 'n-2', topicId: 'tp-a', created }, { reason: 'tooHard', level: 3 }),
+    feedbackNote({ id: 'n-3', topicId: 'tp-a', text: 'Was ist ein Schritt?' }, { reason: 'unclear', question: 'q' }),
+    feedbackNote({ id: 'n-4', topicId: 'tp-b', text: 'other' }, { reason: 'unclear' }),
+  ]);
+  const prompt = await w.ask();
+  assert.deepEqual(prompt.schoolWays, [{ topicId: 'tp-a', topic: 'tp-a', way: STEP_WAY, question: STEP_QUESTION }]);
+  assert.deepEqual(prompt.difficulty, { wish: 'easier', level: 3 });
+  assert.deepEqual(prompt.unclear, [{ question: 'q', text: 'Was ist ein Schritt?' }]);
+});
+
+test('without feedback the prompt names none of it', async () => {
+  const w = world({ topicId: 'tp-a' });
+  w.profiles.files.set(KID, { id: KID } as Profile);
+  const prompt = await w.ask();
+  for (const key of ['schoolWays', 'difficulty', 'unclear']) assert.equal(key in prompt, false, key);
 });

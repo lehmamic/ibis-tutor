@@ -103,3 +103,10 @@ test('a revision becomes a new version that waits; approving it upgrades the tas
   );
   assert.match(eventText(w.raised().find((e) => e.type === 'RepresentationApproved')!)!, /1 task\(s\)/);
 });
+
+test('a report on a word variant finds its task as well', async () => {
+  const { w, report } = reported();
+  w.actor.actor = 'kid';
+  await report('t-2~w1');
+  assert.equal(w.content.jobs.find((j) => j.kind === 'representation')!.revision?.taskId, 't-2');
+});

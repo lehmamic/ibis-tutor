@@ -9,7 +9,17 @@ import type { PracticeDeps } from '../practice/PracticeDeps.ts';
 
 export type ReadinessDeps = Pick<
   PracticeDeps,
-  'record' | 'sessions' | 'methods' | 'ratings' | 'records' | 'jobs' | 'topics' | 'planSettings' | 'clock' | 'goals'
+  | 'record'
+  | 'sessions'
+  | 'methods'
+  | 'ratings'
+  | 'records'
+  | 'notes'
+  | 'jobs'
+  | 'topics'
+  | 'planSettings'
+  | 'clock'
+  | 'goals'
 >;
 
 type Goal = Pick<GoalProps, 'id' | 'kind' | 'subject' | 'scope'>;

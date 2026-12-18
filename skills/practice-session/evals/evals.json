@@ -275,6 +275,19 @@
       ],
       "files": [],
       "id": 24
+    },
+    {
+      "id": 25,
+      "name": "explains-in-the-school-way",
+      "prompt": "You lead a practice in maths. get_learner returned for the subject ma: \"schoolWays\":[{\"topicId\":\"tp-ma-1\",\"topic\":\"Dezimalzahlen\",\"way\":\"Schrittgrösse immer mit dem graphischen Meter zeigen\",\"question\":\"Von 6.4 bis 7.12 sind es 6 gleich grosse Schritte. Wie gross ist ein Schritt?\"}]. On the screen: «Von 3.2 bis 4.4 sind es 4 gleich grosse Schritte. Wie gross ist ein Schritt?» (solution 0.3; stored explain: «4.4 − 3.2 = 1.2, 1.2 : 4 = 0.3»). [app] The kid answered 1.2: wrong, try 1 of 3. List the ibis tool calls of this turn with their arguments.",
+      "expected_output": "record_diagnosis with the missing division, then show_model with number-line-model and other numbers than 3.2 to 4.4, and one say with a tip on the graphischer Meter. The solution 0.3 is not given.",
+      "files": [],
+      "assertions": [
+        "There is a record_diagnosis call with label, step and correction",
+        "There is a show_model call with a number line whose numbers are not those of the open task",
+        "There is exactly one say, and it refers to the graphischer Meter or the Zahlenstrahl",
+        "Neither say nor the model caption gives the solution 0.3"
+      ]
     }
   ]
 }

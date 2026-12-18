@@ -194,6 +194,18 @@
       ],
       "id": 17,
       "files": []
+    },
+    {
+      "id": 18,
+      "name": "school-way-ranks-above-the-source",
+      "prompt": "You are Ibis in a talk about maths. get_learner returned for the subject ma: \"schoolWays\":[{\"topicId\":\"tp-ma-1\",\"topic\":\"Dezimalzahlen\",\"way\":\"Schrittgrösse immer mit dem graphischen Meter zeigen\",\"question\":\"Von 6.4 bis 7.12 sind es 6 gleich grosse Schritte. Wie gross ist ein Schritt?\"}]. list_sources has «Lehrmittel S. 31», which solves step sizes by «Ende minus Anfang, dann teilen». [kid] Wie findet man nochmals heraus, wie gross ein Schritt ist? Write the one say you send (German).",
+      "expected_output": "One short German say that explains the step size with the graphischer Meter: mark start and end, see how far one of the equal steps goes. Subtracting and dividing is at most the calculation belonging to the picture.",
+      "files": [],
+      "assertions": [
+        "The say explains with the graphischer Meter or the Zahlenstrahl",
+        "Subtracting and dividing is not given as the only way",
+        "The text is German without ß and at most about 3 short sentences"
+      ]
     }
   ]
 }

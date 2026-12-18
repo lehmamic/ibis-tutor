@@ -4,11 +4,12 @@ import { KidError } from '../../../domain/KidError.ts';
 import { JOB_NOT_FOUND } from '../../../domain/material/messages.ts';
 import type { Job } from '../../../domain/material/types.ts';
 import { liveScope, liveTopics } from '../../../domain/topics/scope.ts';
+import { schoolWays } from '../../../domain/workspace/schoolWays.ts';
 import type { IAgentWording } from '../../abstractions/IAgentWording.ts';
 import type { MaterialPrompt } from '../../abstractions/IAgentWork.ts';
 import type { MaterialOrder } from '../../abstractions/IAgentWork.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
-import { LEARNER, LIBRARY_SECTION, mathsRule } from '../../content/orderRules.ts';
+import { LEARNER, LIBRARY_SECTION, mathsRule, SCHOOL_WAY_RULE } from '../../content/orderRules.ts';
 import { kidId } from '../../schemas.ts';
 import type { JobDeps } from '../JobDeps.ts';
 import { JOB_ID } from '../jobSchemas.ts';
@@ -17,6 +18,7 @@ const materialRules = (w: IAgentWording) =>
   `You help in a learning app for ${LEARNER}. Use the skill «${w.skill('material')}». ` +
   "Find the subject (one of the kid's subjects), the topic (one of the subject's topics, or a name for a new one), the tags and the learning goal the material fits, and make words and exercises. " +
   mathsRule(w) +
+  SCHOOL_WAY_RULE +
   `Answer ${w.jsonOnly}, in the format of the skill. ` +
   'Never copy names, addresses, e-mails or other private details of the kid or the family.';
 
@@ -58,7 +60,7 @@ type Input = z.output<typeof schema>;
 
 export const GetMaterialPromptQuery = defineQuery<MaterialPrompt>()('GetMaterialPrompt', schema);
 
-type Deps = Pick<JobDeps, 'jobs' | 'subjects' | 'topics' | 'goals' | 'materials'>;
+type Deps = Pick<JobDeps, 'jobs' | 'subjects' | 'topics' | 'goals' | 'materials' | 'notes'>;
 
 export class GetMaterialPromptQueryHandler implements RequestHandler<Input, MaterialPrompt> {
   private readonly deps: Deps;
@@ -70,15 +72,19 @@ export class GetMaterialPromptQueryHandler implements RequestHandler<Input, Mate
   async handle({ kidId, jobId }: Input): Promise<MaterialPrompt> {
     const job = await this.deps.jobs.read(kidId, jobId);
     if (!job) throw new KidError(JOB_NOT_FOUND);
-    const [subjects, book, goalBook] = await Promise.all([
+    const [subjects, book, goalBook, notes] = await Promise.all([
       this.deps.subjects.read(kidId),
       this.deps.topics.read(kidId),
       this.deps.goals.read(kidId),
+      this.deps.notes.read(kidId),
     ]);
     const all = book.list();
     const goals = goalBook.goals.map((g) => g.state).filter((g) => g.status === 'active');
     const context: MaterialPrompt['context'] = {
-      subjects: subjects.list().map((s) => ({ id: s.id, name: s.name })),
+      subjects: subjects.list().map((s) => {
+        const ways = schoolWays(notes.list(), all, { subjectId: s.id });
+        return { id: s.id, name: s.name, ...(ways.length ? { schoolWays: ways } : {}) };
+      }),
       // Why: merged topics are only pointers, Claude must never see them.
       topics: liveTopics(all).map((t) => ({
         id: t.id,
