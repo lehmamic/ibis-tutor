@@ -105,3 +105,7 @@ test('when no step stands out there is no suggestion', () => {
   );
   assert.deepEqual(timingReport(even, 0).suggestions, []);
 });
+
+test('a homework photo takes longer with more pages', () => {
+  assert.ok(expectedDuration('photo-reading', 3, []).highMs > expectedDuration('photo-reading', 1, []).highMs);
+});

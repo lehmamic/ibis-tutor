@@ -115,3 +115,12 @@ test('a failed batch pins every file with its fix buttons; an approved batch pin
     [false, true, false],
   );
 });
+
+test('a homework that is read says that Ibis can help, before and after the approval', () => {
+  const homework = { reading: { tasks: [{ n: '1', question: '3 + 4 =', reading: 'clear' as const }] } };
+  const photo = (over: Partial<InboxJob>) => job({ kind: 'photo-reading', homework, ...over });
+  assert.equal(jobStatus(photo({ status: 'waiting' }), false).label, 'Ibis kann dir helfen');
+  assert.equal(jobStatus(photo({ status: 'approved' }), true).label, 'Ibis kann dir helfen');
+  assert.equal(jobStatus(photo({ status: 'rejected' }), false).label, 'verworfen');
+  assert.equal(jobSummary(photo({}), 1), '1 Aufgabe');
+});

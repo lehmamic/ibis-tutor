@@ -265,7 +265,7 @@ The sections [Setting up the agents](#setting-up-the-agents), [Python for the ma
 
 ## Setting up the agents
 
-An agent is the program that does Ibis' work. The app knows Claude Code, Antigravity and Codex (ADR-032). Each has an adapter. Antigravity and Codex work only on macOS, because they run in the app's sandbox (ADR-034, ADR-036).
+An agent is the program that does Ibis' work. The app knows Claude Code, Antigravity and Codex (ADR-032). Each has an adapter. Antigravity and Codex work only on macOS, because they run in the app's sandbox (ADR-034, ADR-037).
 
 At the start, the app checks every agent at the same time:
 
@@ -531,6 +531,8 @@ Shipped migrations are never changed.
 | v20 | Reference sheets: `kids/<id>/references.json` (one sheet per topic with its versions), jobs of kind `reference`, printed sheets and glossaries in `kids/<id>/prints/`; no data changes, the file starts empty, the version keeps an older app out | next release |
 | v22 | Own pictures: `kids/<id>/avatars.json` keeps every picture Ibis drew and every uploaded photo; a profile picture that is not from the gallery (drawn SVG or photo) moves into it | next release |
 | v27 | Finished jobs name the agent that did them (`timing.agent`); up to now that was always Claude | next release |
+| v28 | Homework photos: jobs of kind `photo-reading` with `homework`, exercises with `homeworkJobId`; no data changes, the version keeps an older app out | next release |
+| v29 | The list of agents in `settings.json` names Codex, switched off; everything else stays | next release |
 
 ## Structure
 

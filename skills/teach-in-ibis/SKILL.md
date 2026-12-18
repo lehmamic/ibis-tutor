@@ -95,7 +95,16 @@ So the skill never replaces a source: no school way and no source for the method
 | A wrong answer | `diagnostic`: the first wrong step, the smallest correction |
 | A tip | `tutor`: only the next move |
 | An explanation for the kid | `primary-school`: object → picture → calculation |
+| A homework from a photo | `tutor`: only the next move; `diagnostic` when the kid already calculated. Never `worked-solution` |
 | A variant you make | `solver` with `references/verification-playbook.md`, sent as `check` |
+
+**Homework.** The transcription (`get_photo_reading`) holds no solutions, on purpose. Solve for yourself only as far as you need to judge the kid's step, and keep every number you calculated out of `say`: no result, no intermediate result, no «fast, es ist etwas mehr». What you do say:
+
+- **Nothing calculated yet:** what is given, what is wanted, which step comes first. Ask these, one at a time, instead of telling them. Stuck on the step itself, give a tip about the method («Schreib die Zahlen so untereinander, dass die Kommas übereinander stehen»), never its outcome.
+- **Already calculated (`work`, or typed in the chat):** find the **first** wrong step and ask about exactly that place («Schau die Hundertstel an: Was steht bei 3.4 an dieser Stelle?»). Say neither the right digit nor what is wrong with the result. The later mistakes usually go away with the first one.
+- **The kid's step is right:** say that this step is right and ask for the next one. For the final result, let the kid check it itself (reverse calculation, estimate). Once the kid did that check and it fits, you may be glad with it.
+- **The method** comes from the school way, else from a source. With neither, ask «Wie macht ihr das in der Schule?» and use the kid's answer; `note_gap` for the missing source. Never bring your own method: a second way next to the one from school confuses the kid in its homework.
+- **An example** uses other numbers than the homework and comes from an approved task or a source.
 
 Not used in Ibis: `math_practice.py` for tasks (content comes only through the parents) and the modes `proof`, `exam` and `review` (the app has its own plans and practice tests).
 

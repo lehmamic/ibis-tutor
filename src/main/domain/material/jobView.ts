@@ -1,4 +1,5 @@
 import { checkProblem, needsCheck } from '../content/mathContent.ts';
+import { usableReading } from './homework.ts';
 import { agentOf, readingFile, stepsOf } from './jobProgress.ts';
 import { expectedDuration, slowAfterMs } from './jobTimings.ts';
 import type { BatchFileView, Job, JobKind, JobProgressView, JobRun, JobTiming } from './types.ts';
@@ -24,10 +25,11 @@ export function progressView(kind: JobKind, run: JobRun, timings: JobTiming[]): 
 
 // Why no state for a failed job: its run is gone, and a guessed state would be wrong.
 export function batchFiles(job: Job, files: string[]): BatchFileView[] {
-  const result = job.result;
+  const reading = usableReading(job);
+  const result = reading ?? job.result;
   return files.map((file) => {
     const counts = {
-      words: result?.words.filter((w) => w.file === file).length ?? 0,
+      words: job.result?.words.filter((w) => w.file === file).length ?? 0,
       tasks: result?.tasks.filter((t) => t.file === file).length ?? 0,
     };
     const live = job.run?.files.find((f) => f.file === file);

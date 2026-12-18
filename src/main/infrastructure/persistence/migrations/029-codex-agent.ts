@@ -8,7 +8,7 @@ import { readJson, writeJson } from '../storage.ts';
 import type { Migration } from './runner.ts';
 
 export const codexAgent: Migration = {
-  version: 28,
+  version: 29,
   name: 'the list of agents in settings.json names Codex, switched off',
   async run({ home, log }) {
     const file = path.join(home, 'settings.json');

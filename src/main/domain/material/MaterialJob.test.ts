@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { homeworkJob } from '../../../../test/fakes/homework.ts';
 import { waitingJob } from '../../../../test/fakes/practice.ts';
+import { openHomework } from './homework.ts';
 import { CANCELLED, MaterialJob, MAX_JOB_ATTEMPTS, TOO_MANY_ATTEMPTS } from './MaterialJob.ts';
 import { resultBlocks } from './resultBlocks.ts';
 import type { Job, SheetMistake } from './types.ts';
@@ -270,4 +272,30 @@ test('a reference job waits with its draft, then keeps its sheet and whether the
   assert.ok(job.notice());
   assert.ok(!job.notice());
   assert.equal(job.state.reference?.referenceId, 'rf-1');
+});
+
+test('a homework photo is read without a result; reading it again keeps the old transcription as a guard', () => {
+  const job = MaterialJob.restore(KID, homeworkJob([], { status: 'running', homework: { ask: 'Nummer 2' } }));
+  const tasks = homeworkJob(['1 + 1 =', '2 + 2 =']).homework!.reading!.tasks;
+  const reading = {
+    tasks: [
+      { ...tasks[0], file: 'a.jpg' },
+      { ...tasks[1], file: 'b.jpg' },
+    ],
+    files: [{ file: 'a.jpg' }],
+  };
+  const place = { subjectId: 'ma', subject: 'Mathe', topics: [] };
+  assert.equal(job.homeworkRead({ title: 'Blatt 3', reading, place }, NOW), true);
+  assert.deepEqual([job.state.status, job.state.title, job.state.result], ['waiting', 'Blatt 3', undefined]);
+  assert.equal(job.homeworkRead({ reading, place }, NOW), false);
+  job.dropFile('a.jpg');
+  assert.deepEqual([job.state.homework?.reading?.tasks.length, job.state.homework?.reading?.files], [1, []]);
+  job.reread('inbox');
+  assert.equal(job.state.status, 'running');
+  assert.deepEqual(openHomework([job.state], '2026-01-01'), ['2 + 2 =']);
+  job.fail('kaputt', NOW);
+  assert.deepEqual(openHomework([job.state], '2026-01-01'), ['2 + 2 =']);
+  job.reread('inbox');
+  assert.equal(job.homeworkRead({ reading: { tasks: [tasks[0]] }, place }, NOW), true);
+  assert.deepEqual(openHomework([job.state], '2026-01-01'), ['1 + 1 =']);
 });

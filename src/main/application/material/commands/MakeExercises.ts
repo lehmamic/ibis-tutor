@@ -1,10 +1,9 @@
 import { z } from 'zod';
 
-import { MaterialJob } from '../../../domain/material/MaterialJob.ts';
-import type { Job } from '../../../domain/material/types.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { kidId, text } from '../../schemas.ts';
 import type { MaterialDeps } from '../MaterialDeps.ts';
+import { queueExercises } from '../queueExercises.ts';
 import { exercisesPlace } from '../queueMaterial.ts';
 
 const schema = z.object({ kidId, subjectId: text(20), topicId: text(60) });
@@ -26,23 +25,8 @@ export class MakeExercisesCommandHandler implements RequestHandler<Input, true> 
       input.subjectId,
       input.topicId,
     );
-    const job = MaterialJob.queue<Job>(
-      input.kidId,
-      {
-        id: this.deps.jobs.nextId(),
-        kind: 'exercises',
-        file: '',
-        subjectId: subject.id,
-        subject: subject.name,
-        title: 'Neue Übungen: ' + topic.name,
-        topicId: topic.id,
-        status: 'running',
-        created: this.deps.clock.now(),
-      },
-      'inbox',
-    );
+    const job = queueExercises(this.deps, input.kidId, subject, topic);
     job.requested();
-    this.deps.jobs.add(job);
     return true;
   }
 }

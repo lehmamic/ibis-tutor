@@ -10,6 +10,7 @@ const DONE_TITLE: Record<JobEnd['kind'], string> = {
   representation: 'Darstellung ist überarbeitet',
   lesson: 'Eine neue Lektion ist geschrieben',
   reference: 'Ein Spickzettel ist geschrieben',
+  'photo-reading': 'Das Foto der Hausaufgabe ist gelesen',
 };
 const FAILED_TITLE = 'Ein Auftrag hat nicht geklappt';
 const OPEN_HINT = 'Klick hier, um es in Ibis Tutor anzusehen.';

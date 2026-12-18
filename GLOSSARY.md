@@ -91,6 +91,13 @@ How the child solves a kind of task at school, in its own words. It comes from a
 **Material** (`material`):
 Everything that comes into the app to learn from: photos, PDFs, typed text.
 
+**Hausaufgabe als Foto** (`homework`, job kind `photo-reading`):
+A photo of a maths homework the child still has to solve. Ibis transcribes it and helps with the next thinking step; no solution is stored. It is open for 14 days from the upload and is never a source. Its **Freigabe** means: make similar exercises with other numbers.
+_Avoid_: Abgabe, Arbeitsblatt (that is a sheet Ibis made)
+
+**Abschrift** (`homework reading`):
+What stands on a **Hausaufgabe als Foto**: each exercise, its **Lesesicherheit** and what the child already wrote, without any solution.
+
 **Freigabe** (`approval`):
 The parents' yes to new content before the child sees it.
 
@@ -300,7 +307,7 @@ The module of the app that runs Ibis' talks and practices (`application/conversa
 _Avoid_: Session, Chat
 
 **Episode** (`episode`):
-One short conversation with the agent inside the **Gespräch**: a talk, a practice or a job call. A talk or practice runs as one session of `IAgent.converse`, a job call as one `IAgent.ask`. Antigravity and Codex run each one in an episode folder of its own that is removed at the end (ADR-034, ADR-036).
+One short conversation with the agent inside the **Gespräch**: a talk, a practice or a job call. A talk or practice runs as one session of `IAgent.converse`, a job call as one `IAgent.ask`. Antigravity and Codex run each one in an episode folder of its own that is removed at the end (ADR-034, ADR-037).
 
 **Auftrag** (`agent order`):
 What one use case tells the agent (`AgentOrder`; sent with `IAgent.ask` or as the first message of a session): its role, task, rules and answer format, in plain words without the name of an agent. The use case builds it from the rules of the domain.

@@ -1,5 +1,5 @@
 {
-  "version": 28,
+  "version": 29,
   "files": {
     "src/main/domain/agents/types.ts": "8012d7b060624e5e31dc4d778022085ee1be37b08d6d3d85cd8bea5b16c039fa",
     "src/main/domain/content/types.ts": "d983991b75eee16ef028458c559295aefbcbeb8be84b89a5e56914380edd1a78",
@@ -7,7 +7,7 @@
     "src/main/domain/goals/types.ts": "d31bef21f6e4614e7e1aed6f6e14127d58fd336da16c77ff4ff5c6cb0f93d3d5",
     "src/main/domain/kids/types.ts": "40ea81870c9a78c27a19d97b742880e99fab6f1ffa26557c8e0e4af889d822d8",
     "src/main/domain/lessons/types.ts": "9c33c6e3cefc5f4bd759056ba9491ba26579a687a47af6cde1eac8efec22fc3f",
-    "src/main/domain/material/types.ts": "f16d174e595ee03c084a4e044b7e9eaf4d37753dae0b7404a52784cb5cf8066b",
+    "src/main/domain/material/types.ts": "f8b8ede53c5025a7b44b2261f0c7361bb63504804060cf3e4d76566b4df0cbb3",
     "src/main/domain/methods/types.ts": "da0a95639674b0220ebd5b24be5aea34c6f4a2c777cda44d7dcb32aa8b0e3114",
     "src/main/domain/practice/types.ts": "b6f158fb5798e58c03e232b13c59a5ba6bc4951235c2ef3b3c9528c399be16be",
     "src/main/domain/records/types.ts": "cfdbb84e9e3dc582384526343d0547c706a0d9a5bf521e38f1cf380805c9434a",

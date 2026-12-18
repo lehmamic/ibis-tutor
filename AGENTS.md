@@ -46,7 +46,7 @@ For every Markdown document an agent writes or changes here.
   - Why: a skill steers Ibis in every conversation with the child, so it is checked with evals the way code is checked with tests.
 - Jobs and conversations reach the agent only through `IAgent` (ADR-027); only `src/main/infrastructure/agents/` starts agent processes and knows an agent's tool names and arguments.
 - Antigravity (`agy`, at least 1.6.0) runs only inside the app's sandbox and in a throwaway home per call, without the web (ADR 034; `src/main/infrastructure/agents/antigravity/`). Never print or copy its login files (`agents/antigravity` in the configuration folder of the app).
-- Codex (at least 0.179.0) runs only through `codex app-server` in the app's sandbox, without access to files: the app reads for it (`read_file`) (ADR 036; `src/main/infrastructure/agents/codex/`). Never print or copy its login files (`agents/codex` in the configuration folder of the app).
+- Codex (at least 0.179.0) runs only through `codex app-server` in the app's sandbox, without access to files: the app reads for it (`read_file`) (ADR 037; `src/main/infrastructure/agents/codex/`). Never print or copy its login files (`agents/codex` in the configuration folder of the app).
 - The roster (`src/main/infrastructure/agents/roster/`) is the `IAgent` every caller gets: it chooses the agent and changes it only when a quota is used up (ADR 035).
 - Every agent adapter passes the contract tests in `src/main/infrastructure/agents/agentContract.test.ts`.
 - Every Claude call runs with `--setting-sources project` and `--strict-mcp-config`: no skills, plugins, hooks, MCP servers or `CLAUDE.md` from the computer.
@@ -90,6 +90,7 @@ For every Markdown document an agent writes or changes here.
 
 - No pre-filled content and no teaching material in code: no words, tasks, book names or characters.
 - Content comes only through material upload → Claude → approval by the parents, or as a web find from the source-search job → approval by the parents (ADR 021).
+- Exception: Ibis may use the transcription of a homework photo before the approval. It holds no solution, and no task, variant, sheet or lesson may repeat an open homework (ADR 036).
 
 ## Security
 

@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { homeworkJob } from '../../../../../test/fakes/homework.ts';
 import { jobMediator, waitingJob } from '../../../../../test/fakes/practice.ts';
 import { NUMBER_LINE } from '../../../../../test/fakes/representations.ts';
 import { eventText } from '../../../application/conversation/eventText.ts';
 import { DecideJobCommand } from './DecideJob.ts';
-import { MATH_NOT_CHECKED, RecordJobResultCommand } from './RecordJobResult.ts';
+import { MATH_NOT_CHECKED, ONLY_HOMEWORK, RecordJobResultCommand } from './RecordJobResult.ts';
 
 const KID = 'kim';
 const RESULT = waitingJob('job-1').result!;
@@ -273,4 +274,40 @@ test('a template proposed only for a task the reading refused does not wait for 
     ['Kept', 'pending'],
     ['Refused', 'rejected'],
   ]);
+});
+
+const homeworkSum = (question: string, solution: string) => ({
+  topic: 'Rechnen',
+  level: 1,
+  kind: 'number',
+  question: [question],
+  solutions: [solution],
+  check: { way: 'reverse', result: solution },
+});
+
+test('exercises that repeat the open homework are dropped and counted; other material keeps them', async () => {
+  const tasks = [homeworkSum('2.75 + 3.4 = ?', '6.15'), homeworkSum('2.5 + 3.1 = ?', '5.6')];
+  const answer = { ...RESULT, words: [], tasks };
+  const w = running({ kind: 'exercises', subjectId: 'ma', subject: 'Mathe' });
+  w.jobs.files.set('job-hw', homeworkJob(['3.4 + 2.75 =']));
+  await w.record({ result: answer });
+  assert.deepEqual([w.job().result?.tasks.length, w.job().result?.repeated], [1, 1]);
+
+  const only = running({ kind: 'exercises', subjectId: 'ma', subject: 'Mathe' });
+  only.jobs.files.set('job-hw', homeworkJob(['3.4 + 2.75 =']));
+  await assert.rejects(only.record({ result: { ...answer, tasks: [tasks[0]] } }), { message: ONLY_HOMEWORK });
+
+  const book = running();
+  book.jobs.files.set('job-hw', homeworkJob(['3.4 + 2.75 =']));
+  await book.record({ reading: { subject: 'ma' }, result: answer });
+  assert.deepEqual([book.job().result?.tasks.length, book.job().result?.repeated], [2, undefined]);
+});
+
+test('exercises made from an old homework never repeat it either', async () => {
+  const old = homeworkJob(['3.4 + 2.75 ='], { created: '2026-10-01T08:00:00.000Z' });
+  const w = running({ kind: 'exercises', subjectId: 'ma', subject: 'Mathe', homeworkJobId: old.id });
+  w.jobs.files.set(old.id, old);
+  const tasks = [homeworkSum('2.75 + 3.4 = ?', '6.15'), homeworkSum('2.5 + 3.1 = ?', '5.6')];
+  await w.record({ result: { ...RESULT, words: [], tasks } });
+  assert.equal(w.job().result?.repeated, 1);
 });

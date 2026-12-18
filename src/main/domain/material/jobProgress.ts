@@ -31,11 +31,12 @@ const FINAL_STEP: Record<JobKind, JobStep> = {
   representation: 'writing',
   lesson: 'writing',
   reference: 'writing',
+  'photo-reading': 'writing',
 };
 
 const WRITES = new Set<JobKind>(['lesson', 'reference']);
 
-const READS_FILES = new Set<JobKind>(['material', 'worksheet-check']);
+const READS_FILES = new Set<JobKind>(['material', 'worksheet-check', 'photo-reading']);
 
 export const msBetween = (from: string, to: string): number => Math.max(0, Date.parse(to) - Date.parse(from));
 

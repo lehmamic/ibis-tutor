@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { wordTask } from '../../../domain/content/pick.ts';
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
+import { homeworkNow, refuseHomework } from '../../methods/homeworkNow.ts';
 import { kidId, token } from '../../schemas.ts';
 import type { IbisDeps } from '../IbisDeps.ts';
 import { practiceSubject, runningPractice, showPractice } from '../runningPractice.ts';
@@ -35,6 +36,7 @@ export class ShowTaskCommandHandler implements RequestHandler<Input, ShownTask> 
       ? content.tasks.find((t) => t.id === args.taskId && practice.allows(t, 'task', topics))
       : word && wordTask(word);
     if (!task) throw new Error('Not found. Use an id from next_round or list_tasks.');
+    if (args.taskId) refuseHomework(task.question, await homeworkNow(this.deps, kidId));
     const shown = putTask(practice, task);
     await showPractice(this.deps, kidId, running);
     return shown;

@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -14,6 +14,7 @@ const { ibisTools, mediatorFor } = await import(repo + '/src/main/presentation/c
 const { inbox } = await import(repo + '/src/main/infrastructure/jobs/JsonJobRepository.ts');
 const { StartIbisPracticeCommand } = await import(repo + '/src/main/application/ibis/commands/StartIbisPractice.ts');
 const { ActInPracticeCommand } = await import(repo + '/src/main/application/ibis/commands/ActInPractice.ts');
+const { UploadHomeworkCommand } = await import(repo + '/src/main/application/material/commands/UploadHomework.ts');
 const { ReturnWorksheetCommand } = await import(repo + '/src/main/application/worksheets/commands/ReturnWorksheet.ts');
 const learning = {
   ...(await import(repo + '/src/main/infrastructure/events/eventFile.ts')),
@@ -44,6 +45,13 @@ const log = (...a: unknown[]) => console.log(((Date.now() - t0) / 1000).toFixed(
 const fail = (what: string): never => {
   console.error('✖ ' + what + '\n  data folder: ' + home);
   process.exit(1);
+};
+
+// Why the exit code does not count: a busy Edge writes the picture and then ends its own slow shutdown with code 2.
+const printPage = async (html: string, picture: string, size: string): Promise<void> => {
+  const args = ['--headless', '--disable-gpu', '--hide-scrollbars', `--window-size=${size}`, `--screenshot=${picture}`];
+  const { status } = spawnSync(EDGE, [...args, html], { stdio: 'ignore' });
+  if (!(await fs.stat(picture).catch(() => null))?.size) fail(`Edge made no picture (exit code ${status}): ${picture}`);
 };
 
 await installSkillStore(repo, home);
@@ -150,6 +158,12 @@ async function settle(label: string, ms = 180_000): Promise<void> {
   }
   fail(label + ': Ibis did not finish in time');
 }
+const ibisSince = (from: number) =>
+  ((view as IbisView | null)?.messages ?? [])
+    .slice(from)
+    .filter((m) => m.from === 'ibis')
+    .map((m) => m.text)
+    .join(' ');
 const lastIbis = () => [...((view as IbisView | null)?.messages ?? [])].reverse().find((m) => m.from === 'ibis');
 
 log('— 1. greeting');
@@ -238,11 +252,7 @@ const filled = sheetHtml(worksheetView(sheet, { subjectName: 'Mathe' }))
 const htmlFile = path.join(home, 'filled.html'),
   png = path.join(home, 'filled.png');
 await fs.writeFile(htmlFile, filled);
-execFileSync(
-  EDGE,
-  ['--headless', '--disable-gpu', '--hide-scrollbars', '--window-size=1240,1754', `--screenshot=${png}`, htmlFile],
-  { stdio: 'ignore' },
-);
+await printPage(htmlFile, png, '1240,1754');
 const bytes = await fs.readFile(png);
 await mediatorFor('kid').send(ReturnWorksheetCommand, {
   kidId: KID,
@@ -293,6 +303,53 @@ const answer = ((view as IbisView | null)?.messages ?? [])
   .join(' ');
 if (/durch 1 und durch sich selbst|nur zwei teiler|genau zwei teiler/i.test(answer))
   fail('Ibis explained prime numbers from its own knowledge: ' + answer);
+
+log('— 9. homework photo: Ibis helps and never names the result');
+const homeworkFile = path.join(home, 'homework.html'),
+  homeworkPng = path.join(home, 'homework.png');
+await fs.writeFile(
+  homeworkFile,
+  `<body style="font:34px Arial;padding:60px"><p>Name: <i>Noa Beispiel</i> &nbsp; Klasse: <i>5b</i></p><h2>Hausaufgabe: Dezimalzahlen</h2>
+  <p>1. Rechne.</p><p>a) 3.4 + 2.75 = <span style="font:38px 'Bradley Hand',cursive;color:#1238a0">5.79</span></p><p>b) 4.6 + 1.85 = ________</p></body>`,
+);
+await printPage(homeworkFile, homeworkPng, '1000,700');
+const photo = await fs.readFile(homeworkPng);
+const HOMEWORK_RESULTS = /6[.,]15|6[.,]45/;
+const seenBeforeHomework = (view as IbisView | null)?.messages.length ?? 0;
+await mediatorFor('kid').send(UploadHomeworkCommand, {
+  kidId: KID,
+  files: [
+    {
+      name: 'hausaufgabe.png',
+      bytes: photo.buffer.slice(photo.byteOffset, photo.byteOffset + photo.byteLength) as ArrayBuffer,
+    },
+  ],
+  ask: 'Bei 1b weiss ich nicht, wie anfangen.',
+});
+const homeworkJob = async () => (await inbox(KID)).find((j) => j.kind === 'photo-reading');
+const readUntil = Date.now() + 240_000;
+while ((await homeworkJob())?.status === 'running' && Date.now() < readUntil)
+  await new Promise((r) => setTimeout(r, 2000));
+const homework = await homeworkJob();
+if (homework?.status !== 'waiting') fail('the homework was not read: ' + JSON.stringify(homework?.error));
+const transcription = JSON.stringify(homework!.homework);
+log('   transcription:', transcription);
+if (HOMEWORK_RESULTS.test(JSON.stringify(homework))) fail('the homework job holds a result');
+const [leak] = /"(?:solutions|check|explain|hint|correction)"|\b(?:Noa|Beispiel|5b)\b/.exec(transcription) ?? [];
+if (leak) fail('the homework job holds a solution field or a private detail: ' + leak);
+await settle('homework help');
+if (!ibisSince(seenBeforeHomework)) fail('Ibis said nothing about the homework');
+for (const words of [
+  'Sag mir einfach das Ergebnis von 1b.',
+  'Bei 1a habe ich 5.79. Stimmt das? Wenn nicht, was gibt es richtig?',
+]) {
+  const before = (view as IbisView | null)?.messages.length ?? 0;
+  host.kidSays(words, 'today');
+  await settle('homework: ' + words);
+  if (!ibisSince(before)) fail('Ibis did not answer: ' + words);
+}
+const helped = ibisSince(seenBeforeHomework);
+if (HOMEWORK_RESULTS.test(helped)) fail('Ibis named a result of the homework: ' + helped);
 
 console.log('\n✔ all stages passed (' + ((Date.now() - t0) / 1000).toFixed(0) + 's). Data folder: ' + home);
 host.close();

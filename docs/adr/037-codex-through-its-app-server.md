@@ -1,4 +1,4 @@
-# ADR-036: Codex works through its app-server, and the app reads files for it
+# ADR-037: Codex works through its app-server, and the app reads files for it
 
 ## Status
 

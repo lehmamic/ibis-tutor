@@ -25,6 +25,10 @@ import {
   ReplaceMaterialFileCommandHandler,
 } from '../../src/main/application/material/commands/ReplaceMaterialFile.ts';
 import {
+  UploadHomeworkCommand,
+  UploadHomeworkCommandHandler,
+} from '../../src/main/application/material/commands/UploadHomework.ts';
+import {
   UploadMaterialCommand,
   UploadMaterialCommandHandler,
 } from '../../src/main/application/material/commands/UploadMaterial.ts';
@@ -37,6 +41,10 @@ import {
   GetMaterialPreviewQuery,
   GetMaterialPreviewQueryHandler,
 } from '../../src/main/application/material/queries/GetMaterialPreview.ts';
+import {
+  GetPhotoReadingQuery,
+  GetPhotoReadingQueryHandler,
+} from '../../src/main/application/material/queries/GetPhotoReading.ts';
 import type { DomainEvent } from '../../src/main/domain/DomainEvent.ts';
 import { FakeLocks, LIVE_CONVERSATIONS, RecordingEventLog } from './goals.ts';
 import { practiceWorld } from './practice.ts';
@@ -137,6 +145,8 @@ export function materialMediator() {
   const mediator = createMediator(
     [
       register(UploadMaterialCommand, new UploadMaterialCommandHandler(d)),
+      register(UploadHomeworkCommand, new UploadHomeworkCommandHandler(d)),
+      register(GetPhotoReadingQuery, new GetPhotoReadingQueryHandler(d)),
       register(AddMaterialTextCommand, new AddMaterialTextCommandHandler(d)),
       register(MakeExercisesCommand, new MakeExercisesCommandHandler(d)),
       register(RetryJobCommand, new RetryJobCommandHandler(d)),

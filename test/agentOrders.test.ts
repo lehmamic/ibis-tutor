@@ -30,6 +30,10 @@ const talk = conversationOrders(w);
 const rendered: Record<string, string> = {
   material: material.instructions(w, false),
   materialWithLibrary: material.instructions(w, true),
+  homework: materialOrder(job({ kind: 'photo-reading' }), { subjects: [], topics: [], goals: [] }).instructions(
+    w,
+    true,
+  ),
   revision: revisionOrder.instructions(w),
   sourceSearch: sourceSearchOrder(w),
   lesson: lessonOrder(w),
@@ -38,6 +42,7 @@ const rendered: Record<string, string> = {
   avatar: AVATAR_INSTRUCTIONS,
   exercises: exercisesOrder(10, undefined)(w),
   exercisesInTopic: exercisesOrder(9, 'Brüche')(w),
+  exercisesFromHomework: exercisesOrder(9, 'Brüche', true)(w),
   worksheetCheck: worksheetCheckOrder(w),
   chosenNone: chosenText(job({})),
   chosenSubject: chosenText(job({ chosen: 'subject', subjectId: 'ma', subject: 'Mathe' })),

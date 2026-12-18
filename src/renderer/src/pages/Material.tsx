@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import { failed } from '../../../shared/contracts/api.ts';
 import { MATERIAL_ACCEPT, MAX_MATERIAL_TEXT, MIN_MATERIAL_TEXT } from '../../../shared/contracts/material.ts';
+import { HomeworkUpload } from '../components/HomeworkUpload.tsx';
 import { Icon, Layers, Link, Upload, X } from '../components/Icon.tsx';
 import { InboxList } from '../components/InboxList.tsx';
 import {
@@ -179,6 +180,8 @@ export function Material({ subjectId, topicId }: { subjectId?: string; topicId?:
         )}
         {error && <ErrorText role="alert">{error}</ErrorText>}
       </Sheet>
+
+      <HomeworkUpload context={context} />
 
       <Sheet>
         <h2>Eingang</h2>

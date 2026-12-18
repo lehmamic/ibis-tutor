@@ -21,6 +21,7 @@ Security (`docs/architecture.md`, "Security"):
 
 Claude on a leash (`AGENTS.md`, "Claude integration"):
 
+- A new path to a task, an example or a solution skips the open homework (`src/main/application/methods/homeworkNow.ts`), or a homework photo stores more than its transcription (ADR 036).
 - An answer is not checked in the main process (`src/main/domain/practice/checkAnswer.ts`), a solution shows before the task is over, or a task is accepted that is not approved or a checked variant of one (`cleanTask` in `src/main/domain/content/variant.ts`).
 - A plan from Ibis skips the checks in `src/main/application/goals/planRules.ts`.
 

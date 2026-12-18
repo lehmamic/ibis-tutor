@@ -12,6 +12,10 @@ import {
   FinishCheckJobCommandHandler,
 } from '../../src/main/application/jobs/commands/FinishCheckJob.ts';
 import {
+  RecordHomeworkReadingCommand,
+  RecordHomeworkReadingCommandHandler,
+} from '../../src/main/application/jobs/commands/RecordHomeworkReading.ts';
+import {
   RecordJobProgressCommand,
   RecordJobProgressCommandHandler,
 } from '../../src/main/application/jobs/commands/RecordJobProgress.ts';
@@ -346,6 +350,7 @@ export function practiceMediator(options: Parameters<typeof topicDeps>[0] = {}) 
       register(ApproveJobCommand, new ApproveJobCommandHandler(w.jobDeps)),
       register(StartJobRunCommand, new StartJobRunCommandHandler(w.jobDeps)),
       register(RecordJobResultCommand, new RecordJobResultCommandHandler(w.jobDeps)),
+      register(RecordHomeworkReadingCommand, new RecordHomeworkReadingCommandHandler(w.jobDeps)),
       register(FailJobCommand, new FailJobCommandHandler(w.jobDeps)),
       register(CancelJobCommand, new CancelJobCommandHandler(w.jobDeps)),
       register(RecordJobProgressCommand, new RecordJobProgressCommandHandler(w.jobDeps)),
