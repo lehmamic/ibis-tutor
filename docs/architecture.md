@@ -411,6 +411,16 @@ The job worker and the Claude work (ADR-016):
 - The worker hands these prompts to `IAgentWork`; only the adapter turns them into text.
 - The worker writes no files and no events: every step of a job is a command it sends as the app (ADR-009).
 
+A homework photo (`photo-reading`, [ADR-036](adr/036-homework-photos-hold-no-solutions.md)):
+
+1. `UploadHomework` makes a material entry and a job of kind `photo-reading` with the child's words (`homework.ask`).
+2. The job reads the photo with the skill `material`, section «Homework photo»; `RecordHomeworkReading` stores the transcription in `homework.reading`.
+3. `HomeworkRead` tells Ibis. The tool `get_photo_reading` gives the transcription; `get_overview` lists the open photos in `homeworkPhotos`.
+4. Approval means «make similar exercises»: `HomeworkApproved` makes `MakeExercisesFromHomework` queue an `exercises` job, which waits for its own approval. A rejection takes the transcription from Ibis.
+
+- A homework is open for 14 days from its upload (`HOMEWORK_OPEN_DAYS`). While it is open, `repeatsHomework` compares every task, variant, lesson block and new exercise with it, by numbers or, with fewer than two numbers, by words (`application/methods/homeworkNow.ts`).
+- A homework is never a source (`approvedSources`).
+
 The steps of a job:
 
 | Command | What it does |
@@ -422,6 +432,7 @@ The steps of a job:
 | `RecordWorksheetCheck` | Judges a returned sheet. When Claude's reading cannot be used (another sheet, nothing readable) it throws and saves nothing. |
 | `RecordSheetDiagnosis` | Stores the first wrong step of each wrong maths task in the sheet and its session and raises `WorksheetDiagnosed`. Once per sheet. |
 | `FailWorksheetCheck` | Sent by the job worker (`JobWorker`) when `RecordWorksheetCheck` threw. |
+| `RecordHomeworkReading` | Stores the transcription of a homework photo (`cleanHomework`: a whitelist of fields, no solution, no private line), leaves `result` empty and raises `HomeworkRead`, so Ibis can help before the approval ([ADR-036](adr/036-homework-photos-hold-no-solutions.md)). |
 | `RecordSourceFinds` | Cleans the answer of a source search (`cleanFinds`), turns each find into a waiting `source` job with a `web` material entry in the search's place, and ends the search with `SourcesFound`. The worker then offers each find to `ApproveJob` (adults mode only). |
 | `RecordJobProgress` | Stores a progress change of the running run. Quiet: no event for Ibis. |
 | `CancelJob` | Sent by the kid or the parents for a running material or exercises job. Aborts Claude, then fails the job with «Abgebrochen.». A sheet check cannot be cancelled: the returned sheet has no way back from it (`jobActions`). |
@@ -656,6 +667,8 @@ Every rule of the ADRs, of this document and of `AGENTS.md` has one kind of chec
 | The agent changes only when a quota is used up, each agent gets an order at most once, and a recap holds no solution of an open task | [ADR-035](adr/035-the-roster-chooses-the-agent.md) | Other test | `domain/agents/chooseAgent.test.ts`, `infrastructure/agents/roster/AgentRoster.test.ts`, `infrastructure/agents/roster/RosterSession.test.ts`, `application/conversation/IbisHost.test.ts` |
 | Skill scripts run only through `run_skill_script`, as a `.py` file directly in `scripts/`, in `sandbox-exec` without network, writing only in the scratch folder | [ADR-029](adr/029-skill-scripts-run-in-the-apps-sandbox.md) | Other test | `infrastructure/skills/scriptPath.test.ts`, `infrastructure/skills/SandboxSkillScripts.test.ts`, `application/skills/queries/RunSkillScript.test.ts` |
 | Only the source-search job has web tools, never with file tools, a shell, an MCP tool or the child's folder; its prompt holds no child data | [ADR-021](adr/021-web-sources-only-in-their-own-job.md) | Other test | `infrastructure/agents/claude/claudeArgs.test.ts` (`commonArgs`), `infrastructure/jobs/AgentWork.test.ts`, `application/sources/queries/GetSourceSearchPrompt.test.ts` |
+| A homework photo is stored without solutions and private lines; Ibis gets only the transcription | [ADR-036](adr/036-homework-photos-hold-no-solutions.md) | Other test | `domain/material/cleanHomework.test.ts`, `application/material/queries/GetPhotoReading.test.ts`, `test/homework.test.ts` |
+| No task, variant, round, worksheet, lesson or new exercise repeats an open homework (14 days from the upload) | [ADR-036](adr/036-homework-photos-hold-no-solutions.md) | Other test, Review (new paths to a task) | `domain/material/homework.test.ts`, the tests next to `ShowTask`, `ShowVariant`, `nextRound`, `CreateWorksheet`, `RecordLessonDraft`, `RecordJobResult`, `REVIEW.md` |
 | A lesson holds only app blocks from approved sources of its topic, every block with its source; maths blocks need a fitting check | [ADR-024](adr/024-lessons-are-blocks-written-by-a-job.md) | Other test | `domain/lessons/cleanLesson.test.ts`, `application/lessons/queries/GetLessonPrompt.test.ts` |
 | A lesson question unlocks the next part only after a right answer, checked in the main process | [ADR-024](adr/024-lessons-are-blocks-written-by-a-job.md) | Other test | `domain/lessons/LessonBook.test.ts`, `application/lessons/queries/GetLesson.test.ts` |
 | A lesson waits for the parents unless their setting or the adults' mode takes it over | [ADR-024](adr/024-lessons-are-blocks-written-by-a-job.md) | Other test | `application/jobs/autoApproval.test.ts`, `application/lessons/commands/RecordLessonDraft.test.ts` |

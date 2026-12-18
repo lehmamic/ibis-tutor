@@ -108,6 +108,7 @@ const api = {
   cancelAvatar: ask('claude:avatarCancel'),
   makeExercises: ask('exercises:make'),
   uploadMaterial: ask('material:upload'),
+  uploadHomework: ask('material:homework'),
   inbox: ask('inbox:list'),
   decide: ask('inbox:decide'),
   addMaterialText: ask('material:text'),

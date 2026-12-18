@@ -12,6 +12,7 @@ import { ibis, useAdults, useKid } from '../store.tsx';
 import { BatchFiles } from './BatchFiles.tsx';
 import { Combobox, type ComboChoice } from './Combobox.tsx';
 import { FindDetails } from './FindDetails.tsx';
+import { HomeworkReading } from './HomeworkReading.tsx';
 import {
   BookOpen,
   Bot,
@@ -26,6 +27,7 @@ import {
   Link,
   ListChecks,
   LoaderCircle,
+  NotebookPen,
   Search,
   TriangleAlert,
   WandSparkles,
@@ -66,6 +68,7 @@ const KIND_ICON: Record<JobKind, LucideIcon> = {
   representation: WandSparkles,
   lesson: BookOpen,
   reference: Library,
+  'photo-reading': NotebookPen,
 };
 
 const MARK_ICON: Record<StatusMark, LucideIcon> = {
@@ -130,6 +133,7 @@ export function InboxCard({
               {topicLabel ? ' › ' + topicLabel : ''}
               {job.topics?.length ? ' · ' + job.topics.join(', ') : ''}
             </span>
+            {job.kind === 'photo-reading' && <span>Hausaufgabe: Ibis hilft, löst sie aber nicht</span>}
             <span>{new Date(job.created).toLocaleString('de-CH')}</span>
             {foldable && !open && summary && <span>{summary}</span>}
           </Meta>
@@ -216,6 +220,7 @@ function CardBody({
           onError={actions.onError}
         />
       )}
+      {job.homework && <HomeworkReading homework={job.homework} />}
       {job.result && <p>{job.result.summary}</p>}
       {job.result && (
         <Muted $small>
@@ -251,8 +256,13 @@ function CardBody({
       {job.status === 'running' && !job.progress && (
         <Steps>
           <li data-state="done">Hochgeladen</li>
-          <li data-state="running">Ibis liest und macht Übungen{(job.attempts || 0) > 1 ? ' (neu gestartet)' : ''}</li>
-          <li>{adults ? 'Bereit zum Üben' : 'Wartet auf Freigabe'}</li>
+          <li data-state="running">
+            {job.kind === 'photo-reading' ? 'Ibis liest die Hausaufgabe' : 'Ibis liest und macht Übungen'}
+            {(job.attempts || 0) > 1 ? ' (neu gestartet)' : ''}
+          </li>
+          <li>
+            {job.kind === 'photo-reading' ? 'Ibis hilft dir' : adults ? 'Bereit zum Üben' : 'Wartet auf Freigabe'}
+          </li>
         </Steps>
       )}
       {job.result && (
@@ -300,7 +310,7 @@ function CardFooter({ job, actions }: { job: InboxJob; actions: InboxCardActions
     ),
     a.decide === 'approve' && (
       <Button key="approve" $small onClick={() => approve(job)}>
-        Freigeben
+        {job.kind === 'photo-reading' ? 'Ähnliche Übungen machen' : 'Freigeben'}
       </Button>
     ),
     a.decide && (
@@ -351,13 +361,15 @@ function CardFooter({ job, actions }: { job: InboxJob; actions: InboxCardActions
 function Doubts({ job }: { job: InboxJob }) {
   const unsure = job.status === 'waiting' ? job.result!.tasks.filter((t) => t.reading === 'unsure').length : 0;
   const refused = job.result!.refused ?? 0;
-  if (!unsure && !refused) return null;
+  const repeated = job.result!.repeated ?? 0;
+  if (!unsure && !refused && !repeated) return null;
   return (
     <Muted $small>
       <Icon of={TriangleAlert} size={14} />{' '}
       {[
         unsure && `${unsure} ${unsure === 1 ? 'Übung' : 'Übungen'} unsicher gelesen`,
         refused && `${refused} ${refused === 1 ? 'Übung' : 'Übungen'} ohne gültige Prüfung weggelassen`,
+        repeated && `${repeated} ${repeated === 1 ? 'Übung' : 'Übungen'} wie in der Hausaufgabe weggelassen`,
       ]
         .filter(Boolean)
         .join(' · ')}

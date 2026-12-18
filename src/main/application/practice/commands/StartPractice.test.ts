@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { TODAY } from '../../../../../test/fakes/goals.ts';
+import { homeworkJob } from '../../../../../test/fakes/homework.ts';
 import { practiceWithPlan } from '../../../../../test/fakes/practice.ts';
 import { FinishPracticeCommand } from './FinishPractice.ts';
 import { NextTaskCommand } from './NextTask.ts';
@@ -157,6 +158,18 @@ test('a step of today sets the time of the practice, and too little material mak
   assert.equal((await w.send(StartPracticeCommand, { kidId: KID, subjectId: 'fr', mode: 'mixed' }))?.total, 15);
   manyTasks(w, 5);
   assert.equal((await w.send(StartPracticeCommand, { kidId: KID, subjectId: 'fr', mode: 'mixed' }))?.total, 5);
+});
+
+test('a step whose tasks all belong to the open homework is not chosen, another topic is practised', async () => {
+  const w = practiceWithPlan();
+  w.goals.of(KID).plan[0].date = TODAY;
+  w.record.content.tasks = w.record.content.tasks.map((t) =>
+    t.topicId === 'tp-a' ? { ...t, question: ['3 + 4 = ?'] } : t,
+  );
+  w.jobs.files.set('job-hw', homeworkJob(['3 + 4 =']));
+  const v = await w.send(StartPracticeCommand, { kidId: KID, subjectId: 'fr', mode: 'mixed' });
+  assert.equal(v?.total, 2);
+  assert.match(w.question(v), /^b/);
 });
 
 test('a flashcard practice takes a word a minute', async () => {

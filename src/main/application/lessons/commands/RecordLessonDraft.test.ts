@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { homeworkJob } from '../../../../../test/fakes/homework.ts';
 import { KID, lessonAnswer, lessonWorld } from '../../../../../test/fakes/lessons.ts';
 import { NO_QUESTION } from '../../../domain/lessons/cleanLesson.ts';
 import { ApproveJobCommand } from '../../jobs/commands/ApproveJob.ts';
@@ -81,4 +82,13 @@ test('a rejected lesson never becomes ready', async () => {
   await w.mediator.send(DecideJobCommand, { kidId: KID, jobId, approve: false });
   assert.equal(w.job(jobId).status, 'rejected');
   assert.deepEqual(w.lessons.of(KID), []);
+});
+
+test('an example or a question of the open homework is dropped from a lesson', async () => {
+  const w = lessonWorld();
+  const { blocks } = lessonAnswer() as { blocks: { type: string; question?: unknown[] }[] };
+  const asked = blocks.find((b) => b.type === 'question')!;
+  w.jobs.files.set('job-hw', homeworkJob(['3.4 + 2.75 =']));
+  const jobId = await written(w, lessonAnswer({ blocks: [{ ...asked, question: ['2.75 + 3.4 = ?'] }, ...blocks] }));
+  assert.deepEqual([w.job(jobId).lesson?.draft?.blocks.length, w.job(jobId).lesson?.draft?.dropped], [4, 1]);
 });

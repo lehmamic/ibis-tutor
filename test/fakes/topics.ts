@@ -1,4 +1,5 @@
 import type { Actor } from '../../src/main/application/abstractions/ICurrentActor.ts';
+import type { IDomainEventHandler } from '../../src/main/application/abstractions/IDomainEventHandler.ts';
 import { createMediator, register } from '../../src/main/application/behaviors/createMediator.ts';
 import { standardBehaviors } from '../../src/main/application/behaviors/index.ts';
 import { AddTopicCommand, AddTopicCommandHandler } from '../../src/main/application/topics/commands/AddTopic.ts';
@@ -125,7 +126,7 @@ export function topicDeps(options: Parameters<typeof goalDeps>[0] = {}) {
     clock: world.deps.clock,
     ids: world.deps.ids,
   };
-  const eventHandlers = [
+  const eventHandlers: IDomainEventHandler[] = [
     new ContentFollowsTopicMerge(content.repository, content.jobRepository),
     new GoalsFollowTopicMerge(world.goals),
   ];

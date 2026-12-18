@@ -3,6 +3,8 @@ import type { JobLesson, JobReference, LessonDraft, ReferenceDraft } from '../le
 import type { RepresentationApproved, RepresentationMismatchReported } from '../representations/events.ts';
 import type {
   ExercisesRequested,
+  HomeworkApproved,
+  HomeworkRead,
   JobNews,
   JobQueued,
   MaterialApproved,
@@ -12,9 +14,19 @@ import type {
   SourceRejected,
   SourcesFound,
 } from './events.ts';
+import { isHomework } from './homework.ts';
 import { jobActions } from './jobActions.ts';
 import { closeRun, freshRun, type JobActivity, nextProgress } from './jobProgress.ts';
-import type { JobKind, JobOutcome, JobRun, JobStatus, JobTiming, WebFind } from './types.ts';
+import type {
+  HomeworkReading,
+  JobHomework,
+  JobKind,
+  JobOutcome,
+  JobRun,
+  JobStatus,
+  JobTiming,
+  WebFind,
+} from './types.ts';
 
 export type { JobKind } from './types.ts';
 
@@ -61,6 +73,7 @@ export type JobProps = {
   found?: number;
   lesson?: JobLesson;
   reference?: JobReference;
+  homework?: JobHomework;
 };
 
 type JobResultWithFiles = NonNullable<JobProps['result']> & { files?: unknown[]; mistakes?: unknown[] };
@@ -95,6 +108,7 @@ export class MaterialJob<P extends JobProps = JobProps> extends Entity {
   }
 
   // Why the whole batch again: one upload is one material, and Claude reads its files together for one answer.
+  // Why the homework reading stays: it guards the open homework until homeworkRead replaces it.
   reread(news: JobNews): boolean {
     const p = this.#props;
     if (p.status !== 'waiting' && p.status !== 'failed') return false;
@@ -108,9 +122,14 @@ export class MaterialJob<P extends JobProps = JobProps> extends Entity {
   }
 
   dropFile(file: string): void {
+    const other = (item: unknown) => (item as { file?: string }).file !== file;
+    const reading = this.#props.homework?.reading;
+    if (reading) {
+      reading.tasks = reading.tasks.filter(other);
+      if (reading.files) reading.files = reading.files.filter(other);
+    }
     const result = this.#props.result as JobResultWithFiles | undefined;
     if (!result) return;
-    const other = (item: unknown) => (item as { file?: string }).file !== file;
     result.words = result.words.filter(other);
     result.tasks = result.tasks.filter(other);
     if (result.files) result.files = result.files.filter(other);
@@ -222,6 +241,27 @@ export class MaterialJob<P extends JobProps = JobProps> extends Entity {
       };
       this.raise(event);
     }
+    return true;
+  }
+
+  // Why told before the approval: the kid needs help with today's homework, and the reading holds no solutions.
+  homeworkRead(read: { title?: string; reading: HomeworkReading; place: JobPlace }, now: string): boolean {
+    const p = this.#props;
+    if (p.status !== 'running' || !isHomework(p)) return false;
+    this.#close('read', now);
+    p.status = 'waiting';
+    if (read.title) p.title = read.title;
+    p.homework = { ...p.homework, reading: read.reading };
+    this.#settle(read.place);
+    const event: HomeworkRead = {
+      type: 'HomeworkRead',
+      jobId: p.id,
+      title: p.title,
+      tasks: read.reading.tasks.length,
+      unsure: read.reading.tasks.filter((t) => t.reading === 'unsure').length,
+      ...(p.homework.ask ? { ask: p.homework.ask } : {}),
+    };
+    this.raise(event);
     return true;
   }
 
@@ -358,6 +398,7 @@ export class MaterialJob<P extends JobProps = JobProps> extends Entity {
     const p = this.#props;
     p.status = 'approved';
     if (this.kind === 'source') return this.#sourceApproved(by);
+    if (isHomework(p)) return this.#homeworkApproved(by);
     if (!p.result || this.kind === 'representation') return;
     const event: MaterialApproved = {
       type: 'MaterialApproved',
@@ -366,6 +407,19 @@ export class MaterialJob<P extends JobProps = JobProps> extends Entity {
       ...(p.topicId ? { topicId: p.topicId } : {}),
       tasks: p.result.tasks.length,
       words: p.result.words.length,
+      by,
+    };
+    this.raise(event);
+  }
+
+  #homeworkApproved(by: HomeworkApproved['by']): void {
+    const p = this.#props;
+    const event: HomeworkApproved = {
+      type: 'HomeworkApproved',
+      jobId: p.id,
+      title: p.title,
+      subject: p.subjectId,
+      ...(p.topicId ? { topicId: p.topicId } : {}),
       by,
     };
     this.raise(event);

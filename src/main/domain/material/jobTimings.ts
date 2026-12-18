@@ -23,11 +23,17 @@ const DEFAULT_RANGE: Record<JobKind, { base: DurationRange; perPage: DurationRan
   representation: { base: { lowMs: 2 * MINUTE, highMs: 5 * MINUTE }, perPage: { lowMs: 0, highMs: 0 } },
   lesson: { base: { lowMs: 3 * MINUTE, highMs: 8 * MINUTE }, perPage: { lowMs: 0, highMs: 0 } },
   reference: { base: { lowMs: 2 * MINUTE, highMs: 6 * MINUTE }, perPage: { lowMs: 0, highMs: 0 } },
+  'photo-reading': {
+    base: { lowMs: MINUTE, highMs: 2 * MINUTE },
+    perPage: { lowMs: 30 * SECOND, highMs: 60 * SECOND },
+  },
 };
 
 const SUCCESS = new Set<JobTiming['outcome']>(['read', 'checked']);
 
-const scalesWithPages = (kind: JobKind) => kind === 'material' || kind === 'worksheet-check';
+const PER_PAGE = new Set<JobKind>(['material', 'worksheet-check', 'photo-reading']);
+
+const scalesWithPages = (kind: JobKind) => PER_PAGE.has(kind);
 
 function percentile(sorted: number[], p: number): number {
   const at = (sorted.length - 1) * p;

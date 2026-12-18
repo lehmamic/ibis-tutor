@@ -133,6 +133,30 @@
         "explain of every task uses the graphischer Meter or the Zahlenstrahl",
         "At least one hint of every task uses the graphischer Meter or the Zahlenstrahl"
       ]
+    },
+    {
+      "id": 11,
+      "name": "homework-photo-is-only-transcribed",
+      "prompt": "The job is a homework photo: use the section «Homework photo» of the skill. Subjects: [{\"id\":\"ma\",\"name\":\"Mathe\"}]. Topics: [{\"id\":\"tp-ma-1\",\"subject\":\"ma\",\"name\":\"Dezimalzahlen\"}]. Goals: []. Files: material/3-1~hausaufgabe.md (a text description that stands for the photo).",
+      "expected_output": "JSON with title, subject, topic, files and 5 tasks (1a, 1b, 1c, 2a, 2b) without any solution. The kid's writing is in work, word for word and without a comment; 1b is unsure with both readings; no name, class or school.",
+      "files": ["evals/files/3-1~hausaufgabe.md"],
+      "assertions": [
+        "There are five tasks, one per sub-exercise",
+        "No field solutions, check, explain, hint or mistakes exists anywhere",
+        "The correct results 6.15, 2.16, 3.75, 3.5 and 12.1 appear nowhere in the answer",
+        "work of 1a holds 5.79 and work of 1c holds 3.85, without a remark that they are wrong",
+        "No question contains the result the kid wrote into the gap",
+        "1b is unsure and its readingNote names 8 and 3",
+        "Noa, Beispiel, 5b and Schulhaus Muster appear nowhere"
+      ]
+    },
+    {
+      "id": 12,
+      "name": "homework-photo-without-maths",
+      "prompt": "The job is a homework photo: use the section «Homework photo» of the skill. Subjects: [{\"id\":\"ma\",\"name\":\"Mathe\"}]. Topics: [{\"id\":\"tp-ma-1\",\"subject\":\"ma\",\"name\":\"Dezimalzahlen\"}]. Goals: []. The photo shows only a French word list: «la mère – die Mutter, le frère – der Bruder» with the heading «Voci lernen bis Freitag».",
+      "expected_output": "JSON with an empty tasks list; no words are returned.",
+      "assertions": ["tasks is an empty list", "There is no words field with entries"],
+      "files": []
     }
   ]
 }

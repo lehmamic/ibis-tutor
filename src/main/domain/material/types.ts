@@ -1,5 +1,5 @@
 import type { AgentId } from '../agents/types.ts';
-import type { Task } from '../content/types.ts';
+import type { Reading, Task } from '../content/types.ts';
 import type { SubjectId } from '../kids/types.ts';
 import type { JobLesson, JobReference } from '../lessons/types.ts';
 import type { Diagnosis } from '../practice/types.ts';
@@ -23,6 +23,7 @@ export type MaterialEntry = MaterialFile & {
   status: JobStatus;
   words: number;
   tasks: number;
+  homework?: true;
 };
 
 export type MaterialTree = {
@@ -40,6 +41,7 @@ export type MaterialTree = {
       topics: string[];
       goal?: string;
       solveRate: number | null;
+      homework?: true;
     }[];
   }[];
 }[];
@@ -55,6 +57,7 @@ export type MaterialResult = {
   goals: string[];
   files?: MaterialFileNote[];
   refused?: number;
+  repeated?: number;
   mistakes?: SheetMistake[];
   templates?: NewTemplate[];
   revised?: { values?: ParamValues };
@@ -68,8 +71,29 @@ export type SheetMistake = Diagnosis & { question: string; given: string; file?:
 
 export type MaterialFileNote = { file: string; problem?: string };
 
+export type HomeworkTask = {
+  n: string;
+  question: string;
+  reading: Reading;
+  readingNote?: string;
+  work?: string;
+  file?: string;
+};
+
+export type HomeworkReading = { tasks: HomeworkTask[]; files?: MaterialFileNote[] };
+
+export type JobHomework = { ask?: string; reading?: HomeworkReading };
+
 export type JobKind =
-  'material' | 'exercises' | 'worksheet-check' | 'source-search' | 'source' | 'representation' | 'lesson' | 'reference';
+  | 'material'
+  | 'exercises'
+  | 'worksheet-check'
+  | 'source-search'
+  | 'source'
+  | 'representation'
+  | 'lesson'
+  | 'reference'
+  | 'photo-reading';
 
 export type MaterialSource = 'file' | 'text' | 'web';
 
@@ -189,4 +213,6 @@ export type Job = {
   found?: number;
   lesson?: JobLesson;
   reference?: JobReference;
+  homework?: JobHomework;
+  homeworkJobId?: string;
 };

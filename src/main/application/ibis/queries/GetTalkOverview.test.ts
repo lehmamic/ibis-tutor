@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { homeworkJob } from '../../../../../test/fakes/homework.ts';
 import { ibisWorld, KID } from '../../../../../test/fakes/ibis.ts';
 import { newLesson } from '../../../../../test/fakes/lessons.ts';
 import { GetTalkOverviewQuery } from './GetTalkOverview.ts';
@@ -69,4 +70,13 @@ test('the overview recommends a lesson only for the topics where one is advised'
   const topics = overview.subjects.find((s) => s.id === 'fr')?.topics ?? [];
   assert.deepEqual(topics.find((t) => t.id === 'tp-a')?.lesson, { recommend: 'new', lessonId: 'ls-1' });
   assert.ok(!('lesson' in (topics.find((t) => t.id === 'tp-b') ?? {})));
+});
+
+test('the overview lists the homework photos that are read and open', async () => {
+  const w = ibisWorld();
+  w.jobs.files.set('job-hw', homeworkJob(['3 + 4 =']));
+  w.jobs.files.set('job-no', homeworkJob(['3 + 4 ='], { id: 'job-no', status: 'rejected' }));
+  w.jobs.files.set('job-old', homeworkJob(['3 + 4 ='], { id: 'job-old', created: '2026-10-01T08:00:00.000Z' }));
+  const overview = (await w.tool(GetTalkOverviewQuery, {})) as { homeworkPhotos: object[] };
+  assert.deepEqual(overview.homeworkPhotos, [{ jobId: 'job-hw', title: 'Rechnen', date: '2026-12-07' }]);
 });

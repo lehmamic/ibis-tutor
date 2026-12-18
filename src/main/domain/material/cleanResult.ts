@@ -57,7 +57,7 @@ const PROBLEM_CHARS = 160;
 const MISTAKES = 30;
 const MISTAKE_CHARS = { question: 300, given: 120 } as const;
 
-function knownFile(item: unknown, files: string[]): string | undefined {
+export function knownFile(item: unknown, files: string[]): string | undefined {
   const file = item && typeof item === 'object' ? (item as { file?: unknown }).file : undefined;
   return typeof file === 'string' && files.includes(file) ? file : undefined;
 }
@@ -73,7 +73,7 @@ function withReading(task: NewTask, fromFile: boolean, math: boolean): NewTask {
   return typed;
 }
 
-function cleanFileNotes(notes: unknown[], files: string[]): MaterialFileNote[] {
+export function cleanFileNotes(notes: unknown[], files: string[]): MaterialFileNote[] {
   const seen = new Set<string>();
   const clean: MaterialFileNote[] = [];
   for (const note of notes) {

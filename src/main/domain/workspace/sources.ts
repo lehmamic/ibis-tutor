@@ -1,3 +1,4 @@
+import { isHomework } from '../material/homework.ts';
 import type { Job, MaterialFile, WebFind } from '../material/types.ts';
 import { canonical } from '../topics/Topic.ts';
 import type { TopicProps } from '../topics/types.ts';
@@ -11,6 +12,7 @@ type SourceJob = Pick<Job, 'id' | 'kind' | 'status' | 'subjectId' | 'topicId' | 
 
 export type ComputedGap = { subject: string; topicId: string; topic: string };
 
+// Why no homework: lessons, sheets and scopes are built from sources, and homework must not be explained away there.
 export function approvedSources(
   files: readonly MaterialFile[],
   jobs: readonly SourceJob[],
@@ -18,7 +20,7 @@ export function approvedSources(
 ): Source[] {
   return files.flatMap((file) => {
     const job = jobs.find((j) => j.id === file.jobId);
-    if (job?.status !== 'approved' || !job.subjectId) return [];
+    if (job?.status !== 'approved' || !job.subjectId || isHomework(job)) return [];
     const topicId = canonical(topics, job.topicId)?.id;
     return [
       {

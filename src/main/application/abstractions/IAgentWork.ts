@@ -51,6 +51,7 @@ export type ExercisesPrompt = {
   unclear?: { question?: string; text: string }[];
   words: [string, string][];
   earlierTasks: QuestionPart[][];
+  homework?: string[];
   sources: { title: string; summary: string }[];
 };
 

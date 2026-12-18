@@ -4,7 +4,7 @@ import { KidError } from '../../domain/KidError.ts';
 import type { JobNews } from '../../domain/material/events.ts';
 import { MaterialEntry } from '../../domain/material/MaterialEntry.ts';
 import { MaterialJob } from '../../domain/material/MaterialJob.ts';
-import type { Job, MaterialFile } from '../../domain/material/types.ts';
+import type { Job, JobHomework, MaterialFile } from '../../domain/material/types.ts';
 import type { SubjectList } from '../../domain/subjects/SubjectList.ts';
 import type { TopicBook } from '../../domain/topics/TopicBook.ts';
 import type { MaterialDeps } from './MaterialDeps.ts';
@@ -45,6 +45,7 @@ export async function queueMaterial(
   source: MaterialSource,
   news: JobNews,
   context?: MaterialContext,
+  homework?: JobHomework,
 ): Promise<Job> {
   const given = chosenPlace(await deps.subjects.load(kidId), await deps.topics.load(kidId), context);
   const created = deps.clock.now();
@@ -66,10 +67,11 @@ export async function queueMaterial(
     kidId,
     {
       id,
-      kind: 'material',
+      kind: homework ? 'photo-reading' : 'material',
       materialId: file.id,
       file: '',
       ...(text ? { text } : {}),
+      ...(homework ? { homework } : {}),
       subjectId: '',
       subject: '',
       ...given,
