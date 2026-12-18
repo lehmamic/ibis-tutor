@@ -12,6 +12,7 @@ export type RoundAsk = {
   known?: ReadonlySet<string>;
   ratedKnown?: ReadonlySet<string>;
   blocked?: ReadonlySet<string>;
+  unfit?: ReadonlySet<string>;
   finalPass?: boolean;
 };
 
@@ -28,7 +29,7 @@ export const topicPhases = (groups: readonly TopicItems[], states: ItemStates, t
 
 export function buildRound(groups: readonly TopicItems[], states: ItemStates, ask: RoundAsk): RoundEntry[] {
   if (ask.finalPass) return finalPassRound(groups, states, ask);
-  const known = ask.known ?? new Set<string>();
+  const known = new Set([...(ask.known ?? []), ...(ask.unfit ?? [])]);
   const later = new Set<string>();
   const turns = topicPhases(groups, states, ask.today).map(({ group, phase, summary }) => {
     const { method, items, topic } = group;

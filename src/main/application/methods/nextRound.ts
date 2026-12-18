@@ -29,6 +29,7 @@ export type RoundSource = {
   states: ItemStates;
   today: string;
   known?: ReadonlySet<string>;
+  unfit?: ReadonlySet<string>;
   ratings?: Readonly<Record<string, SelfRating>>;
   blocks?: ReadonlyMap<string, { active: readonly StumblingBlock[] }>;
 };
@@ -68,6 +69,7 @@ export function nextRound(source: RoundSource, request: RoundRequest): Round {
     recent: request.recent,
     focused: new Set(tasks.filter((t) => fitsFocus(t.topic, request.step?.focus ?? [])).map((t) => t.id)),
     known: source.known,
+    unfit: source.unfit,
     ratedKnown: new Set(Object.keys(ratings).filter((id) => ratings[id].level === 'known')),
     blocked: blockedItems(source.blocks),
     finalPass: request.step?.kind === 'finalPass',

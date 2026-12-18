@@ -1586,3 +1586,19 @@ test('v24: worksheets stay as they are; the version only keeps an older app away
   await MIGRATIONS[23].run({ home, legacyHome: null, log: quiet });
   assert.equal(await fs.readFile(sheetFile, 'utf8'), before, 'a second run changes nothing');
 });
+
+test('v25: notes and sheets stay as they are; the version only keeps an older app away from sheet feedback', async () => {
+  const home = await tempDir('v25');
+  const notesFile = path.join(home, 'kids/kim/notes.json');
+  await write(path.join(home, 'version.json'), { format: 24, app: '1.0.0-alpha.11', migrations: [] });
+  await write(notesFile, [{ id: 'n-1', text: 'Lernt am Morgen.', by: 'parents', created: 'd', updated: 'd' }]);
+  const before = await fs.readFile(notesFile, 'utf8');
+
+  const report = await migrate({ home, appVersion: '1.0.0-alpha.12', migrations: MIGRATIONS.slice(0, 25), log: quiet });
+  assert.equal(report.failed, undefined);
+  assert.deepEqual([report.from, report.to], [24, 25]);
+  assert.ok(report.backup, 'a backup is made first');
+  assert.equal(await fs.readFile(notesFile, 'utf8'), before);
+  await MIGRATIONS[24].run({ home, legacyHome: null, log: quiet });
+  assert.equal(await fs.readFile(notesFile, 'utf8'), before, 'a second run changes nothing');
+});

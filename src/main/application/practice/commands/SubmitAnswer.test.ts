@@ -3,6 +3,7 @@ import { test } from 'node:test';
 
 import { TODAY } from '../../../../../test/fakes/goals.ts';
 import { practiceWithPlan } from '../../../../../test/fakes/practice.ts';
+import { feedbackNote, STEP_WAY } from '../../../../../test/fakes/sheetFeedback.ts';
 import { Practice } from '../../../domain/practice/Practice.ts';
 import type { PracticeTask } from '../../../domain/practice/types.ts';
 import { FinishPracticeCommand } from './FinishPractice.ts';
@@ -87,4 +88,13 @@ test('with Ibis: an answer goes only to the practice it was given in', async () 
   assert.deepEqual(w.record.content.states, {
     a1: { box: 1, streak: 1, last: TODAY, counted: TODAY, session: p.sessionId },
   });
+});
+
+test('the way from school shows once the task is over, not before', async () => {
+  const w = practiceWithPlan();
+  const v = await w.send(StartPracticeCommand, { kidId: KID, subjectId: 'fr', mode: 'mixed', topicId: 'tp-a' });
+  w.workspace.notes.files.set(KID, [feedbackNote({}, { taskId: w.question(v) })]);
+  const answer = async () => (await w.send(SubmitAnswerCommand, { kidId: KID, text: 'nein' })).answer!.view.task;
+  assert.equal((await answer())?.schoolWay, undefined);
+  assert.equal((await answer())?.schoolWay, STEP_WAY);
 });

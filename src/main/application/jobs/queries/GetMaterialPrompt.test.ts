@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { jobMediator } from '../../../../../test/fakes/practice.ts';
+import { feedbackNote, STEP_WAY } from '../../../../../test/fakes/sheetFeedback.ts';
 import { topic } from '../../../../../test/fakes/topics.ts';
 import { KidError } from '../../../domain/KidError.ts';
 import { FILE_GONE, GetMaterialPromptQuery } from './GetMaterialPrompt.ts';
@@ -44,4 +45,11 @@ test('typed material needs no file, material without one fails with a message fo
     ask(jobMediator({ status: 'running', file: '' })),
     (e) => e instanceof KidError && e.message === FILE_GONE,
   );
+});
+
+test('each subject carries the ways from school', async () => {
+  const w = jobMediator({ status: 'running', file: 'material/scan.pdf' });
+  w.workspace.notes.files.set(KID, [feedbackNote({ topicId: 'tp-a' })]);
+  const [fr] = (await ask(w)).context.subjects;
+  assert.deepEqual(fr.schoolWays, [{ topicId: 'tp-a', topic: 'tp-a', way: STEP_WAY }]);
 });

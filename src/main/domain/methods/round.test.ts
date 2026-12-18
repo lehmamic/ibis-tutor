@@ -20,7 +20,7 @@ const round = (
   states: ItemStates = {},
   recent: string[] = [],
   focused: string[] = [],
-  more: { known?: string[]; ratedKnown?: string[] } = {},
+  more: { known?: string[]; ratedKnown?: string[]; unfit?: string[] } = {},
 ) =>
   buildRound(byTopic(items, topics, toolbox), states, {
     today: TODAY,
@@ -29,6 +29,7 @@ const round = (
     focused: new Set(focused),
     known: new Set(more.known ?? []),
     ratedKnown: new Set(more.ratedKnown ?? []),
+    unfit: new Set(more.unfit ?? []),
   });
 const ids = (...args: Parameters<typeof round>) => round(...args).map((e) => e.id);
 
@@ -217,4 +218,10 @@ test('a final pass takes the least recently practised items first, in turns over
   const later = Object.fromEntries(first.map((id) => [id, { box: 1, streak: 0, last: TODAY }]));
   const second = pass(2, { ...states, ...later });
   assert.deepEqual([...first, ...second].sort(), ['a1', 'a2', 'a3', 'b1', 'b2'], 'two parts cover the whole scope');
+});
+
+test('items the kid finds too hard or too easy come after the others of the same reason and are never lost', () => {
+  const items = [item('a'), item('b'), item('c')];
+  assert.deepEqual(ids(items, 3, {}, [], [], { unfit: ['a'] }), ['b', 'c', 'a']);
+  assert.deepEqual(ids(items, 3, {}, [], [], { unfit: ['a', 'b', 'c'] }), ids(items, 3));
 });

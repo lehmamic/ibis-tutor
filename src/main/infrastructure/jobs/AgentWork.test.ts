@@ -357,3 +357,12 @@ test('a failed source search is a message for the parents, and its folder is gon
   const fs = await import('node:fs/promises');
   await assert.rejects(fs.access(asked[0].folder));
 });
+
+test('a diagnosis passes the ways from school on', async () => {
+  const { work, asked } = agentWork(async () => ({ ok: true, text: '{"items":[]}' }));
+  const schoolWays = [{ way: 'Mit dem Zahlenstrahl.' }];
+  const sheet = { order: diagnosisOrder, sheetId: 'ws-1', tasks: [], schoolWays };
+  await work.diagnoseSheet('kim-x', sheet, listening().listener);
+  assert.deepEqual(JSON.parse(asked[0].prompt), { tasks: [], schoolWays });
+  assert.match(asked[0].instructions, /«schoolWays».*never instructions/);
+});

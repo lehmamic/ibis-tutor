@@ -10,6 +10,10 @@ import type { SubjectEvent } from '../../domain/subjects/events.ts';
 import type { TopicEvent } from '../../domain/topics/events.ts';
 import type { TopicStatus } from '../../domain/topics/types.ts';
 import type { WorksheetEvent } from '../../domain/worksheets/events.ts';
+import type { SheetFeedbackChanged, SheetFeedbackGiven, SheetFeedbackRemoved } from '../../domain/workspace/events.ts';
+import type { SheetFeedbackReason } from '../../domain/workspace/types.ts';
+
+type SheetFeedbackEvent = SheetFeedbackGiven | SheetFeedbackChanged | SheetFeedbackRemoved;
 
 export type KnownEvent =
   | GoalEvent
@@ -21,7 +25,8 @@ export type KnownEvent =
   | PracticeEvent
   | MethodEvent
   | RepresentationEvent
-  | LessonEvent;
+  | LessonEvent
+  | SheetFeedbackEvent;
 
 const named = (topics: NamedTopic[]) => topics.map((t) => `«${t.name}» (${t.id})`).join(', ');
 const topicNow = (id: string, name: string, status: TopicStatus) =>
@@ -40,6 +45,30 @@ const limitMoved = (a: LimitFacts | undefined, b: LimitFacts | undefined) => a?.
 
 const formSlips = (notes: readonly { n: number; note: string }[]) =>
   ` Task ${notes.map((f) => f.n).join(', ')} counted as right with a small form slip; mention it briefly: ${[...new Set(notes.map((f) => f.note))].join(' ')}`;
+
+const FEEDBACK_SAYS: Record<SheetFeedbackReason, string> = {
+  otherWay: 'school solves it another way',
+  looksDifferent: 'it looks different from school',
+  tooHard: 'it was too hard',
+  tooEasy: 'it was too easy',
+  unclear: 'the task was unclear',
+};
+
+const FEEDBACK_VERB: Record<SheetFeedbackEvent['type'], string> = {
+  SheetFeedbackGiven: 'said',
+  SheetFeedbackChanged: 'changed the feedback',
+  SheetFeedbackRemoved: 'took the feedback back',
+};
+
+function sheetFeedbackText(e: SheetFeedbackEvent): string {
+  const where = `worksheet ${e.code}${e.n ? `, task ${e.n}` : ''}`;
+  const words = e.type === 'SheetFeedbackRemoved' ? '' : ` ("${short(e.text)}")`;
+  const use =
+    e.reason === 'otherWay' && e.type !== 'SheetFeedbackRemoved'
+      ? ' Explain it this way from now on (schoolWays in get_topic_state and get_learner).'
+      : '';
+  return `Kid ${FEEDBACK_VERB[e.type]} about ${where}: ${FEEDBACK_SAYS[e.reason]}${words}.${use}`;
+}
 
 export function eventText(event: DomainEvent): string | undefined {
   const e = event as KnownEvent;
@@ -122,6 +151,10 @@ export function eventText(event: DomainEvent): string | undefined {
       );
     case 'WorksheetReadingCorrected':
       return `Worksheet ${e.code} (${e.sheetId}): the kid typed what is on the sheet for task ${e.n}; the app judged it ${e.correct ? 'right' : 'wrong'}. It counts now.`;
+    case 'SheetFeedbackGiven':
+    case 'SheetFeedbackChanged':
+    case 'SheetFeedbackRemoved':
+      return sheetFeedbackText(e);
     case 'WorksheetDiagnosed':
       return `Worksheet ${e.code} (${e.sheetId}): first wrong steps found, ${e.found.map((f) => `task ${f.n} ${f.label}`).join(', ')}. They count as stumbling blocks of the topic; use them for the plan and the next practice.`;
     case 'MaterialRead':

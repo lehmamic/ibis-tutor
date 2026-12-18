@@ -3,6 +3,7 @@ import type { Practice } from '../../domain/practice/Practice.ts';
 import { isNarrowed, scopeItems } from '../../domain/topics/scope.ts';
 import { canonical } from '../../domain/topics/Topic.ts';
 import type { ItemKind, ScopeItem } from '../../domain/topics/types.ts';
+import { schoolWays } from '../../domain/workspace/schoolWays.ts';
 import { learningSummary } from '../methods/learningSummary.ts';
 import { loadTopicBlocks, subjectBlocks } from '../methods/topicBlocks.ts';
 import { scopeText } from '../topics/scopeText.ts';
@@ -14,7 +15,7 @@ const SOON_DAYS = 28;
 const MISTAKES_SHOWN = 4;
 
 export async function learner(deps: IbisDeps, kidId: string, practice: Practice): Promise<object> {
-  const [book, goalBook, profile, subjects, content, sessions, briefs] = await Promise.all([
+  const [book, goalBook, profile, subjects, content, sessions, briefs, notes] = await Promise.all([
     deps.topics.read(kidId),
     deps.goals.read(kidId),
     deps.profiles.read(kidId),
@@ -22,6 +23,7 @@ export async function learner(deps: IbisDeps, kidId: string, practice: Practice)
     deps.record.read(kidId),
     deps.record.recentSessions(kidId, LAST_SESSIONS),
     missionBriefs(deps.workspace, kidId),
+    deps.notes.read(kidId),
   ]);
   const topics = book.list();
   const blocks = await loadTopicBlocks(deps, kidId, { topics, content, subjects: subjects.list() });
@@ -42,6 +44,7 @@ export async function learner(deps: IbisDeps, kidId: string, practice: Practice)
         id: s.id,
         name: s.name,
         stumblingBlocks: subjectBlocks(blocks, topics, s.id),
+        schoolWays: schoolWays(notes.list(), topics, { subjectId: s.id }),
         ...briefs[s.id],
         tasks: own.tasks.length,
         words: own.words.length,

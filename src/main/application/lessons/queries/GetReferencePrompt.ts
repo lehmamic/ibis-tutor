@@ -6,12 +6,19 @@ import type { ReferenceBlock } from '../../../domain/lessons/types.ts';
 import type { IAgentWording } from '../../abstractions/IAgentWording.ts';
 import type { ReferencePrompt } from '../../abstractions/IAgentWork.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
-import { answerInSkillFormat, KID_READS_GERMAN, LEARNER, NO_PRIVATE_DETAILS } from '../../content/orderRules.ts';
+import {
+  answerInSkillFormat,
+  KID_READS_GERMAN,
+  LEARNER,
+  NO_PRIVATE_DETAILS,
+  SCHOOL_WAY_RULE,
+} from '../../content/orderRules.ts';
 import { JOB_ID } from '../../jobs/jobSchemas.ts';
 import { kidId } from '../../schemas.ts';
 import type { LessonDeps } from '../LessonDeps.ts';
 import { lessonPlace } from '../lessonPlace.ts';
 import { promptSources } from '../promptSources.ts';
+import { schoolWaysFor } from '../schoolWaysFor.ts';
 import { NO_LESSON_JOB } from './GetLessonPrompt.ts';
 
 export const referenceOrder = (w: IAgentWording): string =>
@@ -21,6 +28,8 @@ export const referenceOrder = (w: IAgentWording): string =>
   'Keep the blocks of the current version and add the main points of the new lessons; rewrite only what is wrong or repeated. ' +
   'Build the sheet only from the blocks of the skill (no questions) and only from these sources; every block names its source. It must fit one A4 page. ' +
   `In maths give every example its «check» and use the method of the source (follow «${w.skill('solve-math-rigorously')}», mode primary-school). ` +
+  SCHOOL_WAY_RULE +
+  '«schoolWayPhotos» show this way in the notebook of the kid (read them with Read). ' +
   `${KID_READS_GERMAN} ${answerInSkillFormat(w)} ` +
   NO_PRIVATE_DETAILS;
 
@@ -42,12 +51,13 @@ export class GetReferencePromptQueryHandler implements RequestHandler<Input, Ref
     const job = await this.deps.jobs.read(kidId, jobId);
     if (job?.kind !== 'reference' || !job.reference) throw new KidError(NO_LESSON_JOB);
     const place = await lessonPlace(this.deps, kidId, job.topicId);
-    const [sources, glossary, lessons, sheets, profile] = await Promise.all([
+    const [sources, glossary, lessons, sheets, profile, ways] = await Promise.all([
       promptSources(this.deps, kidId, place),
       this.deps.glossary.read(kidId),
       this.deps.lessons.read(kidId),
       this.deps.references.read(kidId),
       this.deps.profiles.read(kidId),
+      schoolWaysFor(this.deps, kidId, place),
     ]);
     const { request, lessonIds } = job.reference;
     const sheet = sheets.ofTopic(place.onTopic);
@@ -61,6 +71,7 @@ export class GetReferencePromptQueryHandler implements RequestHandler<Input, Ref
       math: place.math,
       reason: request.reason,
       ...(request.focus ? { focus: request.focus } : {}),
+      ...ways,
       objectives: place.topic.objectives ?? [],
       age,
       ...(grade ? { grade } : {}),

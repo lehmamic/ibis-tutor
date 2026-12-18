@@ -12,6 +12,7 @@ import type { ILessonRepository } from '../abstractions/ILessonRepository.ts';
 import type { ILogger } from '../abstractions/ILogger.ts';
 import type { IMaterialRepository } from '../abstractions/IMaterialRepository.ts';
 import type { IMissionRepository } from '../abstractions/IMissionRepository.ts';
+import type { INoteRepository } from '../abstractions/INoteRepository.ts';
 import type { IProfileRepository } from '../abstractions/IProfileRepository.ts';
 import type { IReferenceRepository } from '../abstractions/IReferenceRepository.ts';
 import type { IRunningPractices } from '../abstractions/IRunningPractices.ts';
@@ -33,6 +34,7 @@ export type LessonDeps = {
   subjects: Pick<ISubjectRepository, 'read' | 'current'>;
   materials: Pick<IMaterialRepository, 'list'>;
   sources: Pick<ISourceNotesRepository, 'read'>;
+  notes: Pick<INoteRepository, 'read'>;
   glossary: Pick<IGlossaryRepository, 'read'>;
   missions: Pick<IMissionRepository, 'read'>;
   goals: Pick<IGoalRepository, 'read'>;

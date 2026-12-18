@@ -51,11 +51,30 @@ export type SourceNotesFile = {
   rejected?: string[];
 };
 
+export type SheetFeedbackReason = 'otherWay' | 'looksDifferent' | 'tooHard' | 'tooEasy' | 'unclear';
+
+export const SCHOOL_WAY_INTRO = 'So macht ihr es in der Schule:';
+
+export type NoteFeedback = {
+  reason: SheetFeedbackReason;
+  sheetId: string;
+  code: string;
+  n?: number;
+  taskId?: string;
+  question?: string;
+  level?: number;
+  photo?: string;
+};
+
+export type WorkspaceNote = Note & { reason?: string };
+
 export type Note = {
   id: string;
   subject?: string;
+  topicId?: string;
   text: string;
-  by: Author;
+  by: Author | 'kid';
+  feedback?: NoteFeedback;
   created: string;
   updated: string;
 };
@@ -112,7 +131,7 @@ export type SubjectWorkspace = {
   contacts: Contact[];
   records: LearningRecord[];
   glossary: GlossaryTerm[];
-  notes: Note[];
+  notes: WorkspaceNote[];
 };
 
 export type SubjectPageView = Pick<SubjectWorkspace, 'mission' | 'missionPostponed' | 'gaps' | 'finds'> & {

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { KID, lessonWorld } from '../../../../../test/fakes/lessons.ts';
+import { feedbackNote, STEP_QUESTION, STEP_WAY } from '../../../../../test/fakes/sheetFeedback.ts';
 import { RequestLessonCommand } from '../commands/RequestLesson.ts';
 import { GetLessonPromptQuery, NO_LESSON_JOB } from './GetLessonPrompt.ts';
 
@@ -35,4 +36,22 @@ test('another job kind gets no lesson prompt', async () => {
   await assert.rejects(w.mediator.send(GetLessonPromptQuery, { kidId: KID, jobId: 'job-9' }), {
     message: NO_LESSON_JOB,
   });
+});
+
+test('the prompt carries the way from school and its photos', async () => {
+  const w = lessonWorld();
+  w.workspace.notes.files.set(KID, [feedbackNote({ topicId: 'tp-a' }, { question: STEP_QUESTION, photo: 'heft.jpg' })]);
+  const { jobId } = await w.mediator.send(RequestLessonCommand, {
+    kidId: KID,
+    token: 't',
+    topicId: 'tp-a',
+    objective: 'Ich kann die Schrittgrösse bestimmen.',
+    reason: 'Stolperstein',
+  });
+  const prompt = await w.mediator.send(GetLessonPromptQuery, { kidId: KID, jobId: jobId! });
+  assert.deepEqual(
+    prompt.schoolWays?.map((s) => [s.way, s.question]),
+    [[STEP_WAY, STEP_QUESTION]],
+  );
+  assert.deepEqual(prompt.schoolWayPhotos, ['heft.jpg']);
 });

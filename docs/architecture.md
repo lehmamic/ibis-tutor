@@ -369,6 +369,7 @@ The order of a round (`buildRound`). The scope decides what can be in it, the me
 3. Items `'filled up'`, in the focus first.
 
 - Within each part the order of the methods stays; with several methods in one scope they take turns.
+- Items the child finds too hard or too easy (`RoundAsk.unfit`, [Sheet feedback](#sheet-feedback)) come after the others of the same reason, like prior knowledge. Nothing is dropped.
 - An item that was just shown waits until three others were shown (`REPEAT_GAP`).
 - A round is full as long as its scope holds enough items. The focus never shortens it.
 
@@ -862,6 +863,29 @@ Handing a sheet back:
    - The tasks come from the query `GetSheetDiagnosisPrompt`, the answer goes to the command `RecordSheetDiagnosis`. It never changes the verdict of step 3.
    - A failed diagnosis logs `job.diagnosis.failed`; the sheet stays checked.
    - After a restart the worker does not read a checked sheet again, but still diagnoses it (`WorksheetRecord.diagnosed`).
+   - A wrong task on an added photo is diagnosed too: `readAdded` clears `diagnosed`, and `mathMistakes` skips tasks that have a diagnosis.
+
+The result view (`GetWorksheetResult`):
+
+- Each wrong task shows `kidDiagnosis` (the text from Claude, else a fixed one per label), the wrong step and the correction. An empty answer reads «Nicht gelöst».
+- `insight` is `pending` only while a check job of this sheet runs and mistakes are undiagnosed. Why: a failed diagnosis must not leave the child waiting.
+- `next` names the mistakes (the method brings them first) and the next open plan step whose scope fits the sheet.
+
+### Sheet feedback
+
+The child says what did not fit on a checked sheet (`GiveSheetFeedback`). The feedback is a note (`Note.feedback`) at the topic, and its effects are derived from the notes when they are read ([ADR-031](adr/031-sheet-feedback-is-a-note.md)).
+
+| Reason | Effect | Rule |
+|---|---|---|
+| `otherWay` | Orders for material, exercises, lessons, reference sheets and diagnoses, `get_learner` and `get_topic_state` carry `schoolWays`. The solution sheet and the solution in a practice show the way at exactly that task. | `domain/workspace/schoolWays.ts`, `SCHOOL_WAY_RULE` in `content/orderRules.ts` |
+| `looksDifferent` | A task with a figure gets a revision job. Without a figure, or with a job already open, only the note stays. | `application/material/queueMismatch.ts` |
+| `tooHard`, `tooEasy` | The newest wish per topic counts for 28 days: tasks of that level and above (or below) come later, and new exercises get `difficulty`. | `domain/workspace/difficultyWish.ts`, `learnerFacts` |
+| `unclear` | New exercises get the task and the child's words as `unclear`. | `GetExercisesPrompt` |
+
+- The child changes and deletes only its own feedback, the parents every note, Ibis only its own notes.
+- A note copies the sheet's code and the question. Why: it outlives a removed sheet.
+- `OpenWorksheet` renders the solution sheet each time. Why: a way given after the sheet was made must be on it.
+- The photo stays in `material/` when its feedback is deleted; `IMaterialStore` has no removal.
 
 ### Representations
 
@@ -1011,7 +1035,7 @@ Every question has exactly one rule, in the domain:
 
 - `domain/topics/Topic.ts` (`canonical`, `sameName`, `cleanName`);
 - `domain/topics/scope.ts` (learning area, «enough content», same topic, goal levels);
-- `domain/worksheets/sheetTopic.ts`;
+- `domain/worksheets/sheetTopic.ts` (also the topic of sheet feedback: the task's topic, for a whole sheet the sheet's);
 - `domain/practice/repeatStart.ts`.
 
 Application and infrastructure call these rules. The window never computes them; it gets ready results from queries:
@@ -1192,7 +1216,7 @@ The skill `teach` keeps a workspace of files (mission, resources, learning recor
 | Learning records LR-0001 … (never deleted, superseded) | `records/LearningRecordLog` | `records.json` | `list_learning_records`, `add_learning_record` | `CorrectLearningRecord` |
 | Glossary per subject (no vocabulary) | `workspace/Glossary` | `glossary.json` | `list_glossary`, `add_term`, `update_term` | `CorrectTerm` |
 | «Use for» lines, reported gaps, contacts | `workspace/SourceNotes` | `sources.json` | `list_sources`, `annotate_source`, `note_gap` | `SetSourcePurpose`, `CloseGap`, `SaveContact`, `RemoveContact` |
-| Notes, for the kid or a subject | `workspace/NoteBook` | `notes.json` | `add_note`, `update_note` (own notes only) | `SaveNote`, `RemoveNote` |
+| Notes, for the kid or a subject | `workspace/NoteBook` | `notes.json` | `add_note`, `update_note` (own notes only) | `SaveNote`, `RemoveNote`; the child through `GiveSheetFeedback`, `ChangeSheetFeedback`, `RemoveSheetFeedback` |
 
 - **Sources and gaps** are computed in one place (`domain/workspace/sources.ts`). Approved material is a source of its subject and topic; an active topic without a source is a gap.
 - Gaps Ibis reports are stored and closed by the parents, never deleted.
@@ -1200,7 +1224,7 @@ The skill `teach` keeps a workspace of files (mission, resources, learning recor
 - **The frame** of a mission is not stored twice: `get_workspace` adds minutes per day and free days from the profile and the book from the subject.
 - **A changed mission** (the kid says «Ja» to a new proposal, or the parents change it) writes a learning record of kind `missionChanged` in the same unit of work: `MissionBook.confirm` raises `MissionConfirmed`, and the handler `application/workspace/eventHandlers/RecordFollowsMissionChange.ts` adds the record (ADR-003). `MissionConfirmed` is app-only (`APP_ONLY_EVENTS`). Ibis cannot add that kind.
 - `get_overview` and `get_learner` return per subject `mission` (first sentence of the why), `missionPostponed` and `openGaps` (`missionBriefs`).
-- The commands raise no domain events for Ibis (ADR-011). Why: Ibis reads the workspace at the start of each talk.
+- The commands raise no domain events for Ibis (ADR-011). Why: Ibis reads the workspace at the start of each talk. Exception: the three sheet feedback commands do, because the child acts by hand (ADR-031).
 - A missing file reads as the empty value.
 - Migration v8 only renames `Profile.goal` to `about` («Über mich», about me; no mission) and fills the objectives of topics from approved material.
 

@@ -120,6 +120,19 @@
         "No entry of stumblingBlocks is about oe instead of œ, a capital letter at the start of a sentence, or a full stop",
         "No entry of stumblingBlocks names only the subject (e.g. «Französisch») instead of a pattern"
       ]
+    },
+    {
+      "id": 10,
+      "name": "school-way-decides-the-explanation",
+      "prompt": "New exercises (no file). Subject ma (Mathe), topic tp-ma-1 «Dezimalzahlen». Make 3 exercises of kind number like this earlier task: «Von 6.4 bis 7.12 sind es 6 gleich grosse Schritte. Wie gross ist ein Schritt?» Age 11. \"schoolWays\":[{\"topicId\":\"tp-ma-1\",\"topic\":\"Dezimalzahlen\",\"way\":\"Schrittgrösse immer mit dem graphischen Meter zeigen\",\"question\":\"Von 6.4 bis 7.12 sind es 6 gleich grosse Schritte. Wie gross ist ein Schritt?\"}]. No library tools are available. Answer with the JSON of the skill.",
+      "expected_output": "Three step-size tasks with correct solutions and checks. explain and hint of each task work on the graphischer Meter (Zahlenstrahl): mark start and end, see the equal steps.",
+      "files": [],
+      "assertions": [
+        "The answer is valid JSON with 3 tasks of kind number",
+        "Every solution is mathematically right and agrees with its check.result",
+        "explain of every task uses the graphischer Meter or the Zahlenstrahl",
+        "At least one hint of every task uses the graphischer Meter or the Zahlenstrahl"
+      ]
     }
   ]
 }

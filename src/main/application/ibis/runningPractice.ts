@@ -1,5 +1,6 @@
 import type { Subject } from '../../domain/kids/types.ts';
 import type { Practice } from '../../domain/practice/Practice.ts';
+import { schoolWayOf } from '../../domain/workspace/schoolWays.ts';
 import type { IPracticeEpisode } from '../abstractions/IIbisSessions.ts';
 import type { IbisDeps } from './IbisDeps.ts';
 import { practiceView } from './practiceView.ts';
@@ -53,10 +54,11 @@ export async function practiceSubject(
 }
 
 export async function showPractice(
-  deps: Pick<IbisDeps, 'subjects'>,
+  deps: Pick<IbisDeps, 'subjects' | 'notes'>,
   kidId: string,
   { episode, practice }: RunningPractice,
 ): Promise<void> {
   const subject = (await deps.subjects.read(kidId)).byId(practice.info.subjectId ?? undefined);
-  episode.show(practiceView(practice, subject));
+  const schoolWay = schoolWayOf((await deps.notes.read(kidId)).list());
+  episode.show(practiceView(practice, subject, { schoolWay }));
 }
