@@ -157,6 +157,7 @@
   --step-pad: var(--space-3) var(--space-4) var(--space-3) calc(var(--space-4) + var(--step-accent));
   --step-radius: var(--radius-lg);
   --step-accent: 4px;
+  --step-text-min: 14rem;
   --step-bullet: 6px;
   --step-done-opacity: 0.72;
   --step-tick-border: 2px;
