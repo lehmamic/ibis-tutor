@@ -787,7 +787,6 @@ export const INFRASTRUCTURE_TEXTS: Record<string, string> = {
   'infrastructure/electron/ElectronShell.ts': 'the button label of the native folder dialog',
   'infrastructure/worksheets/worksheetHtml.ts':
     'print labels of the worksheet the view does not choose (Name, Datum, Code, Lösungsblatt)',
-  'infrastructure/setup/tools.ts': 'follow-up CA 26: the setup steps and their messages move to the application',
   'infrastructure/setup/toolsEngine.ts': 'follow-up CA 26: the text of the setup terminal window',
   'infrastructure/updates/updates.ts': 'follow-up CA 26: the update messages move to the application',
 };
@@ -846,7 +845,8 @@ const AGENT_ADAPTERS = 'infrastructure/agents/';
 
 // Why: only an agent adapter starts an agent, so a second agent needs no change outside its adapter (ADR-027).
 export const AGENT_PROCESS_EXCEPTIONS: Record<string, string> = {
-  'infrastructure/setup/toolsEngine.ts': 'follow-up AG 6: the setup installs Claude Code and logs it in',
+  'infrastructure/setup/toolsEngine.ts':
+    'runs the installers, logins and Python of the setup; what to run comes from IAgentSetup (ADR-031)',
   'infrastructure/system/shellPath.ts': 'reads the PATH of the login shell; starts no agent',
   'infrastructure/skills/SandboxSkillScripts.ts': 'starts a skill script in sandbox-exec; starts no agent (ADR-029)',
 };

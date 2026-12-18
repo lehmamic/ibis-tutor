@@ -4,10 +4,12 @@ import { failed } from '../../../shared/contracts/api.ts';
 import { DEFAULT_OWN_AVATAR_NAME, OWN_AVATAR_NAME_LENGTH } from '../../../shared/contracts/kids.ts';
 import { AVATAR_GALLERY } from '../../../shared/views/avatars.ts';
 import type { NewOwnAvatar, OwnAvatar } from '../../../shared/views/kids.ts';
-import { AVATAR_EXPECTED_SECONDS, type ClaudeFailure } from '../../../shared/views/setup.ts';
+import { type AgentFailure, AVATAR_EXPECTED_SECONDS } from '../../../shared/views/setup.ts';
+import { agentFailureText } from '../lib/agentFailureText.ts';
+import { activeAgentOf } from '../lib/agentState.ts';
 import { drawAvatar as buildAvatar, shrinkPhoto } from '../lib/avatarDrawer.ts';
-import { CLAUDE_FAILURE_TEXT } from '../lib/claudeFailureText.ts';
 import { svgUrl } from '../lib/svgUrl.ts';
+import { useTools } from '../lib/useTools.ts';
 import { ibis } from '../store.tsx';
 import {
   ConfirmRemove,
@@ -58,7 +60,9 @@ export function AvatarPicker({ value, saved, onChange, onBusyChange, own, onKeep
   const [drawing, setDrawing] = useState(false);
   const [drawn, setDrawn] = useState<string | null>(null);
   const [fallback, setFallback] = useState<string[] | null>(null);
-  const [failure, setFailure] = useState<ClaudeFailure | null>(null);
+  const [tools] = useTools();
+  const [failure, setFailure] = useState<AgentFailure | null>(null);
+  const failureText = agentFailureText(failure ?? 'failed', activeAgentOf(tools)?.program ?? 'Ibis');
   const [keepNotice, setKeepNotice] = useState<string | null>(null);
   const [removing, setRemoving] = useState<OwnAvatar | null>(null);
   const [keptBuilder, setKeptBuilder] = useState<string | null>(null);
@@ -85,7 +89,7 @@ export function AvatarPicker({ value, saved, onChange, onBusyChange, own, onKeep
     else await keep({ picture: url, name: wishName(wish), source: 'builder' });
   }
 
-  function offerFallback(reason: ClaudeFailure) {
+  function offerFallback(reason: AgentFailure) {
     setFailure(reason);
     setFallback([0, 1].map((v) => buildAvatar(wish, v).url));
   }
@@ -244,8 +248,8 @@ export function AvatarPicker({ value, saved, onChange, onBusyChange, own, onKeep
               <Notice $tone="warm" role="alert">
                 <Icon of={TriangleAlert} size={18} />
                 <Stack $gap="var(--space-1)">
-                  <strong>Ibis konnte gerade nicht zeichnen. {CLAUDE_FAILURE_TEXT[failure ?? 'failed'].what}</strong>
-                  <span>{CLAUDE_FAILURE_TEXT[failure ?? 'failed'].kid}</span>
+                  <strong>Ibis konnte gerade nicht zeichnen. {failureText.what}</strong>
+                  <span>{failureText.kid}</span>
                 </Stack>
               </Notice>
               <Muted $small>Oder nimm eins von diesen zwei Bildern aus dem Baukasten:</Muted>

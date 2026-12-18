@@ -48,7 +48,7 @@ function startup(options: Options = {}) {
     removeLeftoverTemp: step('removeLeftoverTemp', 0),
     toJournal: step('toJournal', 0),
     setPathReady: () => order.push('setPathReady'),
-    checkClaude: step('checkClaude', undefined),
+    checkAgents: step('checkAgents', undefined),
     startUpdates: () => order.push('startUpdates'),
   };
   const deps: StartupDeps = {
@@ -162,10 +162,10 @@ test('the Claude check and the job resume wait for the PATH', async () => {
   const { run, order } = startup({ pathReady: path.promise });
   await run();
   await settle();
-  assert.ok(!order.includes('checkClaude'));
+  assert.ok(!order.includes('checkAgents'));
   assert.ok(!order.includes('resumeJobs'));
   path.resolve();
   await settle();
-  assert.ok(order.includes('checkClaude'));
+  assert.ok(order.includes('checkAgents'));
   assert.ok(order.includes('resumeJobs'));
 });

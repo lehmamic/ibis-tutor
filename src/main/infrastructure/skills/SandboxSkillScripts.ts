@@ -10,7 +10,7 @@ import type {
   SkillScriptResult,
 } from '../../application/abstractions/ISkillScripts.ts';
 import { kidFolder } from '../persistence/storage.ts';
-import type { MathPython } from '../setup/tools.ts';
+import type { MathPython } from '../setup/PythonSetup.ts';
 import { CappedOutput } from './CappedOutput.ts';
 import { profileArgs } from './sandboxProfile.ts';
 import { realPath, scratchFolder } from './scratch.ts';

@@ -4,10 +4,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { failed } from '../../shared/contracts/api.ts';
 import { type Profile } from '../../shared/views/kids.ts';
 import { type SettingsView } from '../../shared/views/settings.ts';
-import { CLAUDE_ABOUT, ClaudeSetup, PYTHON_STILL_INSTALLING, WITHOUT_CLAUDE } from './components/ClaudeSetup.tsx';
+import { Center } from './components/Center.styled.tsx';
 import { FeedbackHost } from './components/FeedbackHost.tsx';
 import { IbisPanel } from './components/IbisPanel.tsx';
 import { JobEndNotice } from './components/JobEndNotice.tsx';
+import { SetupScreen } from './components/SetupScreen.tsx';
 import { Sidebar } from './components/Sidebar.tsx';
 import { StartupLoading } from './components/StartupLoading.tsx';
 import { Button, Muted, Row, Sheet, Stack } from './components/ui.styled.tsx';
@@ -17,14 +18,13 @@ import { ParentsLogin } from './dialogs/ParentsLogin.tsx';
 import { ProfileDialog } from './dialogs/ProfileDialog.tsx';
 import { Welcome } from './dialogs/Welcome.tsx';
 import { type NoticeTarget, type NoticeView } from './lib/jobEndNotice.ts';
+import { setupDecision } from './lib/setupScreen.ts';
 import { openSheetResult } from './lib/sheetResultRequest.ts';
 import { markStartupOnce } from './lib/startupMarks.ts';
-import { pythonInstalling } from './lib/toolsJob.ts';
-import { claudeNotReady, pythonNotReady, useTools } from './lib/useTools.ts';
+import { useTools } from './lib/useTools.ts';
 import { Glossary } from './pages/Glossary.tsx';
 import { Lesson } from './pages/Lesson.tsx';
 import { Material } from './pages/Material.tsx';
-import { SettingsCard } from './pages/parents/parents.styled.tsx';
 import { ParentsProfile } from './pages/parents/ParentsProfile.tsx';
 import { SettingsTab } from './pages/parents/SettingsTab.tsx';
 import { Plan } from './pages/Plan.tsx';
@@ -86,13 +86,12 @@ export function App() {
       return true;
     }
   });
-  // Why: after the first start the app does not wait for the Claude check; a problem shows in Ibis' panel instead.
-  const [setup, setSetup] = useState<'unknown' | 'show' | 'done'>(firstStart ? 'unknown' : 'done');
+  const [setup, setSetup] = useState<'unknown' | 'show' | 'done'>('unknown');
+  const modeKnown = settings !== null;
+  const fresh = modeKnown && settings.mode === null;
   useEffect(() => {
-    if (!tools || setup !== 'unknown') return;
-    if (tools.claude.state === 'checking' || (firstStart && tools.python.state === 'checking')) return;
-    setSetup(claudeNotReady(tools) || (firstStart && pythonNotReady(tools)) ? 'show' : 'done');
-  }, [tools, firstStart, setup]);
+    if (modeKnown && setup === 'unknown') setSetup(setupDecision(tools, { fresh, firstStart }));
+  }, [tools, modeKnown, fresh, firstStart, setup]);
   useEffect(() => {
     if (setup === 'done' && tools && tools.python.state !== 'checking')
       try {
@@ -104,9 +103,12 @@ export function App() {
   // Why: never an empty window without an answer; a running check may take 15 s per program, but not forever
   const answered = !!tools;
   useEffect(() => {
-    const t = setTimeout(() => setSetup((s) => (s === 'unknown' ? 'done' : s)), answered ? 30_000 : 3000);
+    const t = setTimeout(
+      () => setSetup((s) => (s === 'unknown' ? (fresh && answered ? 'show' : 'done') : s)),
+      answered ? 30_000 : 3000,
+    );
     return () => clearTimeout(t);
-  }, [answered]);
+  }, [answered, fresh]);
 
   const loadKids = useCallback(async () => {
     const list = await ibis.listKids();
@@ -206,8 +208,7 @@ export function App() {
   if (setup === 'show')
     return withFeedback(
       <SetupScreen
-        ready={!claudeNotReady(tools)}
-        installing={pythonInstalling(tools)}
+        choose={fresh}
         onDone={() => {
           setSetup('done');
           void ibis.parentLogout();
@@ -267,41 +268,6 @@ export function App() {
   );
 }
 
-function SetupScreen({ ready, installing, onDone }: { ready: boolean; installing: boolean; onDone: () => void }) {
-  return (
-    <Center $wide>
-      <Stack>
-        <h1>Ibis einrichten</h1>
-        <Muted>
-          {CLAUDE_ABOUT} {WITHOUT_CLAUDE} Python ist optional: Damit prüft Ibis seine Mathe mit einem Rechenprogramm
-          nach.
-        </Muted>
-        <SettingsCard>
-          <ClaudeSetup />
-        </SettingsCard>
-        <Row>
-          {ready ? (
-            <Button onClick={onDone} disabled={installing}>
-              Weiter
-            </Button>
-          ) : (
-            <Button $variant="ghost" onClick={onDone} disabled={installing}>
-              Später
-            </Button>
-          )}
-          {installing ? (
-            <Muted $small role="status">
-              {PYTHON_STILL_INSTALLING}
-            </Muted>
-          ) : (
-            !ready && <Muted $small>In den Einstellungen unter «Werkzeuge» geht es auch später.</Muted>
-          )}
-        </Row>
-      </Stack>
-    </Center>
-  );
-}
-
 function LoadFailed({ error, onRetry }: { error: string; onRetry: () => void }) {
   return (
     <Center>
@@ -317,12 +283,6 @@ function LoadFailed({ error, onRetry }: { error: string; onRetry: () => void }) 
     </Center>
   );
 }
-const Center = styled.div<{ $wide?: boolean }>`
-  max-width: ${({ $wide }) => ($wide ? 'var(--settings-max)' : 'var(--dialog-narrow)')};
-  margin: var(--space-7) auto;
-  padding: 0 var(--space-4);
-`;
-
 type ShellProps = {
   kids: Profile[];
   onSwitchKid: (id: string) => void;

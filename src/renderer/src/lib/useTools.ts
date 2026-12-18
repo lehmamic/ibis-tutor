@@ -24,9 +24,3 @@ export function useTools(): [ToolsView | null, (view: ToolsView) => void] {
   }, []);
   return [view, setView];
 }
-
-export const claudeNotReady = (view: ToolsView | null) =>
-  view?.claude.state === 'missing' || view?.claude.state === 'loggedOut';
-
-export const pythonNotReady = (view: ToolsView | null) =>
-  view?.python.state === 'missing' || view?.python.state === 'noPackages';

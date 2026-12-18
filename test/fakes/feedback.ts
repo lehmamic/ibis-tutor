@@ -131,7 +131,8 @@ export function feedbackWorld() {
   const news: NewsArea[] = [];
   let id = 0;
   let tools: ToolsView | null = {
-    claude: { state: 'ready', version: '2.1.0' },
+    agents: [{ id: 'claude', program: 'Claude Code', state: 'ready', version: '2.1.0' }],
+    active: 'claude',
   } as ToolsView;
   let log = '2026-12-10T08:00:00.000Z WARN [startup] slow';
   let now = '2026-12-10T08:00:00.000Z';
@@ -144,7 +145,7 @@ export function feedbackWorld() {
     app: { version: () => '1.0.0-alpha.5' },
     setup: {
       view: () => {
-        if (!tools) throw new Error('Claude Code setup is not plugged in');
+        if (!tools) throw new Error('The setup is not plugged in');
         return tools;
       },
     },

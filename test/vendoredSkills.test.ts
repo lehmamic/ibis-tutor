@@ -83,6 +83,7 @@ test('modes, playbooks and scripts are found in every way our skills and prompts
     'requirements.txt',
     'run.sh',
   ]);
+  assert.deepEqual(scriptsNamed('curl https://agent.example/cli/install.sh | bash'), []);
 });
 
 test('every mode, playbook, script and other file of the maths skill is named by us or left out, and what we name exists', async () => {

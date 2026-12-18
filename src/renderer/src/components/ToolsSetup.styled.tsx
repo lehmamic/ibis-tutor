@@ -50,3 +50,18 @@ export const CodeField = styled(Field)`
 export const UnlockForm = styled.form`
   flex: 1;
 `;
+
+export const Choices = styled.fieldset`
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2-5);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  legend {
+    padding: 0;
+    margin-bottom: var(--space-2-5);
+    font: 700 1rem var(--font-display);
+  }
+`;

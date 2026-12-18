@@ -4,7 +4,6 @@ import path from 'node:path';
 import { daysBetween } from '../../shared/contracts/dates.ts';
 import type { IAgent } from '../application/abstractions/IAgent.ts';
 import type { IAppLifecycle } from '../application/abstractions/IAppLifecycle.ts';
-import type { IClaudeSetup } from '../application/abstractions/IClaudeSetup.ts';
 import type { Actor } from '../application/abstractions/ICurrentActor.ts';
 import type { IFeedbackDesk } from '../application/abstractions/IFeedback.ts';
 import type { IFigureImages } from '../application/abstractions/IFigureImages.ts';
@@ -14,6 +13,7 @@ import type { ILogFiles } from '../application/abstractions/ILogFiles.ts';
 import type { ILogger, LogArea } from '../application/abstractions/ILogger.ts';
 import type { ILogViewer } from '../application/abstractions/ILogViewer.ts';
 import type { IPictureScaler } from '../application/abstractions/IPictureScaler.ts';
+import type { ISetup } from '../application/abstractions/ISetup.ts';
 import type { IUpdates } from '../application/abstractions/IUpdater.ts';
 import type { IWebPageOpener } from '../application/abstractions/IWebPageOpener.ts';
 import type { IWindow } from '../application/abstractions/IWindow.ts';
@@ -226,9 +226,14 @@ import {
 import { GetAgentsQuery, GetAgentsQueryHandler } from '../application/settings/queries/GetAgents.ts';
 import { GetSettingsQuery, GetSettingsQueryHandler } from '../application/settings/queries/GetSettings.ts';
 import type { SettingsDeps } from '../application/settings/SettingsDeps.ts';
+import {
+  CheckAgentUsageCommand,
+  CheckAgentUsageCommandHandler,
+} from '../application/setup/commands/CheckAgentUsage.ts';
 import { CheckSetupCommand, CheckSetupCommandHandler } from '../application/setup/commands/CheckSetup.ts';
+import { ChooseAgentCommand, ChooseAgentCommandHandler } from '../application/setup/commands/ChooseAgent.ts';
 import { RunSetupStepCommand, RunSetupStepCommandHandler } from '../application/setup/commands/RunSetupStep.ts';
-import { TestClaudeCommand, TestClaudeCommandHandler } from '../application/setup/commands/TestClaude.ts';
+import { TestAgentCommand, TestAgentCommandHandler } from '../application/setup/commands/TestAgent.ts';
 import { GetSetupQuery, GetSetupQueryHandler } from '../application/setup/queries/GetSetup.ts';
 import { RunSkillScriptQuery, RunSkillScriptQueryHandler } from '../application/skills/queries/RunSkillScript.ts';
 import type { SourceDeps } from '../application/sources/SourceDeps.ts';
@@ -320,11 +325,15 @@ import { ListWorksheetsQuery, ListWorksheetsQueryHandler } from '../application/
 import type { WorksheetDeps } from '../application/worksheets/WorksheetDeps.ts';
 import { RecordFollowsMissionChange } from '../application/workspace/eventHandlers/RecordFollowsMissionChange.ts';
 import type { WorkspaceDeps } from '../application/workspace/WorkspaceDeps.ts';
+import { activeAgent } from '../domain/agents/activeAgent.ts';
+import type { AgentId } from '../domain/agents/types.ts';
 import { FlashcardBox } from '../domain/methods/FlashcardBox.ts';
 import { MethodToolbox } from '../domain/methods/MethodToolbox.ts';
 import { AsyncActorContext } from '../infrastructure/actor/AsyncActorContext.ts';
+import { antigravityAgentSetup } from '../infrastructure/agents/antigravity/AntigravityAgentSetup.ts';
 import { ClaudeAgent } from '../infrastructure/agents/claude/ClaudeAgent.ts';
 import { claudeAgentSetup } from '../infrastructure/agents/claude/ClaudeAgentSetup.ts';
+import { type Programs, programs as computer } from '../infrastructure/agents/programs.ts';
 import { installSkillStore, requirementFiles, skillScriptsRoot } from '../infrastructure/agents/skillStore.ts';
 import { accessContext } from '../infrastructure/auth/AccessContext.ts';
 import { parentsPassword } from '../infrastructure/auth/FileParentsPassword.ts';
@@ -371,8 +380,8 @@ import { PracticeRecord } from '../infrastructure/practice/PracticeRecord.ts';
 import { JsonRepresentationLibrary } from '../infrastructure/representations/JsonRepresentationLibrary.ts';
 import { jsonSettings } from '../infrastructure/settings/JsonSettings.ts';
 import { loadSettings, theme } from '../infrastructure/settings/settings.ts';
-import { testClaude } from '../infrastructure/setup/claudeTest.ts';
-import { createTools, type Tools, type ToolsEngine } from '../infrastructure/setup/tools.ts';
+import type { ToolsEngine } from '../infrastructure/setup/setupEngine.ts';
+import { createTools, type Tools } from '../infrastructure/setup/tools.ts';
 import { SandboxSkillScripts } from '../infrastructure/skills/SandboxSkillScripts.ts';
 import { episodeKeys } from '../infrastructure/system/episodeKeys.ts';
 import { setPathReady } from '../infrastructure/system/shellPath.ts';
@@ -484,40 +493,71 @@ const skillScripts = new SandboxSkillScripts({
   skillsRoot: skillScriptsRoot,
 });
 
-let currentAgent: IAgent = new ClaudeAgent({ skillScripts: () => skillScripts.available() });
-// Why a forwarding agent: the jobs and the conversations are made once, and plugInAgent can still swap the agent.
+const agentAdapters: Partial<Record<AgentId, IAgent>> = {
+  claude: new ClaudeAgent({ skillScripts: () => skillScripts.available() }),
+};
+const runnableAgents = (Object.keys(agentAdapters) as AgentId[]).filter((id) => agentAdapters[id]);
+let pluggedAgent: IAgent | null = null;
+
+// Why without the setup too: a job of a test or a script may run before the setup is plugged in.
+const activeId = (): AgentId =>
+  tools?.activeAgent() ?? activeAgent(jsonSettings.agents(), () => 'checking', runnableAgents);
+
+function currentAgent(): IAgent {
+  const adapter = pluggedAgent ?? agentAdapters[activeId()];
+  if (!adapter) throw new Error('No agent adapter is registered');
+  return adapter;
+}
+
+// Why a forwarding agent: the jobs and the conversations are made once, and the active agent can still change.
 const agent: IAgent = {
   get capabilities() {
-    return currentAgent.capabilities;
+    return currentAgent().capabilities;
   },
   wording: {
-    skill: (name) => currentAgent.wording.skill(name),
+    skill: (name) => currentAgent().wording.skill(name),
     get jsonOnly() {
-      return currentAgent.wording.jsonOnly;
+      return currentAgent().wording.jsonOnly;
     },
   },
-  ask: (task) => currentAgent.ask(task),
-  converse: (job) => currentAgent.converse(job),
+  ask: (task) => currentAgent().ask(task),
+  converse: (job) => currentAgent().converse(job),
 };
 
 const setupNow = (): Tools => {
-  if (!tools) throw new Error('Claude Code setup is not plugged in');
+  if (!tools) throw new Error('The setup is not plugged in');
   return tools;
 };
-const setup: IClaudeSetup = {
+const setup: ISetup = {
   view: () => setupNow().view(),
   check: () => setupNow().check(),
-  install: () => setupNow().install(),
-  login: () => setupNow().login(),
+  agentsChanged: () => setupNow().agentsChanged(),
+  install: (id) => setupNow().install(id),
+  update: (id) => setupNow().update(id),
+  login: (id, withCode) => setupNow().login(id, withCode),
   sendCode: (code) => setupNow().sendCode(code),
   openLoginPage: () => setupNow().openLoginPage(),
   cancel: () => setupNow().cancel(),
-  installPython: () => setupNow().installPython(),
-  xcode: () => setupNow().xcode(),
-  openPythonDownload: () => setupNow().openPythonDownload(),
-  terminal: (kind) => setupNow().terminal(kind),
-  test: () => testClaude(agent),
+  terminal: (id, kind) => setupNow().terminal(id, kind),
+  testCall: (id) => setupNow().testCall(id),
+  usage: (id) => setupNow().usage(id),
+  python: {
+    install: () => setupNow().python.install(),
+    xcode: () => setupNow().python.xcode(),
+    openDownload: () => setupNow().python.openDownload(),
+  },
 };
+
+// Why forwarding: the setups are made once, and tests plug in a computer without any agent.
+let pluggedPrograms: Programs = computer;
+const setupPrograms: Programs = {
+  get platform() {
+    return pluggedPrograms.platform;
+  },
+  run: (cmd, args, timeoutMs, env) => pluggedPrograms.run(cmd, args, timeoutMs, env),
+  which: (name) => pluggedPrograms.which(name),
+};
+const agentSetups = [claudeAgentSetup(process.env, setupPrograms), antigravityAgentSetup({ programs: setupPrograms })];
 const updates: IUpdates = { current: () => updater };
 
 export const ibisTools = toolsFor(mediatorFor('ibis'));
@@ -539,7 +579,7 @@ const ibis = new IbisSessions(
     push: (kidId, view) => screen.send('ibis', kidId, view),
     openPage: (kidId, page, focus, target) => screen.send('ibis-page', kidId, page, focus, target),
     recheckAgent: () => {
-      tools?.check().catch(warnFailure('setup', 'claude.recheck.failed'));
+      tools?.check().catch(warnFailure('setup', 'agents.recheck.failed'));
     },
   },
   conversationPorts,
@@ -714,7 +754,8 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
     access,
     updates,
     setup,
-    agents: [claudeAgentSetup()],
+    agents: agentSetups,
+    runnableAgents,
     logger: appLogger,
   };
   const materialDeps: MaterialDeps = {
@@ -986,7 +1027,9 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(ListFeedbackDraftsQuery, new ListFeedbackDraftsQueryHandler(feedbackDeps)),
       register(GetFeedbackDraftQuery, new GetFeedbackDraftQueryHandler(feedbackDeps)),
       register(CheckSetupCommand, new CheckSetupCommandHandler(settingsDeps)),
-      register(TestClaudeCommand, new TestClaudeCommandHandler(settingsDeps)),
+      register(TestAgentCommand, new TestAgentCommandHandler(settingsDeps)),
+      register(CheckAgentUsageCommand, new CheckAgentUsageCommandHandler(settingsDeps)),
+      register(ChooseAgentCommand, new ChooseAgentCommandHandler(settingsDeps)),
       register(GetSetupQuery, new GetSetupQueryHandler(settingsDeps)),
       register(AddSubjectCommand, new AddSubjectCommandHandler(subjectDeps)),
       register(AddMaterialTextCommand, new AddMaterialTextCommandHandler(materialDeps)),
@@ -1105,7 +1148,7 @@ export type Plugs = {
 let startUpdates = (): void => {};
 
 export function plugInAgent(next: IAgent): void {
-  currentAgent = next;
+  pluggedAgent = next;
 }
 
 export function plugInImages(images: IFigureImages): void {
@@ -1120,16 +1163,23 @@ export function plugIn(plugs: Plugs): void {
     appLogger.use(plugs.log.logger);
     logPlug = plugs.log;
   }
-  const t = createTools(plugs.toolsEngine, (view) => screen.send('tools', view), {
-    venv: PYTHON_VENV,
-    requirements: requirementFiles,
+  pluggedPrograms = plugs.toolsEngine;
+  const t = createTools({
+    engine: plugs.toolsEngine,
+    push: (view) => screen.send('tools', view),
+    python: { venv: PYTHON_VENV, requirements: requirementFiles },
+    setups: agentSetups,
+    adapters: agentAdapters,
+    order: () => jsonSettings.agents(),
   });
   tools = t;
-  let claudeWasReady = false;
-  t.onChange((view) => {
-    const ready = view.claude.state === 'ready';
-    if (ready && !claudeWasReady) ibis.agentReady();
-    if (view.claude.state !== 'checking') claudeWasReady = ready;
+  let readyAgent: string | null = null;
+  t.onChange(({ agents, active }) => {
+    const state = agents.find((a) => a.id === active)?.state;
+    if (state === 'checking') return;
+    const ready = state === 'ready' ? active : null;
+    if (ready && ready !== readyAgent) ibis.agentReady();
+    readyAgent = ready;
   });
   startUpdates = () => {
     const { engine, available } = plugs.updateEngine();
@@ -1178,7 +1228,7 @@ const startup = new Startup({
     removeLeftoverTemp,
     toJournal: (kidId) => toJournal(conversationPorts, kidId),
     setPathReady,
-    checkClaude: async () => tools?.check(),
+    checkAgents: async () => tools?.check(),
     startUpdates: () => startUpdates(),
   },
 });

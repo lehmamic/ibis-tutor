@@ -1,33 +1,19 @@
-import { execFile, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
 import { shell } from 'electron';
 
+import { programs } from '../agents/programs.ts';
 import { openHttpsLink } from '../electron/externalLinks.ts';
-import { findOnPath } from './findOnPath.ts';
-import type { Running, RunResult, ToolsEngine } from './tools.ts';
+import type { Running, ToolsEngine } from './setupEngine.ts';
 
 export function toolsEngine(): ToolsEngine {
   return {
-    platform: process.platform,
+    ...programs,
 
-    run(cmd, args, timeoutMs) {
-      return new Promise<RunResult>((resolve) => {
-        execFile(cmd, args, { timeout: timeoutMs, env: process.env, encoding: 'utf8' }, (error, out, err) => {
-          const missing = (error as NodeJS.ErrnoException | null)?.code === 'ENOENT';
-          const code = !error
-            ? 0
-            : typeof (error as { code?: unknown }).code === 'number'
-              ? (error as { code: number }).code
-              : null;
-          resolve({ code, out: String(out ?? ''), err: String(err ?? ''), missing });
-        });
-      });
-    },
-
-    start(cmd, args, on): Running {
+    start(cmd, args, on, env): Running {
       let over = false;
       const end = (code: number | null, missing: boolean) => {
         if (!over) {
@@ -37,7 +23,7 @@ export function toolsEngine(): ToolsEngine {
       };
       // Why detached (own process group): «Abbrechen» stops the whole pipeline (curl | bash), not only bash.
       const child = spawn(cmd, args, {
-        env: process.env,
+        env: { ...process.env, ...env },
         stdio: ['pipe', 'pipe', 'pipe'],
         detached: process.platform !== 'win32',
       });
@@ -69,8 +55,8 @@ export function toolsEngine(): ToolsEngine {
 
     // Why a .command file: it runs in the Terminal app without the permission to control the Terminal.
     async openTerminal(command) {
-      const file = path.join(os.tmpdir(), 'ibis-tutor-claude.command');
-      const script = `#!/bin/zsh -l\n# Ibis Tutor: Claude Code einrichten\n${command}\necho\necho "Fertig. Du kannst dieses Fenster schliessen und in Ibis Tutor auf «Erneut prüfen» klicken."\n`;
+      const file = path.join(os.tmpdir(), 'ibis-tutor-einrichten.command');
+      const script = `#!/bin/zsh -l\n# Ibis Tutor: Werkzeuge einrichten\n${command}\necho\necho "Fertig. Du kannst dieses Fenster schliessen und in Ibis Tutor auf «Erneut prüfen» klicken."\n`;
       await fs.writeFile(file, script, { mode: 0o755 });
       await fs.chmod(file, 0o755);
       const problem = await shell.openPath(file);
@@ -83,7 +69,5 @@ export function toolsEngine(): ToolsEngine {
       const parts = (process.env.PATH || '').split(sep).filter((p) => p && p !== folder);
       process.env.PATH = [folder, ...parts].join(sep);
     },
-
-    which: (name) => findOnPath(name),
   };
 }
