@@ -66,7 +66,11 @@ export async function talkOverview(
   const own = <T extends { topicId?: string }>(list: readonly T[], topicId: string) =>
     list.filter((x) => canonical(topics, x.topicId)?.id === topicId);
   const lessonOf = (t: TopicProps) => {
-    const { practised } = learningSummary(source, { tasks: own(content.tasks, t.id), words: own(content.words, t.id) });
+    const { practised } = learningSummary(source, {
+      ...content,
+      tasks: own(content.tasks, t.id),
+      words: own(content.words, t.id),
+    });
     const lesson = topicLesson(lessons, topics, { id: t.id, practised }, blocks.get(t.id)?.active ?? []);
     return lesson ? { lesson } : {};
   };
@@ -84,6 +88,7 @@ export async function talkOverview(
       id: s.id,
       name: s.name,
       learning: learningSummary(source, {
+        ...content,
         tasks: content.tasks.filter((t) => t.subject === s.id),
         words: content.words.filter((w) => w.subject === s.id),
       }),

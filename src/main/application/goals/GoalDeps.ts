@@ -10,13 +10,13 @@ import type { ILearningStateRepository } from '../abstractions/ILearningStateRep
 import type { ILessonRepository } from '../abstractions/ILessonRepository.ts';
 import type { IMaterialRepository } from '../abstractions/IMaterialRepository.ts';
 import type { IPlanSettings } from '../abstractions/IPlanSettings.ts';
-import type { ISubjectCatalog } from '../abstractions/ISubjectCatalog.ts';
+import type { ISubjectRepository } from '../abstractions/ISubjectRepository.ts';
 import type { ITopicRepository } from '../abstractions/ITopicRepository.ts';
 
 export type GoalDeps = {
   goals: IGoalRepository;
   topics: ITopicRepository;
-  subjects: ISubjectCatalog;
+  subjects: Pick<ISubjectRepository, 'exists' | 'read'>;
   content: Pick<IContentRepository, 'read'>;
   learning: Pick<ILearningStateRepository, 'read'>;
   methods: MethodToolbox;

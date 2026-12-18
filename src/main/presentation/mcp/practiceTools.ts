@@ -11,6 +11,7 @@ import { showModelArgs, ShowModelCommand } from '../../application/ibis/commands
 import { showSolutionArgs, ShowSolutionCommand } from '../../application/ibis/commands/ShowSolution.ts';
 import { showTaskArgs, ShowTaskCommand } from '../../application/ibis/commands/ShowTask.ts';
 import { showVariantArgs, ShowVariantCommand } from '../../application/ibis/commands/ShowVariant.ts';
+import { speakArgs, SpeakCommand } from '../../application/ibis/commands/Speak.ts';
 import { getLearnerArgs, GetLearnerQuery } from '../../application/ibis/queries/GetLearner.ts';
 import { GetTopicStateQuery, topicStateArgs } from '../../application/ibis/queries/GetTopicState.ts';
 import {
@@ -58,7 +59,7 @@ export function registerPracticeTools(server: McpServer, session: ToolSession, i
 
   tool(
     'next_round',
-    "What comes next, in order: the learning method of each topic decides, not you. Words (wordId, german) and tasks (taskId, topic, level, kind, question), each with its method and the reason: never practised, due, again after a mistake, or filled up (nothing better is left). Answers of this session count already, so call it again after a mistake or when the round is done: a missed item comes back after a few others. In a finalPass step (Schlussdurchgang) the whole scope comes, least recently practised first, so its parts on consecutive days cover everything once. Show the items in this order with show_task, or a task as a variant with show_variant. The result: phases (per topic its learning phase: overview = Überblick, not everything practised once, new items come first; consolidate = Festigen, what is due and the stumbling blocks; maintain = Halten, everything secure, only now and then, mixed with other topics) and items, each with its phase. Name the phase to the kid («Heute machen wir den Überblick»). limit: how many items to look ahead (default 10). minutes: the planned time of the session (default: the step's minutes, else the kid's daily maximum). planned: { minutes, items }, how many items the whole session should have by the parents' setting; keep calling next_round until the kid has done about that many. Fewer items in the subject than planned.items: use variants of the items, or tell the kid that material is missing.",
+    "What comes next, in order: the learning method of each topic decides, not you. Words (wordId, german) and tasks (taskId, topic, level, kind, question), each with its method and the reason. A word with a direction (hear-write: the kid hears it and writes it; hear-meaning: the kid hears it and says what it means) is practised by ear and has its own learning state; pass the same direction to show_task. listening: true marks a question about a listening text; show the questions of one text one after the other. The reason: never practised, due, again after a mistake, or filled up (nothing better is left). Answers of this session count already, so call it again after a mistake or when the round is done: a missed item comes back after a few others. In a finalPass step (Schlussdurchgang) the whole scope comes, least recently practised first, so its parts on consecutive days cover everything once. Show the items in this order with show_task, or a task as a variant with show_variant. The result: phases (per topic its learning phase: overview = Überblick, not everything practised once, new items come first; consolidate = Festigen, what is due and the stumbling blocks; maintain = Halten, everything secure, only now and then, mixed with other topics) and items, each with its phase. Name the phase to the kid («Heute machen wir den Überblick»). limit: how many items to look ahead (default 10). minutes: the planned time of the session (default: the step's minutes, else the kid's daily maximum). planned: { minutes, items }, how many items the whole session should have by the parents' setting; keep calling next_round until the kid has done about that many. Fewer items in the subject than planned.items: use variants of the items, or tell the kid that material is missing.",
     practiceRoundArgs,
     (args) => ibis.send(GetPracticeRoundCommand, { ...own, args }),
   );
@@ -72,7 +73,7 @@ export function registerPracticeTools(server: McpServer, session: ToolSession, i
 
   tool(
     'show_task',
-    "Put one approved task (taskId) or one flashcard (wordId) on the kid's screen. It replaces the task shown before. Returns the solution for you: never tell it to the kid before the task is over. While the kid reads a shown solution, the task waits until they press «Weiter» (the result says held).",
+    "Put one approved task (taskId) or one flashcard (wordId) on the kid's screen; direction (hear-write, hear-meaning) as next_round gave it makes the word a listening task. It replaces the task shown before. In a listening task the kid presses «Anhören»; heard holds what it hears, for you only until the task is over. Returns the solution for you: never tell it to the kid before the task is over. While the kid reads a shown solution, the task waits until they press «Weiter» (the result says held).",
     showTaskArgs,
     (args) => ibis.send(ShowTaskCommand, { ...own, args }),
   );
@@ -110,6 +111,13 @@ export function registerPracticeTools(server: McpServer, session: ToolSession, i
     'Draw a figure below the question of the task on the screen, to explain an idea: a template of the skill «representations» (number-line-model, dot-array, fraction-strips, place-value-table, or your own) with its values. It only shows something, so it has no answers. caption: one short German sentence. It must not give away the solution of an open task: use other numbers. It stays until the next task; a second call replaces it. Not in a practice test.',
     showModelArgs,
     (args) => ibis.send(ShowModelCommand, { ...own, args }),
+  );
+
+  tool(
+    'speak',
+    'Read a short text aloud to the kid in its language: up to 200 characters in text, lang as a BCP 47 tag (fr-FR, en-GB, ru-RU). Use it to let the kid hear how a word or sentence sounds, for example after a dictation or when a word was mixed up. The app refuses the solution of an open task, and everything in a practice test. Say in the speech bubble what the kid hears (say), because a computer without a voice for the language stays silent.',
+    speakArgs,
+    (args) => ibis.send(SpeakCommand, { ...own, args }),
   );
 
   tool(

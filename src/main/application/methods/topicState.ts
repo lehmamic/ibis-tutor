@@ -1,6 +1,6 @@
 import { addDays } from '../../../shared/contracts/dates.ts';
-import type { Task, Word } from '../../domain/content/types.ts';
 import type { Session } from '../../domain/kids/types.ts';
+import { itemIdOf } from '../../domain/methods/itemGroups.ts';
 import type { MethodToolbox } from '../../domain/methods/MethodToolbox.ts';
 import { type LearningPhase, PHASE_LABELS, topicPhase } from '../../domain/methods/phase.ts';
 import { baseItemId, type StumblingBlock } from '../../domain/methods/stumblingBlocks.ts';
@@ -10,8 +10,8 @@ import type { LearningRecord } from '../../domain/records/types.ts';
 import { inLimit } from '../../domain/topics/scope.ts';
 import { selfRatingFits } from '../../domain/topics/selfRatingFit.ts';
 import { canonical } from '../../domain/topics/Topic.ts';
-import type { ResolvedLimit, SelfRating, TopicProps } from '../../domain/topics/types.ts';
-import { learningItems } from './learningItems.ts';
+import type { PracticeScope, SelfRating, TopicProps } from '../../domain/topics/types.ts';
+import { type LearningContent, learningItems, listeningIn } from './learningItems.ts';
 import { readableSessions } from './topicBlocks.ts';
 
 // Why 200: the first answer to an item can lie far back; 200 sessions are months of practice.
@@ -46,7 +46,7 @@ export type TopicState = {
 export type TopicStateSource = {
   methods: MethodToolbox;
   topics: readonly TopicProps[];
-  content: { tasks: readonly Task[]; words: readonly Word[] };
+  content: LearningContent;
   states: ItemStates;
   sessions: readonly Session[];
   ratings: Readonly<Record<string, SelfRating>>;
@@ -63,18 +63,28 @@ function answersInOrder(sessions: readonly Session[]): Answer[] {
     .sort((a, b) => a.date.localeCompare(b.date))
     .flatMap((s) =>
       s.tasks.flatMap((t) => {
-        const id = t.wordId ?? t.taskId;
+        const id = itemIdOf(t);
         return id ? [{ id: baseItemId(id), correct: t.correct, date: s.date.slice(0, 10) }] : [];
       }),
     );
 }
 
 // Why a limit: an exam over «nur Wörter S. 10–11» counts only those items, wherever and whenever they were practised.
-export function topicState(source: TopicStateSource, topic: TopicProps, limit?: ResolvedLimit): TopicState {
+export function topicState(
+  source: TopicStateSource,
+  topic: TopicProps,
+  scope?: Omit<PracticeScope, 'topicIds'>,
+): TopicState {
   const { methods, topics, content, states, ratings, known, today } = source;
+  const limit = scope?.limit;
   const own = <T extends { topicId?: string }>(list: readonly T[], kind: 'task' | 'word') =>
     list.filter((x) => canonical(topics, x.topicId)?.id === topic.id && inLimit(limit, x, kind));
-  const items = learningItems({ tasks: own(content.tasks, 'task'), words: own(content.words, 'word') });
+  const items = learningItems({
+    tasks: own(content.tasks, 'task'),
+    words: own(content.words, 'word'),
+    subjects: listeningIn(content.subjects, scope),
+  });
+  const heard = new Set(items.filter((i) => i.heardWordId).map((i) => i.id));
   const ids = new Set(items.map((i) => i.id));
   const method = methods.ofTopic(topic);
   const summary = method.summary(items, states, today);
@@ -125,7 +135,7 @@ export function topicState(source: TopicStateSource, topic: TopicProps, limit?: 
     selfRating: rating ? { ...rating, counts: summary.practised === 0, ...(fits === undefined ? {} : { fits }) } : null,
     recent,
     firstTry: [...first]
-      .filter(([id, right]) => right && !known.has(id))
+      .filter(([id, right]) => right && !known.has(id) && !heard.has(id))
       .map(([id]) => id)
       .slice(0, MAX_RECORD_ITEMS),
     priorKnown: [...ids].filter((id) => known.has(id)).length,

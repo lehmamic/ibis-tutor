@@ -23,6 +23,7 @@ const shell: Shell = {
   version: () => '1.2.3',
   applyTheme() {},
   restart() {},
+  openVoiceSettings: async () => true,
   pickFolder: async () => null,
   saveFileAs: async () => null,
   open() {},

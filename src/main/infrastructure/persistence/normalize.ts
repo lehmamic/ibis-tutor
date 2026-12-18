@@ -1,5 +1,9 @@
 import type { KidFileName, KidFiles } from '../../../shared/contracts/kidFiles.ts';
+import type { Word } from '../../../shared/views/content.ts';
 import { DEFAULT_OWN_AVATAR_NAME, OWN_AVATAR_SOURCES } from '../../domain/kids/AvatarCollection.ts';
+import { storedLanguageProfiles } from '../../domain/languages/cleanLanguageProfile.ts';
+import { languageTag } from '../../domain/languages/languageTag.ts';
+import { storedListen } from '../../domain/languages/storedListen.ts';
 import { LESSON_APPROVERS } from '../../domain/lessons/approval.ts';
 import { QUESTION_KINDS } from '../../domain/lessons/cleanLesson.ts';
 import { RIGHT_IN_A_ROW, SECURE_BOX } from '../../domain/methods/FlashcardBox.ts';
@@ -37,7 +41,18 @@ const goalScope = (g: Entry) => {
   const scope = isObject(g.scope) ? g.scope : {};
   const topicIds = isObject(g.scope) ? textList(scope.topicIds) : textList(g.topicIds);
   const limit = limitOf(scope.limit, isObject(g.scope) ? [] : textList(g.topics).filter(Boolean));
-  return { topicIds, ...(limit ? { limit } : {}) };
+  return { topicIds, ...(limit ? { limit } : {}), ...(scope.listening === true ? { listening: true } : {}) };
+};
+
+const LANGUAGE_FIELDS = ['questionLang', 'answerLang', 'lang'];
+
+// Why only the field goes: a word without a language is still a word, it is just not read aloud.
+const withoutBadTags = <T>(x: Entry): T =>
+  Object.fromEntries(Object.entries(x).filter(([key, v]) => !LANGUAGE_FIELDS.includes(key) || languageTag(v))) as T;
+
+const languagePart = (x: unknown) => {
+  const languages = storedLanguageProfiles(x);
+  return languages.length ? { languages } : {};
 };
 
 const hasSource = (b: Entry) => isObject(b.source) && typeof b.source.materialId === 'string';
@@ -71,7 +86,7 @@ const lessonBlocks = (blocks: unknown) =>
     blocks,
     () => true,
     ({ check, ...b }) => ({
-      ...b,
+      ...withoutBadTags<Entry>(b),
       ...(Array.isArray(b.steps) ? { steps: textList(b.steps) } : {}),
       ...(Array.isArray(b.solutions) ? { solutions: textList(b.solutions) } : {}),
       ...(Array.isArray(b.choices) ? { choices: textList(b.choices) } : {}),
@@ -191,12 +206,14 @@ const CHECKS: { [N in KidFileName]: (value: unknown) => KidFiles[N] | null } = {
     list(
       v,
       (s) => strings(s, 'id', 'name'),
-      ({ level: _level, levelSession: _levelSession, ...s }) =>
+      ({ level: _level, levelSession: _levelSession, languages, listening, ...s }) =>
         ({
           color: '',
           book: '',
           material: 0,
           ...s,
+          ...languagePart(languages),
+          ...(listening === true ? { listening } : {}),
         }) as unknown as KidFiles['subjects.json'][number],
     ),
   'topics.json': (v) =>
@@ -216,7 +233,7 @@ const CHECKS: { [N in KidFileName]: (value: unknown) => KidFiles[N] | null } = {
         } as unknown as KidFiles['topics.json'][number];
       },
     ),
-  'words.json': (v) => list(v, (w) => strings(w, 'id', 'subject', 'question', 'answer')),
+  'words.json': (v) => list(v, (w) => strings(w, 'id', 'subject', 'question', 'answer'), withoutBadTags<Word>),
   'tasks.json': (v) =>
     list(
       v,
@@ -224,7 +241,9 @@ const CHECKS: { [N in KidFileName]: (value: unknown) => KidFiles[N] | null } = {
         strings(t, 'id', 'subject') &&
         Array.isArray(t.question) &&
         Array.isArray(t.solutions) &&
-        (t.representation === undefined || sceneOf(t.representation) !== null),
+        (t.representation === undefined || sceneOf(t.representation) !== null) &&
+        (t.listen === undefined || storedListen(t.listen) !== undefined),
+      ({ listen, ...t }) => withoutBadTags({ ...t, ...(listen === undefined ? {} : { listen: storedListen(listen) }) }),
     ),
   // Why "file": an entry from before migration v7 had one "file" instead of the "files" list.
   'material.json': (v) =>

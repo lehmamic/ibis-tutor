@@ -1,6 +1,7 @@
 import type { AgentId } from '../agents/types.ts';
 import type { Task } from '../content/types.ts';
 import type { SubjectId } from '../kids/types.ts';
+import type { LanguageProfile, LanguageTag } from '../languages/types.ts';
 import type { JobLesson, JobReference } from '../lessons/types.ts';
 import type { Diagnosis } from '../practice/types.ts';
 import type { KidScene, ParamValues } from '../representations/types.ts';
@@ -49,7 +50,7 @@ export type JobStatus = 'running' | 'waiting' | 'approved' | 'rejected' | 'faile
 export type MaterialResult = {
   summary: string;
   kind: 'textbook' | 'worksheet' | 'exercises';
-  words: { question: string; answer: string; file?: string }[];
+  words: { question: string; answer: string; questionLang?: LanguageTag; answerLang?: LanguageTag; file?: string }[];
   tasks: Omit<Task, 'id' | 'subject'>[];
   stumblingBlocks: string[];
   goals: string[];
@@ -58,6 +59,7 @@ export type MaterialResult = {
   mistakes?: SheetMistake[];
   templates?: NewTemplate[];
   revised?: { values?: ParamValues };
+  languages?: LanguageProfile[];
 };
 
 export type NewTemplate = { id: string; version: number; name: string; original?: string };
@@ -129,6 +131,7 @@ export type InboxJob = Omit<Job, 'find'> & {
   files?: BatchFileView[];
   unchecked?: number[];
   templates?: TemplateView[];
+  newLanguages?: LanguageProfile[];
 };
 
 export type TemplateView = { id: string; version: number; name: string; original?: string; replica?: KidScene };

@@ -124,7 +124,7 @@ export class GetTopicStatsQueryHandler implements RequestHandler<Input, TopicSta
     const source = {
       methods: this.deps.methods,
       topics: all,
-      content,
+      content: { tasks, words, subjects },
       states: learning.states,
       sessions: history,
       ratings: ratings.all(all),

@@ -2,6 +2,7 @@ import type { PracticeStart } from '../contracts/inputs.ts';
 import type { Graphic, QuestionPart, Task } from './content.ts';
 import type { DayTimes } from './goals.ts';
 import type { SubjectId } from './kids.ts';
+import type { LanguageTag, ListenView, SpokenText } from './languages.ts';
 import type { RewardPartView, TextDiff } from './practice.ts';
 import type { KidScene } from './representations.ts';
 import type { SelfRatingLevel } from './topics.ts';
@@ -18,6 +19,8 @@ export type TutorTaskView = {
   kind: Task['kind'];
   question: QuestionPart[];
   choices?: string[];
+  answerLang?: LanguageTag;
+  listen?: ListenView;
   graphic?: Graphic;
   representation?: KidScene;
   wrongFields?: string[];
@@ -54,6 +57,7 @@ export type TutorView = {
   review?: { question: string; given: string; solution: string; correct: boolean }[];
   coach?: { id: number; text: string };
   kidQuestion?: string;
+  speech?: SpokenText & { id: number };
 };
 
 export type IbisForm =

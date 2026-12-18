@@ -139,6 +139,7 @@ test('Claude leads a session through the ibis tools', async () => {
     'show_solution',
     'show_task',
     'show_variant',
+    'speak',
   ]);
   assert.ok(!names.includes('request_source_search'), 'the web search never runs from practice');
 
@@ -171,6 +172,10 @@ test('Claude leads a session through the ibis tools', async () => {
   assert.ok(sources.gaps.some((g: { text: string; reported: boolean }) => g.text === 'Uhrzeit' && g.reported));
   assert.deepEqual(learner.subjects[0].learning, { total: 3, practised: 0, due: 0, secure: 0, dueSecure: 0 });
   const round = async () => JSON.parse((await call('next_round')).text).items;
+
+  assert.equal((await call('speak', { text: 'Très bien !', lang: 'fr-FR' })).text, 'Read aloud to the kid.');
+  assert.deepEqual(last().speech, { id: 1, lang: 'fr-FR', lines: [{ text: 'Très bien !' }] });
+  assert.match((await call('speak', { text: 'Hallo', lang: 'deutsch' })).text, /language tag/);
 
   const noSubject = await call('choose_subject', { subjectId: 'xx' });
   assert.equal(noSubject.error, true);

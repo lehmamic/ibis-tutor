@@ -1,8 +1,14 @@
 import { Entity } from '../Entity.ts';
 import { KidError } from '../KidError.ts';
 import type { Subject } from '../kids/types.ts';
+import { bareProfile } from '../languages/cleanLanguageProfile.ts';
+import { ofLanguage, sameLanguage } from '../languages/languageTag.ts';
+import type { LanguageProfile, LanguageTag } from '../languages/types.ts';
 import { sameName } from '../topics/Topic.ts';
 import type { SubjectAdded } from './events.ts';
+
+export const SUBJECT_GONE = 'Dieses Fach gibt es nicht mehr. Lade die Seite neu.';
+export const LANGUAGE_NOT_HERE = 'Diese Sprache gehört nicht zu diesem Fach.';
 
 export type SubjectFiles = { subjects: Subject[] };
 
@@ -102,6 +108,54 @@ export class SubjectList extends Entity {
     if (!from) return undefined;
     from.material = Math.max(0, (from.material || 0) - 1);
     return from.fromMaterial && from.material === 0 ? this.byId(from.id) : undefined;
+  }
+
+  // Why what is there wins: the parents approved it; a later job only fills in what nobody has said yet.
+  learnLanguages(subjectId: string, found: readonly LanguageProfile[]): void {
+    const subject = this.#subjects.find((s) => s.id === subjectId);
+    if (!subject || !found.length) return;
+    const have = subject.languages ?? [];
+    const filledIn = have.map((own) => ({ ...found.find((f) => sameLanguage(f.tag, own.tag)), ...own }));
+    subject.languages = [...filledIn, ...found.filter((f) => !ofLanguage(have, f.tag))];
+  }
+
+  // Why the first one: it is the main language, the one an untagged word of the subject is in.
+  changeLanguages(subjectId: string, tags: readonly LanguageTag[]): Subject {
+    const subject = this.#known(subjectId);
+    const languages: LanguageProfile[] = [];
+    for (const tag of tags) {
+      if (ofLanguage(languages, tag)) continue;
+      const own = ofLanguage(subject.languages, tag);
+      languages.push(own ? { ...own, tag } : bareProfile(tag));
+    }
+    subject.languages = languages;
+    if (!languages.length) delete subject.listening;
+    return this.byId(subjectId)!;
+  }
+
+  setListening(subjectId: string, on: boolean): Subject {
+    const subject = this.#known(subjectId);
+    if (on) subject.listening = true;
+    else delete subject.listening;
+    return this.byId(subjectId)!;
+  }
+
+  chooseVoice(subjectId: string, tag: LanguageTag, voice: string | undefined): Subject {
+    const subject = this.#known(subjectId);
+    const own = ofLanguage(subject.languages, tag);
+    if (!own) throw new KidError(LANGUAGE_NOT_HERE);
+    subject.languages = subject.languages!.map((l) => {
+      if (l !== own) return l;
+      const { voice: _, ...rest } = l;
+      return voice ? { ...rest, voice } : rest;
+    });
+    return this.byId(subjectId)!;
+  }
+
+  #known(subjectId: string): Subject {
+    const subject = this.#subjects.find((s) => s.id === subjectId);
+    if (!subject) throw new KidError(SUBJECT_GONE);
+    return subject;
   }
 
   remove(id: string): void {

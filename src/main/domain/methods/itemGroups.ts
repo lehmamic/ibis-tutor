@@ -1,5 +1,7 @@
+import type { Direction } from '../languages/types.ts';
 import { canonical } from '../topics/Topic.ts';
 import type { TopicProps } from '../topics/types.ts';
+import { directionItemId } from './direction.ts';
 import type { LearningMethod } from './LearningMethod.ts';
 import type { MethodToolbox } from './MethodToolbox.ts';
 import type { LearningItem } from './types.ts';
@@ -7,7 +9,8 @@ import type { LearningItem } from './types.ts';
 export type TopicItems = { topic?: TopicProps; method: LearningMethod; items: LearningItem[] };
 export type MethodItems = { method: LearningMethod; items: LearningItem[] };
 
-export const itemIdOf = (x: { wordId?: string; taskId?: string }): string | undefined => x.wordId ?? x.taskId;
+export const itemIdOf = (x: { wordId?: string; direction?: Direction; taskId?: string }): string | undefined =>
+  x.wordId ? directionItemId(x.wordId, x.direction) : x.taskId;
 
 export function byTopic(
   items: readonly LearningItem[],

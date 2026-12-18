@@ -1,3 +1,4 @@
+import type { Direction, LanguageProfile } from '../languages/types.ts';
 import type { AdultNote, Diagnosis } from '../practice/types.ts';
 import type { RewardPart } from '../progress/rewards.ts';
 
@@ -31,6 +32,8 @@ export type Subject = {
   book: string;
   material: number;
   fromMaterial?: boolean;
+  languages?: LanguageProfile[];
+  listening?: boolean;
 };
 
 export type SessionTask = {
@@ -40,6 +43,7 @@ export type SessionTask = {
   attempts: number;
   tag?: string;
   wordId?: string;
+  direction?: Direction;
   taskId?: string;
   n?: number;
   diagnosis?: Diagnosis;

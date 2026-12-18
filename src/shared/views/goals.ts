@@ -28,9 +28,9 @@ export type LimitKind = 'words' | 'tasks';
 
 export type ScopeLimit = { text: string; kinds?: LimitKind[]; materialIds?: string[]; tags?: string[] };
 
-export type GoalScope = { topicIds: string[]; limit?: ScopeLimit };
+export type GoalScope = { topicIds: string[]; limit?: ScopeLimit; listening?: boolean };
 
-export type GoalScopeInput = { topicIds?: string[]; limit?: { text: string } };
+export type GoalScopeInput = { topicIds?: string[]; limit?: { text: string }; listening?: boolean };
 
 export type DayTimes = Record<string, number>;
 

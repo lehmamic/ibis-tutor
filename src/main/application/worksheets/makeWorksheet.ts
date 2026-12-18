@@ -1,10 +1,13 @@
+import type { ContentBook } from '../../domain/content/ContentBook.ts';
 import type { SubjectRef } from '../../domain/content/mathContent.ts';
 import type { Task } from '../../domain/content/types.ts';
 import { makeVariant, type VariantInput } from '../../domain/content/variant.ts';
 import { GOAL_GONE } from '../../domain/goals/Goal.ts';
 import { KidError } from '../../domain/KidError.ts';
+import type { SubjectList } from '../../domain/subjects/SubjectList.ts';
 import { inTopics, oneTopic, practiceScope, WHOLE_SUBJECT } from '../../domain/topics/scope.ts';
 import { canonical } from '../../domain/topics/Topic.ts';
+import type { TopicProps } from '../../domain/topics/types.ts';
 import { sheetAsked, sheetSize, testMinutes } from '../../domain/worksheets/sheetSize.ts';
 import { freeCode, SHEET_TASKS, Worksheet } from '../../domain/worksheets/Worksheet.ts';
 import { schoolWayOf } from '../../domain/workspace/schoolWays.ts';
@@ -58,12 +61,12 @@ export async function makeWorksheet(deps: WorksheetDeps, kidId: string, input: N
     {
       methods: deps.methods,
       topics,
-      content,
+      content: { tasks: content.tasks, words: content.words, subjects: subjects.list() },
       states: learning.states,
       today: deps.clock.today(),
       ...(await learnerFacts(deps, kidId, topics, { content, subjects: subjects.list() })),
     },
-    { subjectId: subject.id, scope, step, count: input.count ?? sheetSize(plan.amounts, input) },
+    { subjectId: subject.id, scope, step, count: input.count ?? sheetSize(plan.amounts, input), forPaper: true },
   ).items.map((item) => item.task);
   const variants = input.variants ?? [];
   const tasks = withVariants(fitted(round, variants), variants, subject);
@@ -102,6 +105,14 @@ export async function makeWorksheet(deps: WorksheetDeps, kidId: string, input: N
   deps.worksheets.add(sheet);
   return sheet;
 }
+
+type PaperSource = { topics: readonly TopicProps[]; content: ContentBook; subjects: SubjectList };
+
+const paperHolds = ({ topics, content, subjects }: PaperSource, request: Parameters<typeof roundHolds>[1]): number =>
+  roundHolds(
+    { topics, content: { tasks: content.tasks, words: content.words, subjects: subjects.list() } },
+    { ...request, forPaper: true },
+  );
 
 const tagsOf = (tasks: readonly Task[]): string[] => [...new Set(tasks.filter((t) => !t.wordId).map((t) => t.topic))];
 
@@ -157,7 +168,7 @@ export async function sheetByRule(deps: WorksheetDeps, kidId: string, asked: She
   if (!subject) throw new Error('Unknown subject');
   const topics = book.list();
   const scope = input.wholeSubject ? WHOLE_SUBJECT : practiceScope(topics, step, goal);
-  if (roundHolds({ topics, content }, { subjectId: subject.id, scope, step }) < SHEET_TASKS.min)
+  if (paperHolds({ topics, content, subjects }, { subjectId: subject.id, scope, step }) < SHEET_TASKS.min)
     throw new KidError(
       scope.topicIds.length
         ? `Zu «${scope.topicIds.map((id) => topics.find((t) => t.id === id)?.name).join(', ')}» gibt es noch zu wenig Aufgaben für ein Blatt.`
@@ -194,7 +205,7 @@ async function topicSheet(deps: WorksheetDeps, kidId: string, topicId: string, g
   if (goal && !inTopics(topics, goal.scope.topicIds, topic.id))
     throw new KidError(`«${topic.name}» gehört nicht zu diesem Ziel. Füg es beim Ziel unter «Themen» hinzu.`);
   const scope = practiceScope(topics, { topicId: topic.id, subject: subject.id }, goal);
-  if (roundHolds({ topics, content }, { subjectId: subject.id, scope }) < SHEET_TASKS.min)
+  if (paperHolds({ topics, content, subjects }, { subjectId: subject.id, scope }) < SHEET_TASKS.min)
     throw new KidError(`Zu «${topic.name}» gibt es noch zu wenig Aufgaben für ein Blatt. Lade mehr Material hoch.`);
   return makeWorksheet(deps, kidId, {
     subject: subject.id,

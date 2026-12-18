@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { subject } from '../../../../test/fakes/subjects.ts';
 import { eventText } from '../../application/conversation/eventText.ts';
 import { KidError } from '../KidError.ts';
-import { SubjectList } from './SubjectList.ts';
+import { LANGUAGE_NOT_HERE, SUBJECT_GONE, SubjectList } from './SubjectList.ts';
 
 const KID = 'kim';
 
@@ -76,4 +76,49 @@ test('a subject made for material may go away once its last material left; one t
     l.list().map((s) => s.id),
     ['fr', 'ma'],
   );
+});
+
+const GREEK = { tag: 'el-GR', name: 'Griechisch', letters: ['ά'], form: ['accent' as const] };
+
+test('an approved language is added once; what the parents approved or chose is never overwritten', () => {
+  const l = list(subject('gr', 'Altes Dorf'));
+  l.learnLanguages('gr', [GREEK]);
+  l.chooseVoice('gr', 'el-GR', 'Melina');
+  l.learnLanguages('gr', [
+    { ...GREEK, letters: ['ώ'], pronunciation: 'weich' },
+    { tag: 'en-GB', name: 'Englisch' },
+  ]);
+  assert.deepEqual(l.byId('gr')?.languages, [
+    { ...GREEK, voice: 'Melina', pronunciation: 'weich' },
+    { tag: 'en-GB', name: 'Englisch' },
+  ]);
+  l.learnLanguages('gone', [GREEK]);
+});
+
+test('the parents order, add and remove languages; a kept one keeps its rules', () => {
+  const l = list(subject('gr', 'Altes Dorf', { languages: [GREEK], listening: true }));
+  const changed = l.changeLanguages('gr', ['it-IT', 'el-GR', 'it-CH']);
+  assert.deepEqual(
+    changed.languages?.map((x) => [x.tag, x.name, x.letters]),
+    [
+      ['it-IT', 'Italienisch', undefined],
+      ['el-GR', 'Griechisch', ['ά']],
+    ],
+  );
+  assert.equal(changed.listening, true);
+  assert.equal(l.changeLanguages('gr', []).listening, undefined, 'without a language there is nothing to hear');
+  assert.throws(() => l.changeLanguages('gone', []), { message: SUBJECT_GONE });
+});
+
+test('a voice belongs to a language of the subject and can be given back', () => {
+  const l = list(subject('gr', 'Altes Dorf', { languages: [GREEK] }));
+  assert.equal(l.chooseVoice('gr', 'el-GR', 'Melina').languages?.[0].voice, 'Melina');
+  assert.equal(l.chooseVoice('gr', 'el-GR', undefined).languages?.[0].voice, undefined);
+  assert.throws(() => l.chooseVoice('gr', 'fr-FR', 'Thomas'), { message: LANGUAGE_NOT_HERE });
+});
+
+test('listening is switched on and off', () => {
+  const l = list(subject('gr', 'Altes Dorf', { languages: [GREEK] }));
+  assert.equal(l.setListening('gr', true).listening, true);
+  assert.equal(l.setListening('gr', false).listening, undefined);
 });

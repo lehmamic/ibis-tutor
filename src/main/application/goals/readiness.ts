@@ -53,7 +53,7 @@ export async function readinessOf(
   return new Map(
     goals.map((goal) => {
       const scope = practiceScope(topics, undefined, goal);
-      const states = scopeTopics(topics, goal.subject, scope).map((t) => topicState(source, t, scope.limit));
+      const states = scopeTopics(topics, goal.subject, scope).map((t) => topicState(source, t, scope));
       const items = {
         tasks: scopeItems(topics, goal.subject, scope, content.tasks, 'task').length,
         words: scopeItems(topics, goal.subject, scope, content.words, 'word').length,

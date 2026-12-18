@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import type { Task } from './types.ts';
-import { baseTaskId, cleanTask, makeVariant, VARIANT_NEEDS_CHECK, variantId } from './variant.ts';
+import { baseTaskId, cleanTask, makeVariant, NO_LISTENING_VARIANT, VARIANT_NEEDS_CHECK, variantId } from './variant.ts';
 
 const FR = { id: 'fr', name: 'Französisch' };
 const MA = { id: 'ma', name: 'Mathe' };
@@ -140,4 +140,30 @@ test('a variant id leads back to its base task; other ids stay as they are', () 
   assert.equal(baseTaskId('t-1'), 't-1');
   assert.equal(baseTaskId('t~vx'), 't~vx');
   assert.equal(baseTaskId('~v2'), '~v2');
+});
+
+test('a task keeps valid language tags of any length and drops the others', () => {
+  const tagged = cleanTask({
+    ...raw,
+    question: [
+      { big: '森林', lang: 'zh-hant-tw' },
+      { big: 'x', lang: 'Chinesisch' },
+    ],
+    answerLang: 'fr-fr',
+  });
+  assert.deepEqual(tagged?.question, [{ big: '森林', lang: 'zh-Hant-TW' }, { big: 'x' }]);
+  assert.equal(tagged?.answerLang, 'fr-FR');
+  assert.equal(cleanTask({ ...raw, answerLang: 'Französisch' })?.answerLang, undefined);
+});
+
+test('a variant keeps the language of its base; a listening task has no variants', () => {
+  const base = { ...cleanTask({ ...raw, answerLang: 'fr-FR' })!, id: 't-1', subject: 'fr' } as Task;
+  const input = { question: ['Noch einmal'], solutions: ['Salut.'], hint: '', explain: '' };
+  assert.equal(makeVariant(base, input, FR).answerLang, 'fr-FR');
+  const heard = { ...base, listen: { lang: 'fr-FR', lines: [{ text: 'Bonjour' }] } };
+  assert.throws(() => makeVariant(heard, input, FR), { message: NO_LISTENING_VARIANT });
+});
+
+test('a task from outside cannot bring a listening text of its own', () => {
+  assert.equal('listen' in cleanTask({ ...raw, listen: { lang: 'fr-FR', lines: [{ text: 'x' }] } })!, false);
 });

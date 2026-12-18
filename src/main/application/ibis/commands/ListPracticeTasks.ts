@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { defineCommand, type RequestHandler } from '../../abstractions/Mediator.ts';
+import { audibleTasks, listeningIn } from '../../methods/learningItems.ts';
 import { kidId, token } from '../../schemas.ts';
 import type { IbisDeps } from '../IbisDeps.ts';
 import { DEFAULT_TASKS, listTasks, MAX_TASKS, SESSIONS_FOR_RECORD, type TaskList } from '../library.ts';
@@ -32,7 +33,8 @@ export class ListPracticeTasksCommandHandler implements RequestHandler<Input, Ta
       this.deps.record.recentSessions(kidId, SESSIONS_FOR_RECORD),
       this.deps.topics.read(kidId),
     ]);
-    const list = listTasks(content, sessions, book.list(), subject, args, practice.scope);
+    const tasks = audibleTasks(content.tasks, listeningIn(content.subjects, practice.scope));
+    const list = listTasks({ ...content, tasks }, sessions, book.list(), subject, args, practice.scope);
     practice.markListed(list.tasks.map((t) => t.id));
     return list;
   }

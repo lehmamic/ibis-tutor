@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import type { ItemAnswerView, TopicDetailsView, TopicItemView } from '../../../../shared/views/topicStats.ts';
 import type { Session } from '../../../domain/kids/types.ts';
+import { itemIdOf } from '../../../domain/methods/itemGroups.ts';
 import { baseItemId } from '../../../domain/methods/stumblingBlocks.ts';
 import type { ItemStates } from '../../../domain/methods/types.ts';
 import { formatNumber } from '../../../domain/records/LearningRecordLog.ts';
@@ -9,6 +10,7 @@ import type { LearningRecord } from '../../../domain/records/types.ts';
 import { canonical } from '../../../domain/topics/Topic.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { learnerFacts } from '../../methods/learnerFacts.ts';
+import { heardItems } from '../../methods/learningItems.ts';
 import { readableSessions } from '../../methods/topicBlocks.ts';
 import { STATE_SESSIONS, topicState } from '../../methods/topicState.ts';
 import { kidId, requiredText } from '../../schemas.ts';
@@ -42,7 +44,7 @@ function answersOf(sessions: readonly Session[]): Map<string, ItemAnswerView[]> 
   const byItem = new Map<string, ItemAnswerView[]>();
   for (const s of readableSessions(sessions).sort((a, b) => b.date.localeCompare(a.date)))
     for (const t of s.tasks) {
-      const id = t.wordId ?? t.taskId;
+      const id = itemIdOf(t);
       if (!id) continue;
       const answer: ItemAnswerView = {
         date: s.date,
@@ -89,13 +91,20 @@ export class GetTopicDetailsQueryHandler implements RequestHandler<Input, TopicD
     if (!topic) throw new Error(`Unknown topic ${topicId}.`);
     const facts = await learnerFacts(this.deps, kidId, topics, { content, subjects: subjects.list() });
     const states = learning.states;
+    const learned = { tasks: content.tasks, words: content.words, subjects: subjects.list() };
     const today = this.deps.clock.today();
-    const state = topicState({ methods: this.deps.methods, topics, content, states, sessions, today, ...facts }, topic);
+    const state = topicState(
+      { methods: this.deps.methods, topics, content: learned, states, sessions, today, ...facts },
+      topic,
+    );
     const answers = answersOf(sessions);
     const own = <T extends { topicId?: string }>(list: readonly T[]) =>
       list.filter((x) => canonical(topics, x.topicId)?.id === topic.id);
     const items = [
       ...own(content.words).map((w) => itemView({ id: w.id, kind: 'word', question: w.question }, states, answers)),
+      ...heardItems({ words: own(content.words), subjects: learned.subjects }).map(({ word, direction, item }) =>
+        itemView({ id: item.id, kind: 'word', question: word.question, direction }, states, answers),
+      ),
       ...own(content.tasks).map((t) =>
         itemView({ id: t.id, kind: 'task', question: plainQuestion(t) }, states, answers),
       ),
@@ -112,7 +121,7 @@ export class GetTopicDetailsQueryHandler implements RequestHandler<Input, TopicD
 }
 
 function itemView(
-  { id, kind, question }: Pick<TopicItemView, 'id' | 'kind' | 'question'>,
+  { id, kind, question, direction }: Pick<TopicItemView, 'id' | 'kind' | 'question' | 'direction'>,
   states: ItemStates,
   answers: ReadonlyMap<string, ItemAnswerView[]>,
 ): TopicItemView {
@@ -121,6 +130,7 @@ function itemView(
     id,
     kind,
     question,
+    ...(direction ? { direction } : {}),
     box: state ? state.box : null,
     last: state?.last ?? null,
     answers: answers.get(id) ?? [],

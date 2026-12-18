@@ -23,7 +23,7 @@ import type { IWebPageOpener } from '../../application/abstractions/IWebPageOpen
 import type { IWindow, NewsArea } from '../../application/abstractions/IWindow.ts';
 import { ISSUE_PAGE } from '../../domain/feedback/issueUrl.ts';
 import { startupTimeline } from '../system/StartupTimeline.ts';
-import { openHttpsLink } from './externalLinks.ts';
+import { openHttpsLink, openVoiceSettings } from './externalLinks.ts';
 import { fitToOnePage } from './fitToOnePage.ts';
 
 // Why: the same colour as --paper and index.html, so nothing flashes before the first paint.
@@ -168,6 +168,10 @@ export class ElectronShell
       app.relaunch();
       app.exit(0);
     }, afterMs);
+  }
+
+  async openVoiceSettings(): Promise<boolean> {
+    return process.env.IBIS_SMOKE ? false : openVoiceSettings();
   }
 
   async pickFolder(): Promise<string | null> {

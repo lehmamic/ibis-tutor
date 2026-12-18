@@ -4,7 +4,7 @@ import { checkAnswer, WRITE_SOMETHING } from './checkAnswer.ts';
 import type { CheckResult, PracticeTask } from './types.ts';
 
 type Checked = Pick<PracticeTask, 'kind' | 'solutions'> &
-  Partial<Pick<PracticeTask, 'subject' | 'strict' | 'representation'>>;
+  Partial<Pick<PracticeTask, 'subject' | 'strict' | 'rules' | 'representation'>>;
 
 export const ANSWER_LENGTH = 4000;
 export const FILL_ALL = 'Es fehlt noch etwas in der Darstellung: ';
@@ -14,7 +14,7 @@ const figureOf = (task: Checked) =>
 
 export function checkTaskAnswer(task: Checked, given: string): CheckResult {
   const scene = figureOf(task);
-  return scene ? checkFigure(scene, given, { subject: task.subject }) : checkAnswer(task, given);
+  return scene ? checkFigure(scene, given, { subject: task.subject, language: task.rules }) : checkAnswer(task, given);
 }
 
 export function answerText(task: Checked, given: string): string {

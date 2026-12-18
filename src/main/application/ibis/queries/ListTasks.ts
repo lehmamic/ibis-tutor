@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
+import { audibleTasks, listeningIn } from '../../methods/learningItems.ts';
 import { kidId, token } from '../../schemas.ts';
 import { scopeFor } from '../../topics/scopeFor.ts';
 import type { IbisDeps } from '../IbisDeps.ts';
@@ -35,6 +36,7 @@ export class ListTasksQueryHandler implements RequestHandler<Input, TaskList> {
       this.deps.record.recentSessions(kidId, SESSIONS_FOR_RECORD),
       this.deps.topics.read(kidId),
     ]);
-    return listTasks(content, sessions, book.list(), findSubject(content, subjectId), filter, scope);
+    const tasks = audibleTasks(content.tasks, listeningIn(content.subjects, scope));
+    return listTasks({ ...content, tasks }, sessions, book.list(), findSubject(content, subjectId), filter, scope);
   }
 }

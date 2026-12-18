@@ -12,7 +12,7 @@ import {
 } from '../../../domain/topics/scope.ts';
 import type { PracticeScope } from '../../../domain/topics/types.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
-import { type LearningContent, learningItems } from '../../methods/learningItems.ts';
+import { type LearningContent, learningItems, listeningIn } from '../../methods/learningItems.ts';
 import { learningSummary, type SummarySource } from '../../methods/learningSummary.ts';
 import { kidId } from '../../schemas.ts';
 import { topicActivity } from '../topicActivity.ts';
@@ -35,6 +35,7 @@ function area(kid: Kid, subject: string, scope: PracticeScope): PracticeScopeVie
   const inside = {
     tasks: scopeItems(topics, subject, scope, tasks, 'task'),
     words: scopeItems(topics, subject, scope, words, 'word'),
+    subjects: listeningIn(kid.subjects, scope),
   };
   const counts = { tasks: inside.tasks.length, words: inside.words.length };
   const ways = scopeWays(topics, subject, scope, USES, tasks, words);
@@ -72,6 +73,7 @@ export class GetPracticeScopesQueryHandler implements RequestHandler<Input, Prac
       topics: book.list(),
       tasks: content.tasks,
       words: content.words,
+      subjects,
       methods: this.deps.methods,
       states: learning.states,
       today: this.deps.clock.today(),

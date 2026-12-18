@@ -90,7 +90,9 @@ export class GetExercisesPromptQueryHandler implements RequestHandler<Input, Exe
       const own = <T extends { topicId?: string }>(list: readonly T[]) =>
         list.filter((x) => sameTopic(all, x.topicId, t.id));
       return (
-        topicPhase(learningSummary(source, { tasks: own(content.tasks), words: own(content.words) })) === 'consolidate'
+        topicPhase(
+          learningSummary(source, { tasks: own(content.tasks), words: own(content.words), subjects: subjects.list() }),
+        ) === 'consolidate'
       );
     };
     const asked = topic ? [topic] : liveTopics(all).filter((t) => t.subject === subject.id);

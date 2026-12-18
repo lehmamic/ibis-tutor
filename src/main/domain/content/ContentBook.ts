@@ -1,4 +1,5 @@
 import { Entity } from '../Entity.ts';
+import type { LanguageTag } from '../languages/types.ts';
 import type { Job } from '../material/types.ts';
 import { solutionLine } from '../representations/kidScene.ts';
 import { RepresentationError } from '../representations/RepresentationError.ts';
@@ -38,7 +39,8 @@ export class ContentBook extends Entity {
 
   // Why each file is checked on its own (by jobId, never by title): after a half saved approval (the app stopped in
   // between, the job still waits) a second approval adds only what is missing.
-  addFromJob(job: Readonly<Job>, newId: (prefix: 'w' | 't') => string): void {
+  // Why a main language: a foreign word nobody tagged is in the language of its subject.
+  addFromJob(job: Readonly<Job>, newId: (prefix: 'w' | 't') => string, mainLanguage?: LanguageTag): void {
     const result = job.result;
     if (!result) return;
     const source = job.title;
@@ -48,21 +50,24 @@ export class ContentBook extends Entity {
       ...(job.topicId ? { topicId: job.topicId } : {}),
     };
     if (!this.#words.some(fromJob(job)))
-      result.words.forEach((w) =>
+      result.words.forEach((w) => {
+        const answerLang = w.answerLang ?? mainLanguage;
         this.#words.push({
           id: newId('w'),
           subject: job.subjectId,
           question: w.question,
           answer: w.answer,
+          ...(w.questionLang ? { questionLang: w.questionLang } : {}),
+          ...(answerLang ? { answerLang } : {}),
           source,
           ...(job.topics?.[0] ? { topic: job.topics[0] } : {}),
           ...(w.file ? { file: w.file } : {}),
           ...origin,
-        }),
-      );
+        });
+      });
     if (!this.#tasks.some(fromJob(job)))
       result.tasks.forEach((t) =>
-        this.#tasks.push({ ...t, id: newId('t'), subject: job.subjectId, source, ...origin }),
+        this.#tasks.push({ ...withTextOf(job.id, t), id: newId('t'), subject: job.subjectId, source, ...origin }),
       );
   }
 
@@ -133,6 +138,12 @@ export class ContentBook extends Entity {
   usesSubject(subjectId: string): boolean {
     return [...this.#words, ...this.#tasks].some((x) => x.subject === subjectId);
   }
+}
+
+// Why the job in the id: every job numbers its listening texts from the start.
+function withTextOf<T extends Pick<Task, 'listen'>>(jobId: string, task: T): T {
+  const { listen } = task;
+  return listen?.textId ? { ...task, listen: { ...listen, textId: `${jobId}-${listen.textId}` } } : task;
 }
 
 function solutionsAfter(task: Task, representation: Representation): string[] | null {

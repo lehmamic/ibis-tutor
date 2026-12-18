@@ -12,7 +12,7 @@ export type ItemState = {
 
 export type ItemStates = Record<string, ItemState>;
 
-export type LearningItem = { id: string; kind: ItemKind; level: number; topicId?: string };
+export type LearningItem = { id: string; kind: ItemKind; level: number; topicId?: string; heardWordId?: string };
 
 export type RoundReason = 'never practised' | 'due' | 'again after a mistake' | 'filled up';
 

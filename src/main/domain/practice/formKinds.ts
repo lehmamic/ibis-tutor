@@ -1,7 +1,7 @@
 import type { FormKind } from './types.ts';
 
 type FormRule = {
-  normalise: (s: string, sentenceStarts: readonly number[]) => string;
+  normalise: (s: string, sentenceStarts: readonly number[], equalLetters: readonly string[][]) => string;
   formTag: string;
   strictTag: string;
   notePart: string;
@@ -30,6 +30,20 @@ export function sentenceStarts(solution: string): number[] {
 function lowerSentenceStarts(s: string, starts: readonly number[]): string {
   let index = 0;
   return s.replace(WORD, (word) => (starts.includes(index++) ? word.replace(CAPITAL, (c) => c.toLowerCase()) : word));
+}
+
+// Why only these scripts: й and и are two letters, not one letter with and without an accent.
+const ACCENTED = /([\p{Script=Latin}\p{Script=Greek}])\p{M}+/gu;
+const STRESS_MARK = /[\u0300\u0301]/g;
+
+export const withoutAccentMarks = (s: string): string =>
+  s.normalize('NFD').replace(ACCENTED, '$1').replace(STRESS_MARK, '').normalize('NFC');
+
+function sameLetters(s: string, groups: readonly string[][]): string {
+  let out = s;
+  for (const [first, ...others] of groups)
+    for (const other of others) out = out.replaceAll(other, first).replaceAll(other.toUpperCase(), first.toUpperCase());
+  return out;
 }
 
 export const FORM_RULES: Record<FormKind, FormRule> = {
@@ -67,14 +81,36 @@ export const FORM_RULES: Record<FormKind, FormRule> = {
     notePart: 'den Grossbuchstaben am Satzanfang',
     strictHint: 'Fast! Am Satzanfang schreibt man gross.',
   },
+  accent: {
+    normalise: withoutAccentMarks,
+    formTag: 'Form: Akzent',
+    strictTag: 'Akzentzeichen',
+    notePart: 'die Akzente',
+    strictHint: 'Fast! Achte auf die Akzente.',
+  },
+  letters: {
+    normalise: (s, _starts, equalLetters) => sameLetters(s, equalLetters),
+    formTag: 'Form: Buchstabe',
+    strictTag: 'Ähnlicher Buchstabe',
+    notePart: 'die Buchstaben, die sich ähnlich sind',
+    strictHint: 'Fast! Achte auf die Buchstaben, die sich ähnlich sind.',
+  },
 };
 
 export const FORM_KINDS = Object.keys(FORM_RULES) as FormKind[];
 
+// Why not all: a missing accent is a mistake unless the profile of the language says otherwise.
+export const DEFAULT_FORM_KINDS: readonly FormKind[] = ['ligature', 'spacing', 'punctuation', 'capital'];
+
 export const isFormKind = (x: unknown): x is FormKind => typeof x === 'string' && x in FORM_RULES;
 
-export const normalise = (s: string, kinds: readonly FormKind[], starts: readonly number[] = []): string =>
-  FORM_KINDS.filter((k) => kinds.includes(k)).reduce((out, k) => FORM_RULES[k].normalise(out, starts), s);
+export const normalise = (
+  s: string,
+  kinds: readonly FormKind[],
+  starts: readonly number[] = [],
+  equalLetters: readonly string[][] = [],
+): string =>
+  FORM_KINDS.filter((k) => kinds.includes(k)).reduce((out, k) => FORM_RULES[k].normalise(out, starts, equalLetters), s);
 
 export function formNote(kinds: readonly FormKind[]): string {
   const parts = kinds.map((k) => FORM_RULES[k].notePart);

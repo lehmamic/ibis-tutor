@@ -25,6 +25,7 @@ import { worksheetFolder } from './024-worksheet-folder.ts';
 import { sheetFeedback } from './025-sheet-feedback.ts';
 import { antigravityAgent } from './026-antigravity-agent.ts';
 import { jobAgent } from './027-job-agent.ts';
+import { languages } from './028-languages.ts';
 import type { Migration } from './runner.ts';
 
 export const MIGRATIONS: Migration[] = [
@@ -55,6 +56,7 @@ export const MIGRATIONS: Migration[] = [
   sheetFeedback,
   antigravityAgent,
   jobAgent,
+  languages,
 ];
 
 export type { Migration, MigrationReport } from './runner.ts';

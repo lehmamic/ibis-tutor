@@ -60,3 +60,11 @@ test('a step opened again: a topic goal done by its steps opens again; a dropped
   );
   exam.openStep('s1', '2026-12-16');
 });
+
+test('a goal keeps listening until someone changes it, and loses it with its subject', () => {
+  const g = Goal.restore(goal({ scope: { topicIds: [], listening: true } }));
+  g.change({ topicIds: ['tp-a'] });
+  assert.equal(g.state.scope.listening, true);
+  assert.equal(g.scopeAfter({ topicIds: [], listening: false }).listening, undefined);
+  assert.equal(g.scopeAfter({ topicIds: [], subject: 'en' }).listening, undefined);
+});

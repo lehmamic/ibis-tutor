@@ -15,6 +15,7 @@ export type ListedTask = {
   kind: string;
   question: string;
   hasPicture: boolean;
+  listening?: true;
   right?: number;
   wrong?: number;
 };
@@ -74,6 +75,7 @@ export function listTasks(
       kind: t.kind,
       question: plainText(t.question),
       hasPicture: !!t.graphic || !!t.representation,
+      ...(t.listen ? { listening: true as const } : {}),
       ...(t.representation
         ? { figure: { params: t.representation.template.params, values: t.representation.values } }
         : {}),

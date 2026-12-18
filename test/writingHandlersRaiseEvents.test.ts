@@ -65,6 +65,7 @@ import {
   FinishPracticeCommand,
   FinishPracticeCommandHandler,
 } from '../src/main/application/practice/commands/FinishPractice.ts';
+import { ListenCommand, ListenCommandHandler } from '../src/main/application/practice/commands/Listen.ts';
 import { NextTaskCommand, NextTaskCommandHandler } from '../src/main/application/practice/commands/NextTask.ts';
 import {
   StartPracticeCommand,
@@ -168,6 +169,7 @@ function world() {
       register(StartPracticeCommand, new StartPracticeCommandHandler(w.practiceDeps)),
       register(SubmitAnswerCommand, new SubmitAnswerCommandHandler(w.practiceDeps)),
       register(NextTaskCommand, new NextTaskCommandHandler(w.practiceDeps)),
+      register(ListenCommand, new ListenCommandHandler(w.practiceDeps)),
       register(FinishPracticeCommand, new FinishPracticeCommandHandler(w.practiceDeps)),
       register(DecideJobCommand, new DecideJobCommandHandler(w.jobDeps)),
       register(ApproveJobCommand, new ApproveJobCommandHandler(w.jobDeps)),
@@ -249,7 +251,7 @@ function world() {
     appointments: [{ id: 'a-1', type: 'homework', subject: 'fr', title: 'Heft', date: addDays(TODAY, 2) }],
   });
   w.record.content = {
-    subjects: [{ id: 'fr', name: 'Französisch' }],
+    subjects: [{ id: 'fr', name: 'Französisch', listening: true }],
     words: [],
     states: {},
     tasks: [
@@ -261,6 +263,7 @@ function world() {
         kind: 'word',
         question: ['die Mutter'],
         solutions: ['la mère'],
+        listen: { lang: 'fr-FR', lines: [{ text: 'la mère' }] },
         explain: '',
         hint: '',
         topicId: 'tp-a',
@@ -436,6 +439,7 @@ type Step = (send: (type: AnyRequestType, input: Record<string, unknown>) => Pro
 
 const PRACTICE_STEPS: Record<string, Step> = {
   'practice/StartPractice': (send) => send(StartPracticeCommand, { subjectId: 'fr', mode: 'mixed' }),
+  'practice/Listen': (send) => send(ListenCommand, {}),
   'practice/SubmitAnswer': (send) => send(SubmitAnswerCommand, { text: 'la mère' }),
   'practice/NextTask': (send) => send(NextTaskCommand, {}),
 };
@@ -518,6 +522,10 @@ const QUIET: Record<string, keyof typeof QUIET_BECAUSE> = {
   'sources/RecordSourceFinds': 'step of a running job',
   'sources/OpenFind': 'no change',
   'settings/PickFolder': 'app and parents',
+  'settings/OpenVoiceSettings': 'app and parents',
+  'subjects/SetSubjectLanguages': 'app and parents',
+  'subjects/SetListening': 'app and parents',
+  'subjects/ChooseVoice': 'app and parents',
   'settings/RetryFolder': 'app and parents',
   'settings/UseDefaultFolder': 'app and parents',
   'settings/MoveFolder': 'app and parents',
@@ -554,6 +562,7 @@ const QUIET: Record<string, keyof typeof QUIET_BECAUSE> = {
   'ibis/CreateIbisWorksheet': "Ibis' own action",
   'ibis/PracticeSay': "Ibis' own action",
   'ibis/ShowModel': "Ibis' own action",
+  'ibis/Speak': "Ibis' own action",
   'ibis/FinishSession': "Ibis' own action",
   'material/UploadMaterial': 'handed to a job',
   'material/AddMaterialText': 'handed to a job',

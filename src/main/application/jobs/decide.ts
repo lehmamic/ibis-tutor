@@ -64,11 +64,13 @@ export async function decideJob(
   }
   book.addObjectives(job.state.topicId, job.state.result?.goals ?? []);
   job.approve(deps.mode.isAdults() ? 'learner' : 'parents');
+  const subjects = await deps.subjects.load(kidId);
+  subjects.learnLanguages(job.state.subjectId, job.state.result?.languages ?? []);
   const content = await deps.content.load(kidId);
   // Why: the subject counts the material once, not again after a half saved approval that brought all of it.
-  if (job.state.result && !content.holdsJob(job.state))
-    (await deps.subjects.load(kidId)).materialArrived(job.state.subjectId);
-  content.addFromJob(job.state, (prefix) => deps.ids.newId(prefix));
+  if (job.state.result && !content.holdsJob(job.state)) subjects.materialArrived(job.state.subjectId);
+  const mainLanguage = subjects.byId(job.state.subjectId)?.languages?.[0]?.tag;
+  content.addFromJob(job.state, (prefix) => deps.ids.newId(prefix), mainLanguage);
   const approved = library.decide(job.state.id, true);
   job.templatesApproved(
     approved.map(({ id, version }) => ({ id, version })),

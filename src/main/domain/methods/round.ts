@@ -1,6 +1,6 @@
 import type { TopicItems } from './itemGroups.ts';
 import { type LearningPhase, topicPhase } from './phase.ts';
-import type { ItemStates, MethodSummary, RoundPick } from './types.ts';
+import type { ItemStates, LearningItem, MethodSummary, RoundPick } from './types.ts';
 
 export type RoundEntry = RoundPick & { method: { id: string; name: string }; phase: LearningPhase; topicId?: string };
 
@@ -27,12 +27,17 @@ export const topicPhases = (groups: readonly TopicItems[], states: ItemStates, t
     return { group, phase: topicPhase(summary), summary };
   });
 
+// Why: a word the child never practised in writing is no word it could recognise by ear.
+const ready = (items: readonly LearningItem[], states: ItemStates): LearningItem[] =>
+  items.filter((i) => !i.heardWordId || !!states[i.heardWordId]);
+
 export function buildRound(groups: readonly TopicItems[], states: ItemStates, ask: RoundAsk): RoundEntry[] {
   if (ask.finalPass) return finalPassRound(groups, states, ask);
   const known = new Set([...(ask.known ?? []), ...(ask.unfit ?? [])]);
   const later = new Set<string>();
   const turns = topicPhases(groups, states, ask.today).map(({ group, phase, summary }) => {
-    const { method, items, topic } = group;
+    const { method, topic } = group;
+    const items = ready(group.items, states);
     const picks = knownLater(method.next(items, states, { today: ask.today, count: items.length }), known);
     const ordered =
       phase === 'overview' ? overviewOrder(picks) : phase === 'consolidate' ? blockedFirst(picks, ask.blocked) : picks;
@@ -53,7 +58,8 @@ export function buildRound(groups: readonly TopicItems[], states: ItemStates, as
 function finalPassRound(groups: readonly TopicItems[], states: ItemStates, ask: RoundAsk): RoundEntry[] {
   const lastOf = (id: string) => states[id]?.last ?? '';
   const turns = topicPhases(groups, states, ask.today).map(({ group, phase }) => {
-    const { method, items, topic } = group;
+    const { method, topic } = group;
+    const items = ready(group.items, states);
     const picks = method.next(items, states, { today: ask.today, count: items.length });
     const reasons = new Map(picks.map((p) => [p.id, p.reason]));
     return items

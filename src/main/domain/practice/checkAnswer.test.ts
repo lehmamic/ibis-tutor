@@ -159,3 +159,49 @@ test('a point or comma between two digits is part of the number, not a mark', ()
   const r = checkWord('3.5 kg.', ['3.5 kg']);
   assert.deepEqual([r.ok, r.tag], [true, 'Form: Satzzeichen']);
 });
+
+const RUSSIAN = { tag: 'ru-RU', letters: ['ё', 'й'], form: ['letters' as const], equalLetters: [['е', 'ё']] };
+
+test('equal letters of a profile are a form slip, a real other letter is not', () => {
+  const slip = checkWord('ежик', ['ёжик'], { language: RUSSIAN });
+  assert.deepEqual([slip.ok, slip.tag], [true, 'Form: Buchstabe']);
+  assert.match(slip.note ?? '', /die Buchstaben, die sich ähnlich sind/);
+  assert.equal(checkWord('мои', ['мой'], { language: RUSSIAN }).ok, false);
+  assert.notEqual(checkWord('мои', ['мой'], { language: RUSSIAN }).tag, 'Akzent');
+  assert.equal(checkWord('ежик', ['ёжик'], { language: { tag: 'ru-RU' } }).ok, false);
+});
+
+test('a missing accent is a mistake unless the profile calls it a form slip', () => {
+  const letters = ['ά', 'ή', 'ό'];
+  const mistake = checkWord('το δασος', ['το δάσος'], { language: { tag: 'el-GR', letters } });
+  assert.deepEqual([mistake.ok, mistake.tag], [false, 'Akzent']);
+  assert.equal(mistake.hint, 'Fast! Nur die Akzente stimmen noch nicht: ά, ή oder ό?');
+  const slip = checkWord('το δασος', ['το δάσος'], { language: { tag: 'el-GR', letters, form: ['accent'] } });
+  assert.deepEqual([slip.ok, slip.tag], [true, 'Form: Akzent']);
+});
+
+test('the articles come from the profile: the first group is the article, the others are named', () => {
+  const language = {
+    tag: 'el-GR',
+    articles: [
+      ['ο', 'η', 'το'],
+      ['μου', 'σου'],
+    ],
+  };
+  assert.equal(
+    checkWord('δάσος', ['το δάσος'], { language }).hint,
+    'Das Wort stimmt. Es fehlt noch der Begleiter davor.',
+  );
+  assert.equal(
+    checkWord('δάσος', ['μου δάσος'], { language }).hint,
+    'Das Wort stimmt. Es fehlt noch μου oder σου davor.',
+  );
+  assert.equal(checkWord('η δάσος', ['το δάσος'], { language }).tag, 'Begleiter verwechselt');
+});
+
+test('German nouns need their capital by the language of the answer too', () => {
+  const language = { tag: 'de-CH', form: ['ligature' as const, 'spacing' as const, 'punctuation' as const] };
+  const r = checkWord('der wald', ['der Wald'], { subject: 'fr', language });
+  assert.deepEqual([r.ok, r.tag], [false, 'Gross/klein']);
+  assert.match(r.hint ?? '', /Nomen/);
+});

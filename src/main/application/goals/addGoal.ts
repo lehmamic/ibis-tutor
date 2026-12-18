@@ -17,7 +17,7 @@ export type GoalInput = {
   kind: GoalKind;
   date?: string;
   aim?: string;
-  scope?: { topicIds?: string[]; limit?: LimitArgs };
+  scope?: { topicIds?: string[]; limit?: LimitArgs; listening?: boolean };
 };
 
 export type AddedGoal = { goal: GoalProps; steps: PlanStepProps[] };
@@ -50,6 +50,7 @@ export async function addGoal(deps: GoalDeps, input: GoalInput, names: string[])
       aim: input.aim,
       topicIds: fresh.ids,
       ...(limit ? { limit } : {}),
+      ...(input.scope?.listening ? { listening: true } : {}),
       created: deps.clock.now(),
     },
     today,

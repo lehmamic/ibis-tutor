@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { ibisWorld, KID } from '../../../../../test/fakes/ibis.ts';
+import { FRENCH } from '../../../../../test/fakes/listening.ts';
 import { ActInPracticeCommand } from './ActInPractice.ts';
-import { ShowTaskCommand } from './ShowTask.ts';
+import { FinishSessionCommand } from './FinishSession.ts';
+import { NOT_AUDIBLE, ShowTaskCommand } from './ShowTask.ts';
 
 test('a shown task goes to the screen without its solution, and Claude gets the solution', async () => {
   const w = ibisWorld();
@@ -41,4 +43,22 @@ test('after a right answer the next task comes at once', async () => {
   const next = await w.tool(ShowTaskCommand, { taskId: 'a2' });
   assert.equal(next.held, undefined);
   assert.equal(episode.view.task?.shownId, next.shownId);
+});
+
+test('Ibis shows a word by ear: the screen holds no text, Ibis knows it, and the answer counts for that direction', async () => {
+  const w = ibisWorld();
+  const tagged = { questionLang: 'de-CH', answerLang: 'fr-FR' };
+  w.record.content.words = w.record.content.words.map((x) => ({ ...x, ...tagged }));
+  w.record.content.subjects = [{ id: 'fr', name: 'Französisch', languages: [FRENCH] }] as never;
+  const episode = await w.start({ subjectId: 'fr', topicId: 'tp-a' });
+  const args = { wordId: 'w-a', direction: 'hear-write' as const };
+  await assert.rejects(w.tool(ShowTaskCommand, args), { message: NOT_AUDIBLE });
+  w.record.content.subjects[0].listening = true;
+  const shown = await w.tool(ShowTaskCommand, args);
+  assert.deepEqual([shown.heard, shown.solutions], [[{ text: 'la mère' }], ['la mère']]);
+  assert.ok(!/mère|Mutter/.test(JSON.stringify(episode.view.task)));
+  await w.as('kid').send(ActInPracticeCommand, { kidId: KID, action: { type: 'answer', text: 'la mère' } });
+  assert.deepEqual(episode.view.task?.listen?.transcript?.lines, [{ text: 'la mère' }]);
+  await w.tool(FinishSessionCommand, { summary: 'Gut gehört.' });
+  assert.deepEqual(Object.keys(w.record.content.states), ['w-a~hear-write']);
 });

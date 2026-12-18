@@ -29,6 +29,7 @@ import { addDays } from '../../src/shared/contracts/dates.ts';
 import type { IbisPage, IbisPageTarget } from '../../src/shared/contracts/inputs.ts';
 import type { PracticeStart } from '../../src/shared/contracts/inputs.ts';
 import type { IbisForm, IbisView, TaskModel } from '../../src/shared/views/ibis.ts';
+import type { SpokenText } from '../../src/shared/views/languages.ts';
 import { FakeLocks, LIVE_CONVERSATIONS, RecordingEventLog, TODAY } from './goals.ts';
 import { InMemoryProfileRepository } from './kids.ts';
 import { errorsInto } from './MemoryLogger.ts';
@@ -66,6 +67,7 @@ export class FakePracticeEpisode implements IPracticeEpisode {
   readonly told: string[] = [];
   readonly said: string[] = [];
   readonly asked: string[] = [];
+  readonly spoken: SpokenText[] = [];
   readonly models: TaskModel[] = [];
   view: PracticePart;
   end: PracticeEnd | null = null;
@@ -100,6 +102,10 @@ export class FakePracticeEpisode implements IPracticeEpisode {
     if (!this.view.task || this.view.mode === 'test') return false;
     this.models.push(model);
     return true;
+  }
+
+  speak(text: SpokenText): void {
+    this.spoken.push(text);
   }
 
   ask(text: string): void {

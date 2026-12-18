@@ -2,13 +2,16 @@ import type { GoalProps } from '../../domain/goals/types.ts';
 import { minutesFor } from '../../domain/practice/amounts.ts';
 import { inTopics, practiceScope, scopeItems } from '../../domain/topics/scope.ts';
 import type { TopicProps } from '../../domain/topics/types.ts';
-import { learningItems } from '../methods/learningItems.ts';
+import { learningItems, listeningIn } from '../methods/learningItems.ts';
 import type { GoalDeps } from './GoalDeps.ts';
 import { scopeTopics } from './readiness.ts';
 
 export type ScopeNeeds = { finalPassMinutes: number; topicOrder: string[] };
 
-export type ScopeNeedsDeps = Pick<GoalDeps, 'topics' | 'content' | 'learning' | 'methods' | 'planSettings' | 'clock'>;
+export type ScopeNeedsDeps = Pick<
+  GoalDeps,
+  'subjects' | 'topics' | 'content' | 'learning' | 'methods' | 'planSettings' | 'clock'
+>;
 
 type Goal = Pick<GoalProps, 'subject' | 'scope'>;
 
@@ -20,20 +23,25 @@ export async function scopeNeeds(
   goal: Goal,
   loaded?: readonly TopicProps[],
 ): Promise<ScopeNeeds> {
-  const [topics, content, learning, settings] = await Promise.all([
+  const [topics, content, learning, settings, subjects] = await Promise.all([
     loaded ?? deps.topics.read(kidId).then((book) => book.list()),
     deps.content.read(kidId),
     deps.learning.read(kidId),
     deps.planSettings.read(kidId),
+    deps.subjects.read(kidId),
   ]);
   const scope = practiceScope(topics, undefined, goal);
   const tasks = scopeItems(topics, goal.subject, scope, content.tasks, 'task');
   const words = scopeItems(topics, goal.subject, scope, content.words, 'word');
   const today = deps.clock.today();
   const gaps = scopeTopics(topics, goal.subject, scope).map((topic) => {
-    const own = <T extends { topicId?: string }>(list: readonly T[]) =>
+    const own = <T extends { topicId?: string }>(list: readonly T[]): T[] =>
       list.filter((x) => inTopics(topics, [topic.id], x.topicId));
-    const items = learningItems({ tasks: own(tasks), words: own(words) });
+    const items = learningItems({
+      tasks: own(tasks),
+      words: own(words),
+      subjects: listeningIn(subjects.list(), scope),
+    });
     const summary = deps.methods.ofTopic(topic).summary(items, learning.states, today);
     return { id: topic.id, never: summary.total - summary.practised, due: summary.due };
   });

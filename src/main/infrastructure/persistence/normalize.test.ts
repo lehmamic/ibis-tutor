@@ -194,3 +194,44 @@ test('notes.json drops a broken feedback and keeps the note', () => {
     photo: 'heft.jpg',
   });
 });
+
+test('languages: a broken tag, profile or listening text never breaks a file', () => {
+  const [subject] = normalizeKidFile(
+    'subjects.json',
+    [
+      {
+        id: 'fr',
+        name: 'Französisch',
+        languages: [{ tag: 'fr-FR', voice: 'Thomas' }, { tag: '??' }],
+        listening: 'yes',
+      },
+    ],
+    [],
+  );
+  assert.deepEqual(subject.languages, [{ tag: 'fr-FR', name: 'Französisch', script: 'Latn', voice: 'Thomas' }]);
+  assert.equal(subject.listening, undefined);
+  assert.equal('languages' in normalizeKidFile('subjects.json', [{ id: 'ma', name: 'Mathe' }], [])[0], false);
+
+  const word = { id: 'w', subject: 'fr', question: 'der Wald', answer: 'la forêt' };
+  assert.deepEqual(normalizeKidFile('words.json', [{ ...word, answerLang: 'fr-FR', questionLang: 5 }], []), [
+    { ...word, answerLang: 'fr-FR' },
+  ]);
+  const listen = { lang: 'fr-FR', lines: [{ text: 'Bonjour' }] };
+  const tasks = normalizeKidFile(
+    'tasks.json',
+    [task({ id: 't-1', listen }), task({ id: 't-2', listen: { lang: 'fr-FR' } }), task({ id: 't-3' })],
+    [],
+  );
+  assert.deepEqual(
+    tasks.map((t) => [t.id, t.listen]),
+    [
+      ['t-1', listen],
+      ['t-3', undefined],
+    ],
+  );
+  const scope = { topicIds: [], listening: true };
+  assert.equal(
+    normalizeKidFile('goals.json', [{ id: 'g', subject: 'fr', scope }] as never, [])[0].scope.listening,
+    true,
+  );
+});

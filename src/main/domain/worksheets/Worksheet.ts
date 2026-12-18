@@ -75,7 +75,7 @@ function judge(t: Task, read: string): CheckResult {
   if (t.kind === 'representation') return checkTaskAnswer(t, read);
   if (t.kind === 'choice') return { ok: simplify(read) === simplify(t.solutions[0]) };
   if (t.kind === 'number') return checkNumber(read, t.solutions[0]);
-  return checkWord(read, t.solutions, { subject: t.subject, strict: t.strict });
+  return checkWord(read, t.solutions, { subject: t.subject, strict: t.strict, language: t.rules });
 }
 
 export type CheckCount = { right: number; total: number; unsure: number[] };

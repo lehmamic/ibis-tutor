@@ -4,6 +4,7 @@ import { isNarrowed, scopeItems } from '../../domain/topics/scope.ts';
 import { canonical } from '../../domain/topics/Topic.ts';
 import type { ItemKind, ScopeItem } from '../../domain/topics/types.ts';
 import { schoolWays } from '../../domain/workspace/schoolWays.ts';
+import { listeningIn } from '../methods/learningItems.ts';
 import { learningSummary } from '../methods/learningSummary.ts';
 import { loadTopicBlocks, subjectBlocks } from '../methods/topicBlocks.ts';
 import { scopeText } from '../topics/scopeText.ts';
@@ -40,6 +41,7 @@ export async function learner(deps: IbisDeps, kidId: string, practice: Practice)
       const mine = <T extends ScopeItem & { subject: string }>(all: T[], kind: ItemKind) =>
         s.id === subjectId ? scopeItems(topics, s.id, scope, all, kind) : all.filter((x) => x.subject === s.id);
       const own = { tasks: mine(content.tasks, 'task'), words: mine(content.words, 'word') };
+      const inScopeSubjects = s.id === subjectId ? listeningIn(content.subjects, scope) : content.subjects;
       return {
         id: s.id,
         name: s.name,
@@ -48,7 +50,13 @@ export async function learner(deps: IbisDeps, kidId: string, practice: Practice)
         ...briefs[s.id],
         tasks: own.tasks.length,
         words: own.words.length,
-        learning: learningSummary({ methods: deps.methods, topics, states: content.states, today: now }, own),
+        learning: learningSummary(
+          { methods: deps.methods, topics, states: content.states, today: now },
+          {
+            ...own,
+            subjects: inScopeSubjects,
+          },
+        ),
       };
     }),
     soon: goalBook.appointments
