@@ -100,3 +100,41 @@ test('only a filled-in sheet that may hold maths has mistakes', () => {
   for (const subject of [{ id: 'gy' }, { id: 'x1', name: 'Gymi-Vorbereitung' }, { id: '', name: undefined }])
     assert.deepEqual(clean({ kind: 'worksheet', mistakes: [mistake] }, 1, [], subject).mistakes, [mistake]);
 });
+
+test('languages: valid tags stay on both sides, and only a language the material uses brings its profile', () => {
+  const result = clean({
+    words: [
+      { question: 'der Wald', answer: 'το δάσος', questionLang: 'de-ch', answerLang: 'el-gr' },
+      { question: 'der See', answer: 'η λίμνη', questionLang: 'deutsch', answerLang: 7 },
+    ],
+    languages: [
+      { tag: 'el-GR', letters: ['ά'] },
+      { tag: 'ru-RU', letters: ['ё'] },
+    ],
+  });
+  assert.deepEqual(
+    result.words.map((w) => [w.questionLang, w.answerLang]),
+    [
+      ['de-CH', 'el-GR'],
+      [undefined, undefined],
+    ],
+  );
+  assert.deepEqual(result.languages, [{ tag: 'el-GR', name: 'Griechisch', script: 'Grek', letters: ['ά'] }]);
+  assert.equal(clean({ words: [{ question: 'a', answer: 'b' }] }).languages, undefined);
+});
+
+test('listening texts come in as tasks next to the others', () => {
+  const question = { kind: 'word', question: ['Wer spricht?'], solutions: ['Lou'] };
+  const result = clean({
+    tasks: [{ kind: 'word', question: ['q'], solutions: ['a'] }],
+    listening: [{ title: 'Au bois', lang: 'fr-FR', lines: [{ text: 'Bonjour' }], questions: [question] }],
+  });
+  assert.deepEqual(
+    result.tasks.map((t) => t.listen?.title),
+    [undefined, 'Au bois'],
+  );
+  assert.deepEqual(
+    result.languages?.map((l) => l.tag),
+    ['fr-FR'],
+  );
+});

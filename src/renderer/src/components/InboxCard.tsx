@@ -35,6 +35,7 @@ import {
 } from './Icon.tsx';
 import { Body, Card, Footer, Head, Main, Meta, Side, StatusPill, Tile, Toggle } from './InboxCard.styled.tsx';
 import { JobProgress } from './JobProgress.tsx';
+import { NewLanguages } from './LanguageFacts.tsx';
 import { LessonPreview, ReferencePreview } from './LessonPreview.tsx';
 import { TemplatePair } from './representation/FigureFeedback.tsx';
 import { TaskReview } from './TaskReview.tsx';
@@ -268,13 +269,16 @@ function CardBody({
       {job.result && (
         <>
           <Doubts job={job} />
+          {job.newLanguages && !adults && <NewLanguages languages={job.newLanguages} />}
           {job.templates?.map((t) => (
             <TemplatePair key={`${t.id}-${t.version}`} template={t} />
           ))}
-          {review && job.status === 'waiting' && <TaskReview result={job.result} unchecked={job.unchecked} />}
+          {review && job.status === 'waiting' && (
+            <TaskReview result={job.result} unchecked={job.unchecked} subjectId={job.subjectId} />
+          )}
           {!review && job.status === 'waiting' && reviewed && (
             <ReviewFirst>
-              <TaskReview result={job.result} unchecked={job.unchecked} />
+              <TaskReview result={job.result} unchecked={job.unchecked} subjectId={job.subjectId} />
             </ReviewFirst>
           )}
           {job.status === 'waiting' && !adults && job.result.words.length > 0 && (

@@ -44,6 +44,7 @@ export function loggingWorld(saveAs: string | null = '/tmp/saved.jsonl') {
       version: () => '1.0.0',
       applyTheme: () => {},
       restart: () => {},
+      openVoiceSettings: async () => true,
       pickFolder: async () => null,
       saveFileAs: async () => saveAs,
     },

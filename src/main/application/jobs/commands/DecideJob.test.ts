@@ -160,3 +160,16 @@ test('no to a find: its address goes on the list of rejected pages, and Ibis hea
     },
   );
 });
+
+test('the languages of a material reach the subject with the approval, never with a rejection', async () => {
+  const GREEK = { tag: 'el-GR', name: 'Griechisch', letters: ['ά'] };
+  const withGreek = () => ({ result: { ...waitingJob('job-1').result!, languages: [GREEK] } });
+  const refused = jobMediator(withGreek());
+  await refused.decide({ approve: false });
+  assert.equal(refused.subjects.subjects[0].languages, undefined);
+
+  const w = jobMediator(withGreek());
+  await w.decide();
+  assert.deepEqual(w.subjects.subjects[0].languages, [GREEK]);
+  assert.equal(w.content.words[0].answerLang, 'el-GR', 'an untagged word is in the main language of its subject');
+});

@@ -6,6 +6,7 @@ import type { AnswerOutcome } from '../../domain/practice/types.ts';
 import { kidScene } from '../../domain/representations/kidScene.ts';
 import { sceneOf } from '../../domain/representations/resolve.ts';
 import { NO_SCHOOL_WAY, type SchoolWayOf } from '../../domain/workspace/schoolWays.ts';
+import { listenPart } from './listenView.ts';
 
 export function practiceView(practice: Practice, schoolWay: SchoolWayOf = NO_SCHOOL_WAY): PracticeView {
   const run = practice.current;
@@ -26,6 +27,8 @@ export function practiceView(practice: Practice, schoolWay: SchoolWayOf = NO_SCH
       kind: t.kind,
       question: t.question,
       ...(t.choices ? { choices: t.choices } : {}),
+      ...(t.answerLang ? { answerLang: t.answerLang } : {}),
+      ...listenPart(practice),
       ...(t.graphic ? { graphic: t.graphic } : {}),
       ...(scene ? { representation: kidScene(scene, done) } : {}),
       ...(t.original && !scene ? { original: true as const } : {}),

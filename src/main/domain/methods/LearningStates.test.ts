@@ -108,3 +108,23 @@ test('a mistake is never negative progress', () => {
   const progress = learning.record({ answers: [wrong('a')], topics: topics('a'), today: TODAY });
   assert.deepEqual(progress, { boxMoves: 0, newlySecure: 0, securedTopicIds: [], secureWords: 0 });
 });
+
+test('a direction learns on its own, and a badge for words counts words only', () => {
+  const learning = LearningStates.restore('kim', {
+    a: almostSecure,
+    'a~hear-write': almostSecure,
+  });
+  const [entry] = topics('a');
+  const heard = { ...entry.items[0], id: 'a~hear-write', heardWordId: 'a' };
+  const withHeard = [{ ...entry, items: [...entry.items, heard] }];
+  const before = learning.states.a;
+  learning.record({ answers: [right('a~hear-write')], topics: withHeard, today: TODAY, session: 'run-1' });
+  assert.deepEqual(learning.states.a, before);
+  assert.equal(learning.states['a~hear-write'].last, TODAY);
+  learning.record({ answers: [right('a')], topics: withHeard, today: TODAY, session: 'run-1' });
+  const secured = learning.takeEvents().filter((e) => /Secure/.test(e.type));
+  assert.ok(
+    secured.every((e) => !JSON.stringify(e).includes('hear-write')),
+    JSON.stringify(secured),
+  );
+});

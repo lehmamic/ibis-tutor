@@ -79,7 +79,8 @@ export class LearningStates extends Entity {
       (n, { method, items }) =>
         n +
         method.summary(
-          items.filter((i) => i.kind === 'word'),
+          // Why without the heard ones: «10 Wörter sicher» counts words, not the ways a word is practised.
+          items.filter((i) => i.kind === 'word' && !i.heardWordId),
           this.#states,
           today,
         ).secure,

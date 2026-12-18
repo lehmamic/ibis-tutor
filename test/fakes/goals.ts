@@ -40,6 +40,7 @@ import type { Job, MaterialFile } from '../../src/main/domain/material/types.ts'
 import { LearningStates } from '../../src/main/domain/methods/LearningStates.ts';
 import type { ItemStates } from '../../src/main/domain/methods/types.ts';
 import { withSuggestions } from '../../src/main/domain/practice/amounts.ts';
+import { SubjectList } from '../../src/main/domain/subjects/SubjectList.ts';
 import type { TopicFiles } from '../../src/main/domain/topics/TopicBook.ts';
 import type { TopicProps } from '../../src/main/domain/topics/types.ts';
 import { GoalBookSessions, type GoalFileName } from '../../src/main/infrastructure/persistence/GoalBookSessions.ts';
@@ -141,6 +142,8 @@ export class FakeLocks implements ILockManager {
   }
 }
 
+const goalSubject = (id: string) => ({ id, name: id, color: '#24365e', book: '', material: 0 });
+
 export function goalDeps(options: { subjects?: string[]; settings?: Partial<PlanSettings> } = {}) {
   const goals = new InMemoryGoalRepository();
   const topics = new InMemoryTopicRepository();
@@ -168,7 +171,10 @@ export function goalDeps(options: { subjects?: string[]; settings?: Partial<Plan
   const deps: GoalDeps = {
     goals,
     topics,
-    subjects: { exists: async (_kid, subject) => subjects.includes(subject) },
+    subjects: {
+      exists: async (_kid, subject) => subjects.includes(subject),
+      read: async (kidId) => SubjectList.restore(kidId, subjects.map(goalSubject)),
+    },
     content: { read: async (kidId) => ContentBook.restore(kidId, copy(content)) },
     learning: { read: async (kidId) => LearningStates.restore(kidId, copy(learning.states)) },
     methods: testMethods,

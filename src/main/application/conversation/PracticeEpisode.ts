@@ -1,4 +1,5 @@
 import type { TaskModel, TutorView } from '../../../shared/views/ibis.ts';
+import type { SpokenText } from '../../../shared/views/languages.ts';
 import type { IPracticeEpisode, PracticeEnd, PracticePart } from '../abstractions/IIbisSessions.ts';
 import { Episode, type EpisodePorts } from './Episode.ts';
 
@@ -20,6 +21,7 @@ export class PracticeEpisode extends Episode implements IPracticeEpisode {
   private notes?: { shownId: string; texts: string[] };
   private model?: { shownId: string; shown: TaskModel };
   private kidQuestion?: string;
+  private speech?: SpokenText & { id: number };
 
   constructor(kidId: string, opening: PracticeOpening, hooks: PracticeHooks, ports: EpisodePorts) {
     super(kidId, ports);
@@ -66,6 +68,11 @@ export class PracticeEpisode extends Episode implements IPracticeEpisode {
     return true;
   }
 
+  speak(text: SpokenText): void {
+    this.speech = { ...text, id: (this.speech?.id ?? 0) + 1 };
+    this.changed();
+  }
+
   ask(text: string): void {
     this.kidQuestion = text;
     this.tell('[kid] ' + text);
@@ -88,6 +95,7 @@ export class PracticeEpisode extends Episode implements IPracticeEpisode {
       error: this.error,
       coach: this.coach && !this.coach.noteOf ? { id: this.coach.id, text: this.coach.text } : undefined,
       kidQuestion: this.kidQuestion,
+      ...(this.speech ? { speech: this.speech } : {}),
     };
   }
 

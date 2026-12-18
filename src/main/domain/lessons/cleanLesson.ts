@@ -1,6 +1,8 @@
 import { cleanCheck } from '../content/mathContent.ts';
 import { cleanTask } from '../content/variant.ts';
 import { KidError } from '../KidError.ts';
+import { isForeign, languageTag } from '../languages/languageTag.ts';
+import type { LanguageTag } from '../languages/types.ts';
 import type { AskedQuestion } from '../material/homework.ts';
 import { checkNumber, simplify } from '../practice/checkAnswer.ts';
 import { modelScene } from '../representations/modelScene.ts';
@@ -63,6 +65,12 @@ export function lessonText(x: unknown, max: number): string {
   return MARKUP.test(text) ? '' : text.slice(0, max);
 }
 
+// Why only foreign ones: the speaker button stands at what the child learns to hear, not at every German sentence.
+const langOf = (raw: Raw): { lang?: LanguageTag } => {
+  const lang = languageTag(raw.lang);
+  return lang && isForeign(lang) ? { lang } : {};
+};
+
 function cleanSource(x: unknown, ctx: LessonContext): LessonSource | null {
   const raw = record(x);
   const materialId = typeof raw.materialId === 'string' ? raw.materialId : '';
@@ -106,6 +114,7 @@ function cleanQuestion(raw: Raw, source: LessonSource, ctx: LessonContext): Ques
     question: task.question,
     ...(task.kind === 'choice' ? { choices } : {}),
     solutions: task.solutions,
+    ...(task.answerLang ? { answerLang: task.answerLang } : {}),
     explain: lessonText(task.explain, LESSON_LIMITS.text),
     ...(check ? { check } : {}),
     source,
@@ -127,7 +136,7 @@ function cleanExample(raw: Raw, source: LessonSource, ctx: LessonContext): Examp
   if (!problem || !result || !steps.length || repeatsAny(ctx, [problem, ...steps, result])) return null;
   const check = cleanCheck(raw.check);
   if (ctx.math && !checkFits(check?.result, result)) return null;
-  return { type: 'example', problem, steps, result, ...(check ? { check } : {}), source };
+  return { type: 'example', problem, ...langOf(raw), steps, result, ...(check ? { check } : {}), source };
 }
 
 function cleanPicture(raw: Raw, source: LessonSource, ctx: LessonContext): PictureBlock | null {
@@ -167,7 +176,7 @@ export function cleanBlock(x: unknown, ctx: LessonContext): LessonBlock | null {
     case 'text':
     case 'rule': {
       const text = lessonText(raw.text, LESSON_LIMITS.text);
-      return text && !repeatsAny(ctx, [text]) ? { type: raw.type, text, source } : null;
+      return text && !repeatsAny(ctx, [text]) ? { type: raw.type, text, ...langOf(raw), source } : null;
     }
     case 'example':
       return cleanExample(raw, source, ctx);

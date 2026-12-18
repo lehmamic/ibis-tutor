@@ -50,6 +50,7 @@ test('the window opens before the kids are prepared and the Claude check waits f
     version: () => '9.9.9',
     applyTheme() {},
     restart() {},
+    openVoiceSettings: async () => true,
     pickFolder: async () => null,
     saveFileAs: async () => null,
     open() {},

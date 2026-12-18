@@ -533,6 +533,7 @@ Shipped migrations are never changed.
 | v27 | Finished jobs name the agent that did them (`timing.agent`); up to now that was always Claude | next release |
 | v28 | Homework photos: jobs of kind `photo-reading` with `homework`, exercises with `homeworkJobId`; no data changes, the version keeps an older app out | next release |
 | v29 | The list of agents in `settings.json` names Codex, switched off; everything else stays | next release |
+| v30 | Language subjects keep a language profile (`subjects.json`: `languages`), words and tasks carry the tag of their language (`questionLang`, `answerLang`); listening stays off until the parents turn it on | next release |
 
 ## Structure
 

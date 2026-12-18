@@ -1,7 +1,12 @@
 import { checkProblem, mayHoldMath, needsCheck, type SubjectRef } from '../content/mathContent.ts';
 import type { Task } from '../content/types.ts';
 import { cleanTask } from '../content/variant.ts';
+import { cleanLanguageProfiles } from '../languages/cleanLanguageProfile.ts';
+import { languageTag } from '../languages/languageTag.ts';
+import { resultLanguages } from '../languages/resultLanguages.ts';
+import type { LanguageTag } from '../languages/types.ts';
 import { cleanDiagnosis } from '../practice/mathLabels.ts';
+import { listeningTasks } from './listeningTasks.ts';
 import { MAX_RESULT_BLOCKS } from './resultBlocks.ts';
 import type { MaterialFileNote, MaterialResult, SheetMistake } from './types.ts';
 
@@ -25,22 +30,31 @@ export function cleanResult(
   const tasks = list(d.tasks)
     .slice(0, 60 * pageCount)
     .map((t) => withFile(cleanTask(t), fileOf(t)))
-    .filter((t): t is NewTask => t !== null);
+    .filter((t): t is NewTask => t !== null)
+    .concat(listeningTasks(list(d.listening), pageCount, fileOf));
   const accepted = tasks.filter((t) => !needsCheck(subject, t.kind) || !checkProblem(t));
   const refused = tasks.length - accepted.length;
   const kind = d.kind === 'worksheet' ? 'worksheet' : d.kind === 'exercises' ? 'exercises' : 'textbook';
   const mistakes = kind === 'worksheet' && mayHoldMath(subject) ? cleanMistakes(list(d.mistakes), files) : [];
+  const words = list(d.words)
+    .slice(0, 200 * pageCount)
+    .map((w) => {
+      const file = fileOf(w);
+      return {
+        question: str(w.question, 120),
+        answer: str(w.answer, 120),
+        ...tagOf('questionLang', w.questionLang),
+        ...tagOf('answerLang', w.answerLang),
+        ...(file ? { file } : {}),
+      };
+    })
+    .filter((w) => w.question && w.answer);
+  const languages = resultLanguages({ words, tasks: accepted }, cleanLanguageProfiles(d.languages));
   return {
     summary: str(d.summary, 400),
     kind,
     tasks: accepted.map((t) => withReading(t, files.length > 0, needsCheck(subject, t.kind))),
-    words: list(d.words)
-      .slice(0, 200 * pageCount)
-      .map((w) => {
-        const file = fileOf(w);
-        return { question: str(w.question, 120), answer: str(w.answer, 120), ...(file ? { file } : {}) };
-      })
-      .filter((w) => w.question && w.answer),
+    words,
     stumblingBlocks: list(d.stumblingBlocks)
       .slice(0, MAX_RESULT_BLOCKS)
       .map((s) => str(s, 160)),
@@ -50,8 +64,14 @@ export function cleanResult(
     ...(notes.length ? { files: notes } : {}),
     ...(refused ? { refused } : {}),
     ...(mistakes.length ? { mistakes } : {}),
+    ...(languages.length ? { languages } : {}),
   };
 }
+
+const tagOf = <K extends string>(key: K, raw: unknown): Partial<Record<K, LanguageTag>> => {
+  const tag = languageTag(raw);
+  return tag ? ({ [key]: tag } as Record<K, LanguageTag>) : {};
+};
 
 const PROBLEM_CHARS = 160;
 const MISTAKES = 30;

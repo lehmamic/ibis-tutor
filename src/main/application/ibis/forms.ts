@@ -3,7 +3,7 @@ import type { IbisForm, MissionChoice } from '../../../shared/views/ibis.ts';
 import type { DayMinutes } from '../../domain/goals/DayTimes.ts';
 import { liveScope, practiceScope } from '../../domain/topics/scope.ts';
 import { canonical } from '../../domain/topics/Topic.ts';
-import type { ResolvedLimit, SelfRatingLevel, TopicProps } from '../../domain/topics/types.ts';
+import type { PracticeScope, SelfRatingLevel, TopicProps } from '../../domain/topics/types.ts';
 import { STATE_SESSIONS, topicState } from '../methods/topicState.ts';
 import { answeredTopicIds, SELF_RATING_NAMES } from '../topics/selfRatings.ts';
 import type { IbisDeps } from './IbisDeps.ts';
@@ -45,7 +45,7 @@ export type SelfRatingAsk = { goalId?: string; topicIds: readonly string[] };
 
 export type SelfRatingForm = { form?: TopicsForm; answered: string[]; diverging: string[] };
 
-type AskedTopics = { ids: string[]; limit?: ResolvedLimit };
+type AskedTopics = { ids: string[]; scope?: Omit<PracticeScope, 'topicIds'> };
 
 async function askedTopics(
   deps: IbisDeps,
@@ -60,12 +60,12 @@ async function askedTopics(
   }
   const goal = (await deps.goals.read(kidId)).goal(ask.goalId);
   if (!goal?.isActive) throw unknownGoal(ask.goalId);
-  const { topicIds: ids, limit } = practiceScope(topics, undefined, goal.state);
+  const { topicIds: ids, ...scope } = practiceScope(topics, undefined, goal.state);
   if (!ids.length)
     throw new Error(
       'This goal has no topics yet. Ask the kid which topics come in the exam and save them with update_goal (topicIds from get_overview) first.',
     );
-  return { ids, ...(limit ? { limit } : {}) };
+  return { ids, scope };
 }
 
 // Why a topic with answers comes back when its rating diverges: comparing the two is what the kid learns from.
@@ -77,7 +77,7 @@ export async function selfRatingForm(deps: IbisDeps, kidId: string, ask: SelfRat
     deps.sessions.recent(kidId, STATE_SESSIONS),
   ]);
   const topics = topicBook.list();
-  const { ids, limit } = await askedTopics(deps, kidId, ask, topics);
+  const { ids, scope } = await askedTopics(deps, kidId, ask, topics);
   const answered = answeredTopicIds(topics, [...content.tasks, ...content.words], content.states);
   const levels = ratings.all(topics);
   const source = {
@@ -93,7 +93,7 @@ export async function selfRatingForm(deps: IbisDeps, kidId: string, ask: SelfRat
   };
   const topicOf = (id: string) => topics.find((t) => t.id === id)!;
   const diverging = ids.filter(
-    (id) => answered.has(id) && levels[id] && topicState(source, topicOf(id), limit).selfRating?.fits === false,
+    (id) => answered.has(id) && levels[id] && topicState(source, topicOf(id), scope).selfRating?.fits === false,
   );
   const open = ids.filter((id) => !answered.has(id) || diverging.includes(id));
   const name = (id: string) => topicOf(id).name;

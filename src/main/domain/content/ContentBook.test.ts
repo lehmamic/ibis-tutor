@@ -219,3 +219,38 @@ test('a new template version replaces the snapshot of every task whose values st
   assert.deepEqual(book.task('t-4')?.representation?.values, { n: 7 });
   assert.equal(book.task('t-4')?.graphic, undefined, 'the traced fallback goes once a template draws the task');
 });
+
+test('words keep their tags, an untagged answer takes the main language, and texts of two jobs stay apart', () => {
+  const book = ContentBook.restore('kim', { words: [], tasks: [] });
+  const base = job().result!;
+  const listen = { lang: 'fr-FR', textId: 'l1', lines: [{ text: 'Bonjour' }] };
+  const result = {
+    ...base,
+    words: [
+      { question: 'der Wald', answer: 'forest', questionLang: 'de-CH', answerLang: 'en-GB' },
+      { question: 'der See', answer: 'le lac' },
+    ],
+    tasks: [{ ...base.tasks[0], listen }],
+  };
+  const next = ids();
+  book.addFromJob(job({ result }), next, 'fr-FR');
+  book.addFromJob(job({ id: 'job-2', materialId: 'm-2', result }), next, 'fr-FR');
+  assert.deepEqual(
+    book.words.slice(0, 2).map((w) => [w.questionLang, w.answerLang]),
+    [
+      ['de-CH', 'en-GB'],
+      [undefined, 'fr-FR'],
+    ],
+  );
+  assert.deepEqual(
+    book.tasks.map((t) => t.listen?.textId),
+    ['job-1-l1', 'job-2-l1'],
+  );
+});
+
+test('an untagged answer to a question in the main language stays untagged', () => {
+  const book = ContentBook.restore('kim', { words: [], tasks: [] });
+  const words = [{ question: 'la mère', answer: 'die Mutter', questionLang: 'fr-CH' }];
+  book.addFromJob(job({ result: { ...job().result!, words } }), ids(), 'fr-FR');
+  assert.deepEqual([book.words[0].questionLang, book.words[0].answerLang], ['fr-CH', undefined]);
+});

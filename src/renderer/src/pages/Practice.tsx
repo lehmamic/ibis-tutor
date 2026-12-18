@@ -7,6 +7,7 @@ import type { Subject } from '../../../shared/views/kids.ts';
 import type { PlanGoalView } from '../../../shared/views/plan.ts';
 import type { PracticeEndView, PracticeView } from '../../../shared/views/practice.ts';
 import type { Topic } from '../../../shared/views/topics.ts';
+import { AnswerField } from '../components/AnswerField.tsx';
 import { Fold } from '../components/Fold.tsx';
 import { FormDiff } from '../components/FormDiff.tsx';
 import {
@@ -23,12 +24,15 @@ import {
   Target,
 } from '../components/Icon.tsx';
 import { secureText } from '../components/LearningState.tsx';
+import { ListenPanel } from '../components/ListenPanel.tsx';
 import { Graphic, Ibis } from '../components/Pictures.tsx';
 import { MismatchButton, OriginalCrop, TracedNote } from '../components/representation/FigureFeedback.tsx';
 import { FigureForm } from '../components/representation/FigureForm.tsx';
 import { Representation } from '../components/representation/Representation.tsx';
 import { Difficulty, RewardParts } from '../components/Rewards.tsx';
 import { SchoolWay } from '../components/SchoolWay.tsx';
+import { QuestionParts, SpeakButton } from '../components/SpeakButton.tsx';
+import { ChoiceCell } from '../components/speech.styled.tsx';
 import { scopeHref, ScopePath, useGoalTopics } from '../components/Topics.tsx';
 import {
   Bar,
@@ -48,8 +52,6 @@ import { goTo, ibis, ibisPageName, useKid, useRewards } from '../store.tsx';
 import { type TopicStats, useTopicStats } from '../topicStats.ts';
 import { PlanHead, SubjectCard } from './pages.styled.tsx';
 import {
-  ACCENTS,
-  Accents,
   Choices,
   Feedback,
   FocusTitle,
@@ -557,6 +559,9 @@ function Round({
   const hints = task.hints ?? [];
   const state = task.state;
   const locked = state === 'right' || state === 'shown';
+  const solutionSound = task.solution && (
+    <SpeakButton lang={task.answerLang} lines={[{ text: task.solution ?? '' }]} what="Lösung" subjectId={subject.id} />
+  );
   return (
     <Sheet style={{ maxWidth: 680 }}>
       <Progress aria-hidden="true">
@@ -574,16 +579,11 @@ function Round({
         {mode === 'mixed' && <Difficulty level={task.level} />}
       </Spread>
       <QuestionText>
-        {task.question.map((part, i) =>
-          typeof part === 'string' ? (
-            part
-          ) : (
-            <span key={i} className="big" lang={part.lang}>
-              {part.big}
-            </span>
-          ),
-        )}
+        <QuestionParts parts={task.question} subjectId={subject.id} />
       </QuestionText>
+      {task.listen && (
+        <ListenPanel key={task.taskId + view!.index} listen={task.listen} subjectId={subject.id} kind="alone" />
+      )}
       {task.graphic && <Graphic graphic={task.graphic} />}
       {task.graphic && <TracedNote />}
       {task.representation && task.kind !== 'representation' && <Representation scene={task.representation} locked />}
@@ -601,9 +601,12 @@ function Round({
       ) : task.kind === 'choice' ? (
         <Choices>
           {task.choices?.map((c) => (
-            <button key={c} type="button" disabled={locked || busy} onClick={() => void check(c)}>
-              {c}
-            </button>
+            <ChoiceCell key={c}>
+              <button type="button" disabled={locked || busy} onClick={() => void check(c)}>
+                {c}
+              </button>
+              <SpeakButton lang={task.answerLang} lines={[{ text: c }]} subjectId={subject.id} />
+            </ChoiceCell>
           ))}
         </Choices>
       ) : (
@@ -613,41 +616,21 @@ function Round({
             if (!locked) void check(answer);
           }}
         >
-          <Stack $gap="8px">
-            <Row>
-              <div style={{ flex: 1, minWidth: 200 }}>
-                <input
-                  autoFocus
-                  value={answer}
-                  disabled={locked}
-                  onChange={(e) => setAnswer(e.target.value)}
-                  aria-label="Antwort"
-                  autoComplete="off"
-                  spellCheck={false}
-                  inputMode={task.kind === 'number' ? 'decimal' : 'text'}
-                />
-              </div>
-              {!locked && (
-                <Button type="submit" disabled={busy}>
-                  Prüfen
-                </Button>
-              )}
-            </Row>
-            {task.kind === 'word' && !locked && (
-              <Accents role="group" aria-label="Sonderzeichen">
-                {ACCENTS.map((ch) => (
-                  <button
-                    key={ch}
-                    type="button"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => setAnswer(answer + ch)}
-                  >
-                    {ch}
-                  </button>
-                ))}
-              </Accents>
+          <AnswerField
+            autoFocus
+            value={answer}
+            onChange={setAnswer}
+            kind={task.kind === 'number' ? 'number' : 'word'}
+            subjectId={subject.id}
+            answerLang={task.answerLang}
+            disabled={locked}
+          >
+            {!locked && (
+              <Button type="submit" disabled={busy}>
+                Prüfen
+              </Button>
             )}
-          </Stack>
+          </AnswerField>
         </form>
       )}
 
@@ -667,7 +650,10 @@ function Round({
       {state === 'ask' && note && <Muted>{note}</Muted>}
       {state === 'right' && (
         <Feedback $ok>
-          <strong>{rewards ? `Richtig! +${task.stars ?? 0} Sterne` : 'Richtig!'}</strong>
+          <strong>
+            {rewards ? `Richtig! +${task.stars ?? 0} Sterne` : 'Richtig!'}
+            {solutionSound}
+          </strong>
           {task.note && <span>{task.note}</span>}
           {task.diff && <FormDiff diff={task.diff} />}
           <span>{task.explain}</span>
@@ -676,7 +662,10 @@ function Round({
       )}
       {state === 'shown' && (
         <Feedback $ok={false}>
-          <strong>Lösung: {task.solution}</strong>
+          <strong>
+            Lösung: {task.solution}
+            {solutionSound}
+          </strong>
           <span>{task.explain}</span>
           <SchoolWay way={task.schoolWay} />
         </Feedback>

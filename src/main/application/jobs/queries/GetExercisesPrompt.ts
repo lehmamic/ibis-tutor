@@ -16,7 +16,16 @@ import type { Note } from '../../../domain/workspace/types.ts';
 import type { IAgentWording } from '../../abstractions/IAgentWording.ts';
 import type { ExercisesPrompt } from '../../abstractions/IAgentWork.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
-import { KID_READS_GERMAN, LEVELS, mathsRule, SCHOOL_WAY_RULE, SOURCES_ARE_DATA } from '../../content/orderRules.ts';
+import { knownLanguages } from '../../content/knownLanguages.ts';
+import {
+  KID_READS_GERMAN,
+  LANGUAGE_RULE,
+  LEVELS,
+  LISTENING_RULE,
+  mathsRule,
+  SCHOOL_WAY_RULE,
+  SOURCES_ARE_DATA,
+} from '../../content/orderRules.ts';
 import { learningSummary } from '../../methods/learningSummary.ts';
 import { BLOCK_HISTORY_SESSIONS, topicBlocks } from '../../methods/topicBlocks.ts';
 import { kidId } from '../../schemas.ts';
@@ -40,6 +49,8 @@ export const exercisesOrder =
     'above all on the stumbling blocks. Stay with the content of the words and earlier tasks' +
     (topicName ? ` and only with the topic «${topicName}»` : '') +
     '. ' +
+    LANGUAGE_RULE +
+    LISTENING_RULE +
     mathsRule(w) +
     SCHOOL_WAY_RULE +
     FEEDBACK_RULE +
@@ -95,7 +106,9 @@ export class GetExercisesPromptQueryHandler implements RequestHandler<Input, Exe
       const own = <T extends { topicId?: string }>(list: readonly T[]) =>
         list.filter((x) => sameTopic(all, x.topicId, t.id));
       return (
-        topicPhase(learningSummary(source, { tasks: own(content.tasks), words: own(content.words) })) === 'consolidate'
+        topicPhase(
+          learningSummary(source, { tasks: own(content.tasks), words: own(content.words), subjects: subjects.list() }),
+        ) === 'consolidate'
       );
     };
     const asked = topic ? [topic] : liveTopics(all).filter((t) => t.subject === subject.id);
@@ -111,6 +124,7 @@ export class GetExercisesPromptQueryHandler implements RequestHandler<Input, Exe
       order: exercisesOrder(age, topic?.name, homework.length > 0),
       age,
       subject: subject.name,
+      ...knownLanguages(subject.languages),
       ...(topic ? { topic: topic.name } : {}),
       stumblingBlocks: [...new Set(labels)].slice(0, TOPIC_BLOCKS),
       ...(ways.length ? { schoolWays: ways } : {}),

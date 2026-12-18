@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { answerStars } from '../progress/rewards.ts';
 import { ROUND_ITEMS, SESSION_ITEMS_MAX } from './amounts.ts';
 import { WRITE_SOMETHING } from './checkAnswer.ts';
-import { mistakeTag, Practice } from './Practice.ts';
+import { mistakeTag, NO_PLAYS_LEFT, NOTHING_TO_HEAR, Practice } from './Practice.ts';
 import type { PracticeInfo, PracticeTask } from './types.ts';
 
 const task = (id: string, over: Partial<PracticeTask> = {}): PracticeTask => ({
@@ -347,4 +347,62 @@ test('with Ibis: a session shows the longest planned round and its variants, and
   for (let i = 0; i < ROUND_ITEMS.max; i++) p.put(task('t' + i));
   for (let i = ROUND_ITEMS.max; i < SESSION_ITEMS_MAX; i++) p.put(task('v' + i), 't0');
   assert.throws(() => p.put(task('late')), /long enough/);
+});
+
+const TEXT = { lang: 'fr-FR', textId: 'l1', questions: 2, lines: [{ text: 'Je suis dans la forêt.' }] };
+
+test('a listening task is heard as often as the child likes, in a test three times, also after a restart', () => {
+  const learn = alone([task('a', { listen: TEXT })]);
+  for (let i = 0; i < 5; i++) assert.deepEqual(learn.hear().lines, TEXT.lines);
+  assert.equal(learn.playsLeft, undefined);
+
+  const p = Practice.withIbis('kim', info('test'));
+  const { shownId } = p.put(task('a', { listen: TEXT }));
+  p.hear(shownId);
+  p.hear(shownId);
+  const back = Practice.restore('kim', JSON.parse(JSON.stringify(p.toState())))!;
+  assert.equal(back.playsLeft, 1);
+  back.hear(shownId);
+  assert.throws(() => back.hear(shownId), { message: NO_PLAYS_LEFT });
+});
+
+test('nothing is heard without a listening task or for a task that is gone', () => {
+  assert.throws(() => alone([task('a')]).hear(), { message: NOTHING_TO_HEAR });
+  const p = Practice.withIbis('kim', info('learn'));
+  p.put(task('a', { listen: TEXT }));
+  assert.throws(() => p.hear('s99'), { message: NOTHING_TO_HEAR });
+});
+
+test('the text shows only when the last question about it is over', () => {
+  const p = alone([task('a', { listen: TEXT }), task('b', { listen: TEXT })]);
+  assert.equal(p.transcript, undefined);
+  p.answer('la mère');
+  assert.equal(p.transcript, undefined, 'another question about this text is still to come');
+  p.next();
+  assert.equal(p.transcript, undefined);
+  p.answer('la mère');
+  assert.deepEqual(p.transcript, TEXT);
+
+  const ibis = Practice.withIbis('kim', info('learn'));
+  ibis.put(task('a', { listen: TEXT }));
+  ibis.answer('la mère');
+  assert.equal(ibis.transcript, undefined);
+  ibis.put(task('b', { listen: TEXT }));
+  ibis.answer('la mère');
+  assert.deepEqual(ibis.transcript, TEXT);
+});
+
+test('an answer by ear counts for its direction and keeps it in the session', () => {
+  const p = alone([task('word-w1~hear-write', { wordId: 'w1', direction: 'hear-write', listen: TEXT })]);
+  p.answer('la mère');
+  assert.deepEqual(p.itemAnswers, [{ itemId: 'w1~hear-write', correct: true }]);
+  const [answered] = p.toSession('2026-12-07T10:05:00.000Z')!.tasks;
+  assert.deepEqual([answered.wordId, answered.direction, answered.taskId], ['w1', 'hear-write', undefined]);
+});
+
+test('a practice remembers whether listening belongs to it', () => {
+  const p = Practice.alone('kim', { ...info(), listening: false }, [task('a')]);
+  assert.equal(p.scope.listening, false);
+  assert.equal(Practice.restore('kim', JSON.parse(JSON.stringify(p.toState())))!.scope.listening, false);
+  assert.equal('listening' in alone([task('a')]).scope, false);
 });

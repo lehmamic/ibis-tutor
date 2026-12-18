@@ -1,4 +1,3 @@
-import { wordTask } from '../../domain/content/pick.ts';
 import type { Task } from '../../domain/content/types.ts';
 import { byTopic } from '../../domain/methods/itemGroups.ts';
 import { LearningStates } from '../../domain/methods/LearningStates.ts';
@@ -17,7 +16,16 @@ import {
 import type { Practice } from '../../domain/practice/Practice.ts';
 import { scopeItems, WHOLE_SUBJECT } from '../../domain/topics/scope.ts';
 import type { ItemKind, PracticeScope, SelfRating, TopicProps } from '../../domain/topics/types.ts';
-import { type LearningContent, taskItem, wordItem } from './learningItems.ts';
+import {
+  audibleTasks,
+  heardItems,
+  type LearningContent,
+  listeningIn,
+  taskItem,
+  taskToShow,
+  wordItem,
+  wordToShow,
+} from './learningItems.ts';
 import { answeredTopics } from './recordAnswers.ts';
 
 export const MAX_ROUND = ROUND_ITEMS.max;
@@ -45,6 +53,7 @@ export type RoundRequest = {
   count: number;
   recent?: readonly string[];
   topicAlone?: boolean;
+  forPaper?: boolean;
 };
 
 export type RoundItem = RoundEntry & { kind: ItemKind; task: Task };
@@ -59,9 +68,11 @@ export function nextRound(source: RoundSource, request: RoundRequest): Round {
     ? poolOf(source, { ...request, scope: WHOLE_SUBJECT })
     : asked;
   const { tasks, words } = pool.content;
+  const heard = heardItems(pool.content);
   const byId = new Map<string, { kind: ItemKind; task: Task }>([
-    ...tasks.map((t) => [t.id, { kind: 'task', task: { ...t } }] as const),
-    ...words.map((w) => [w.id, { kind: 'word', task: wordTask(w) }] as const),
+    ...tasks.map((t) => [t.id, { kind: 'task', task: taskToShow(t, pool.content.subjects) }] as const),
+    ...words.map((w) => [w.id, { kind: 'word', task: wordToShow(w, undefined, pool.content)! }] as const),
+    ...heard.map((h) => [h.item.id, { kind: 'word', task: wordToShow(h.word, h.direction, pool.content)! }] as const),
   ]);
   const ratings = source.ratings ?? {};
   const items = buildRound(pool.groups, source.states, {
@@ -75,7 +86,22 @@ export function nextRound(source: RoundSource, request: RoundRequest): Round {
     blocked: blockedItems(source.blocks),
     finalPass: request.step?.kind === 'finalPass',
   }).map((entry) => ({ ...entry, ...byId.get(entry.id)! }));
-  return { phases: pool.phases, items };
+  return { phases: pool.phases, items: textsTogether(items) };
+}
+
+// Why: the questions of one text belong together, so the child hears it once and not again after other tasks.
+function textsTogether(items: readonly RoundItem[]): RoundItem[] {
+  const textOf = (i: RoundItem) => i.task.listen?.textId;
+  const first = new Map<string, number>();
+  items.forEach((item, at) => {
+    const text = textOf(item);
+    if (text && !first.has(text)) first.set(text, at);
+  });
+  const place = (item: RoundItem, at: number) => first.get(textOf(item) ?? '') ?? at;
+  return items
+    .map((item, at) => ({ item, at, place: place(item, at) }))
+    .sort((a, b) => a.place - b.place || a.at - b.at)
+    .map(({ item }) => item);
 }
 
 const blockedItems = (blocks: RoundSource['blocks']): Set<string> =>
@@ -85,7 +111,8 @@ type Pool = { content: LearningContent; groups: ReturnType<typeof byTopic>; phas
 
 function poolOf(source: RoundSource, request: PoolRequest): Pool {
   const content = roundPool(source, request);
-  const items = inTurns(content.words.map(wordItem), content.tasks.map(taskItem));
+  const words = [...content.words.map(wordItem), ...heardItems(content).map((h) => h.item)];
+  const items = inTurns(words, content.tasks.map(taskItem));
   const groups = byTopic(items, source.topics, source.methods);
   const phases = topicPhases(groups, source.states, source.today).flatMap(({ group, phase }) =>
     group.topic ? [{ topicId: group.topic.id, topic: group.topic.name, phase, label: PHASE_LABELS[phase] }] : [],
@@ -128,10 +155,13 @@ function roundKind(source: PoolSource, request: PoolRequest): RoundKind {
 function roundPool({ topics, content, withheld }: PoolSource, request: PoolRequest): LearningContent {
   const { subjectId, scope = WHOLE_SUBJECT, step } = request;
   const only = request.only ?? (step?.kind === 'flashcards' ? 'word' : undefined);
+  const subjects = request.forPaper
+    ? listeningIn(content.subjects, { listening: false })
+    : listeningIn(content.subjects, scope);
   const words = only === 'task' ? [] : scopeItems(topics, subjectId, scope, content.words, 'word');
   const open = withheld?.size ? content.tasks.filter((t) => !withheld.has(t.id)) : content.tasks;
-  const tasks = only === 'word' ? [] : scopeItems(topics, subjectId, scope, open, 'task');
-  return { tasks, words };
+  const tasks = only === 'word' ? [] : scopeItems(topics, subjectId, scope, audibleTasks(open, subjects), 'task');
+  return { tasks, words, subjects };
 }
 
 // Why loosely: the topics of goals and of tasks are written by different people.
@@ -150,7 +180,7 @@ export function statesDuring(source: RoundSource, practice: Practice): ItemState
   const now = LearningStates.restore(practice.id, source.states);
   now.record({
     answers: practice.itemAnswers,
-    topics: answeredTopics(source.methods, source.topics, source.content),
+    topics: answeredTopics(source.methods, source.topics, source.content, practice.itemAnswers),
     today: source.today,
   });
   return now.states;

@@ -1,5 +1,6 @@
 import type { Reading, Task } from './content.ts';
 import type { Diagnosis, SubjectId } from './kids.ts';
+import type { LanguageProfile, LanguageTag } from './languages.ts';
 import type { LessonDraft, ReferenceDraft } from './lessons.ts';
 import type { KidScene, ParamValues } from './representations.ts';
 import type { AgentId } from './setup.ts';
@@ -50,7 +51,8 @@ export type JobStatus = 'running' | 'waiting' | 'approved' | 'rejected' | 'faile
 export type MaterialResult = {
   summary: string;
   kind: 'textbook' | 'worksheet' | 'exercises';
-  words: { question: string; answer: string; file?: string }[];
+  words: { question: string; answer: string; questionLang?: LanguageTag; answerLang?: LanguageTag; file?: string }[];
+  languages?: LanguageProfile[];
   tasks: Omit<Task, 'id' | 'subject'>[];
   stumblingBlocks: string[];
   goals: string[];
@@ -159,6 +161,7 @@ export type JobActionsView = {
 export type InboxJob = Omit<Job, 'find'> & {
   find?: FindView;
   newSubject: string;
+  newLanguages?: LanguageProfile[];
   actions: JobActionsView;
   progress?: JobProgressView;
   files?: BatchFileView[];

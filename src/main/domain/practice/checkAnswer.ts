@@ -1,4 +1,15 @@
-import { caseSlips, FORM_KINDS, FORM_RULES, formNote, normalise, sentenceStarts } from './formKinds.ts';
+import { APP_LANGUAGE, sameLanguage } from '../languages/languageTag.ts';
+import type { LanguageRules } from '../languages/types.ts';
+import {
+  caseSlips,
+  DEFAULT_FORM_KINDS,
+  FORM_KINDS,
+  FORM_RULES,
+  formNote,
+  normalise,
+  sentenceStarts,
+  withoutAccentMarks,
+} from './formKinds.ts';
 import { textDiff } from './textDiff.ts';
 import type { CheckResult, FormKind, PracticeTask } from './types.ts';
 
@@ -8,18 +19,18 @@ export const WRITE_SOMETHING = 'Schreib etwas hin, auch wenn du unsicher bist.';
 
 export const GERMAN = 'de';
 
-export type CheckRules = { subject?: string; strict?: readonly FormKind[] };
+export type CheckRules = { subject?: string; strict?: readonly FormKind[]; language?: LanguageRules };
 
 export const UNSPECIFIC_TAG = 'Wort';
 
 export function checkAnswer(
-  task: Pick<PracticeTask, 'kind' | 'solutions'> & Partial<Pick<PracticeTask, 'subject' | 'strict'>>,
+  task: Pick<PracticeTask, 'kind' | 'solutions'> & Partial<Pick<PracticeTask, 'subject' | 'strict' | 'rules'>>,
   answer: string,
 ): CheckResult {
   if (task.kind === 'choice') return { ok: answer === task.solutions[0] };
   return task.kind === 'number'
     ? checkNumber(answer, task.solutions[0])
-    : checkWord(answer, task.solutions, { subject: task.subject, strict: task.strict });
+    : checkWord(answer, task.solutions, { subject: task.subject, strict: task.strict, language: task.rules });
 }
 
 const tidy = (s: string): string =>
@@ -30,15 +41,18 @@ const tidy = (s: string): string =>
 
 export const simplify = (s: string): string => normalise(tidy(s).toLowerCase(), ['ligature', 'punctuation', 'spacing']);
 
-const withoutAccents = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/œ/g, 'oe');
 const withoutApostrophes = (s: string) => s.replace(/['\s]/g, '');
 const apostrophes = (s: string) => s.split("'").length - 1;
-const ARTICLES = ["l'", 'le', 'la', 'les', 'un', 'une', 'mon', 'ma', 'mes', 'the', 'a', 'an', 'der', 'die', 'das'];
-function splitArticle(s: string): [string, string] {
-  if (s.startsWith("l'")) return ["l'", s.slice(2)];
+const DEFAULT_ARTICLES: readonly (readonly string[])[] = [
+  ["l'", 'le', 'la', 'les', 'un', 'une', 'the', 'a', 'an', 'der', 'die', 'das'],
+  ['mon', 'ma', 'mes'],
+];
+function splitArticle(s: string, articles: readonly string[]): [string, string] {
+  const elided = articles.find((a) => a.endsWith("'") && s.startsWith(a));
+  if (elided) return [elided, s.slice(elided.length)];
   const i = s.indexOf(' '),
     first = i < 0 ? s : s.slice(0, i);
-  return ARTICLES.includes(first) && i > 0 ? [first, s.slice(i + 1)] : ['', s];
+  return articles.includes(first) && i > 0 ? [first, s.slice(i + 1)] : ['', s];
 }
 
 export function distance(a: string, b: string): number {
@@ -50,15 +64,20 @@ export function distance(a: string, b: string): number {
   return d[a.length][b.length];
 }
 
-const formKindsFor = (subject: string | undefined): FormKind[] =>
-  subject === GERMAN ? FORM_KINDS.filter((k) => k !== 'capital') : FORM_KINDS;
+function formKindsFor({ subject, language }: CheckRules): FormKind[] {
+  const known = language?.form ?? DEFAULT_FORM_KINDS.filter((k) => subject !== GERMAN || k !== 'capital');
+  return language?.equalLetters ? [...new Set<FormKind>([...known, 'letters'])] : [...known];
+}
 
-function involvedKinds(answer: string, solution: string, kinds: readonly FormKind[]): FormKind[] {
+type Equal = readonly string[][] | undefined;
+
+function involvedKinds(answer: string, solution: string, kinds: readonly FormKind[], equal: Equal): FormKind[] {
   const starts = sentenceStarts(solution);
   const others = (k: FormKind) => kinds.filter((x) => x !== k);
-  const same = (only: readonly FormKind[]) => normalise(answer, only, starts) === normalise(solution, only, starts);
+  const same = (only: readonly FormKind[]) =>
+    normalise(answer, only, starts, equal) === normalise(solution, only, starts, equal);
   const needed = kinds.filter((k) => !same(others(k)));
-  return needed.length ? needed : kindsThatCloseTheGap(answer, solution, kinds, starts);
+  return needed.length ? needed : kindsThatCloseTheGap(answer, solution, kinds, starts, equal);
 }
 
 function kindsThatCloseTheGap(
@@ -66,19 +85,20 @@ function kindsThatCloseTheGap(
   solution: string,
   kinds: readonly FormKind[],
   starts: readonly number[],
+  equal: Equal,
 ): FormKind[] {
   let given = answer,
     expected = solution;
   return kinds.filter((k) => {
     const before = distance(given, expected);
-    given = normalise(given, [k], starts);
-    expected = normalise(expected, [k], starts);
+    given = normalise(given, [k], starts, equal);
+    expected = normalise(expected, [k], starts, equal);
     return distance(given, expected) < before;
   });
 }
 
 function formResult(answer: string, solution: string, kinds: readonly FormKind[], rules: CheckRules): CheckResult {
-  const involved = involvedKinds(answer, solution, kinds);
+  const involved = involvedKinds(answer, solution, kinds, rules.language?.equalLetters);
   const strict = involved.find((k) => rules.strict?.includes(k));
   if (strict) return { ok: false, tag: FORM_RULES[strict].strictTag, hint: FORM_RULES[strict].strictHint };
   return {
@@ -94,11 +114,16 @@ const CASE_HINT = {
   neutral: 'Fast! Achte auf Gross- und Kleinschreibung.',
 };
 
-function caseHint(answer: string, solution: string, subject: string | undefined): string {
+const isGerman = ({ subject, language }: CheckRules): boolean =>
+  language ? sameLanguage(language.tag, APP_LANGUAGE) : subject === GERMAN;
+
+function caseHint(answer: string, solution: string, rules: CheckRules): string {
   const kinds = FORM_KINDS.filter((k) => k !== 'capital');
-  const slips = caseSlips(normalise(answer, kinds), normalise(solution, kinds), sentenceStarts(solution));
+  const equal = rules.language?.equalLetters;
+  const plain = (s: string) => normalise(s, kinds, [], equal);
+  const slips = caseSlips(plain(answer), plain(solution), sentenceStarts(solution));
   if (slips.atSentenceStartOnly) return FORM_RULES.capital.strictHint;
-  return subject === GERMAN && slips.missingCapital ? CASE_HINT.noun : CASE_HINT.neutral;
+  return isGerman(rules) && slips.missingCapital ? CASE_HINT.noun : CASE_HINT.neutral;
 }
 const APOSTROPHE_HINT = "Fast! Hier fehlt ein Apostroph (').";
 
@@ -107,44 +132,61 @@ export function checkWord(answer: string, solutions: string[], rules: CheckRules
     tidied = solutions.map(tidy);
   if (!given) return { ok: false, hint: WRITE_SOMETHING };
   if (tidied.includes(given)) return { ok: true };
-  const kinds = formKindsFor(rules.subject);
+  const kinds = formKindsFor(rules),
+    equal = rules.language?.equalLetters;
   const same = tidied.findIndex((s) => {
     const starts = sentenceStarts(s);
-    return normalise(given, kinds, starts) === normalise(s, kinds, starts);
+    return normalise(given, kinds, starts, equal) === normalise(s, kinds, starts, equal);
   });
   if (same >= 0) return formResult(given, tidied[same], kinds, rules);
-  const lower = normalise(given, kinds).toLowerCase(),
-    correct = tidied.map((s) => normalise(s, kinds).toLowerCase());
+  const lower = normalise(given, kinds, [], equal).toLowerCase(),
+    correct = tidied.map((s) => normalise(s, kinds, [], equal).toLowerCase());
   const caseOnly = correct.indexOf(lower);
-  if (caseOnly >= 0) return { ok: false, tag: 'Gross/klein', hint: caseHint(given, tidied[caseOnly], rules.subject) };
+  if (caseOnly >= 0) return { ok: false, tag: 'Gross/klein', hint: caseHint(given, tidied[caseOnly], rules) };
   if (correct.some((c) => apostrophes(c) > apostrophes(lower) && withoutApostrophes(c) === withoutApostrophes(lower)))
     return { ok: false, tag: 'Apostroph', hint: APOSTROPHE_HINT };
-  return mistakeIn(lower, correct);
+  return mistakeIn(lower, correct, rules.language);
 }
 
-function mistakeIn(a: string, correct: string[]): CheckResult {
-  const [articleA, restA] = splitArticle(a);
+const DEFAULT_ACCENT_HINT = 'Fast! Nur die Akzente stimmen noch nicht: é, è, ê, à, ç oder œ?';
+const ACCENT_LETTERS_SHOWN = 8;
+
+const anyOf = (texts: readonly string[]): string =>
+  texts.length > 1 ? `${texts.slice(0, -1).join(', ')} oder ${texts.at(-1)}` : (texts[0] ?? '');
+
+function accentHint(language: LanguageRules | undefined): string {
+  if (!language) return DEFAULT_ACCENT_HINT;
+  const accented = (language.letters ?? []).filter((l) => withoutAccentMarks(l) !== l).slice(0, ACCENT_LETTERS_SHOWN);
+  return accented.length
+    ? `Fast! Nur die Akzente stimmen noch nicht: ${anyOf(accented)}?`
+    : 'Fast! Nur die Akzente stimmen noch nicht.';
+}
+
+function mistakeIn(a: string, correct: string[], language: LanguageRules | undefined): CheckResult {
+  const groups = language?.articles ?? DEFAULT_ARTICLES;
+  const articles = groups.flat();
+  const withoutAccents = (s: string) => withoutAccentMarks(s).replace(/œ/g, 'oe');
+  const [articleA, restA] = splitArticle(a, articles);
   let best = correct[0],
     bestDistance = Infinity;
   for (const c of correct) {
-    const d = distance(withoutAccents(splitArticle(c)[1]), withoutAccents(restA));
+    const d = distance(withoutAccents(splitArticle(c, articles)[1]), withoutAccents(restA));
     if (d < bestDistance) {
       bestDistance = d;
       best = c;
     }
   }
-  const [articleB, restB] = splitArticle(best);
-  const possessive = ['mon', 'ma', 'mes'].includes(articleB);
-  if (withoutAccents(a) === withoutAccents(best))
-    return { ok: false, tag: 'Akzent', hint: 'Fast! Nur die Akzente stimmen noch nicht: é, è, ê, à, ç oder œ?' };
+  const [articleB, restB] = splitArticle(best, articles);
+  const determiners = groups.slice(1).find((g) => g.includes(articleB));
+  if (withoutAccents(a) === withoutAccents(best)) return { ok: false, tag: 'Akzent', hint: accentHint(language) };
   if (withoutAccents(a).replace(/-/g, ' ') === withoutAccents(best).replace(/-/g, ' '))
     return { ok: false, tag: 'Bindestrich', hint: 'Fast! Es fehlt ein Bindestrich (-).' };
   if (articleB && !articleA && withoutAccents(restA) === withoutAccents(restB))
     return {
       ok: false,
       tag: 'Begleiter fehlt',
-      hint: possessive
-        ? 'Das Wort stimmt. Es fehlt noch mon, ma oder mes davor.'
+      hint: determiners
+        ? `Das Wort stimmt. Es fehlt noch ${anyOf(determiners)} davor.`
         : 'Das Wort stimmt. Es fehlt noch der Begleiter davor.',
     };
   if (articleB && articleA && articleA !== articleB && withoutAccents(restA) === withoutAccents(restB))

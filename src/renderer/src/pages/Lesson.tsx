@@ -1,39 +1,29 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { failed } from '../../../shared/contracts/api.ts';
-import type { QuestionPart } from '../../../shared/views/content.ts';
 import type { LessonBlockView, LessonFeedback, LessonView } from '../../../shared/views/lessons.ts';
+import { AnswerField } from '../components/AnswerField.tsx';
 import { BookA, BookOpen, CircleCheck, Icon, Lightbulb, Lock } from '../components/Icon.tsx';
 import { Representation } from '../components/representation/Representation.tsx';
+import { QuestionParts, SpeakButton } from '../components/SpeakButton.tsx';
+import { ChoiceCell } from '../components/speech.styled.tsx';
 import { Button, Eyebrow, Muted, Row, Sheet } from '../components/ui.styled.tsx';
 import { scrollToFocus } from '../scrollToFocus.ts';
 import { goTo, ibis, useKid } from '../store.tsx';
 import { Block, Course, Example, Goal, Head, Locked, QuestionBox, RuleBox, Source } from './lesson.styled.tsx';
 import { Choices, Feedback, QuestionText } from './practice.styled.tsx';
 
-const Parts = ({ parts }: { parts: QuestionPart[] }) => (
-  <>
-    {parts.map((part, i) =>
-      typeof part === 'string' ? (
-        part
-      ) : (
-        <span key={i} className="big" lang={part.lang}>
-          {part.big}
-        </span>
-      ),
-    )}
-  </>
-);
-
 type Question = Extract<LessonBlockView, { type: 'question' }>;
 
 function QuestionBlock({
   block,
+  subjectId,
   number,
   total,
   onAnswer,
 }: {
   block: Question;
+  subjectId: string;
   number: number;
   total: number;
   onAnswer: (answer: string) => Promise<LessonFeedback | string>;
@@ -60,14 +50,17 @@ function QuestionBlock({
         Frage {number} von {total}
       </Eyebrow>
       <QuestionText>
-        <Parts parts={block.question} />
+        <QuestionParts parts={block.question} subjectId={subjectId} />
       </QuestionText>
       {block.kind === 'choice' ? (
         <Choices>
           {block.choices?.map((c) => (
-            <button key={c} type="button" disabled={solved || busy} onClick={() => void check(c)}>
-              {c}
-            </button>
+            <ChoiceCell key={c}>
+              <button type="button" disabled={solved || busy} onClick={() => void check(c)}>
+                {c}
+              </button>
+              <SpeakButton lang={block.answerLang} lines={[{ text: c }]} subjectId={subjectId} />
+            </ChoiceCell>
           ))}
         </Choices>
       ) : (
@@ -77,24 +70,20 @@ function QuestionBlock({
             void check(answer);
           }}
         >
-          <Row>
-            <div style={{ flex: 1, minWidth: 200 }}>
-              <input
-                value={answer}
-                disabled={solved}
-                onChange={(e) => setAnswer(e.target.value)}
-                aria-label="Antwort"
-                autoComplete="off"
-                spellCheck={false}
-                inputMode={block.kind === 'number' ? 'decimal' : 'text'}
-              />
-            </div>
+          <AnswerField
+            value={answer}
+            onChange={setAnswer}
+            kind={block.kind === 'number' ? 'number' : 'word'}
+            subjectId={subjectId}
+            answerLang={block.answerLang}
+            disabled={solved}
+          >
             {!solved && (
               <Button type="submit" disabled={busy}>
                 Prüfen
               </Button>
             )}
-          </Row>
+          </AnswerField>
         </form>
       )}
       <div role="status">
@@ -127,7 +116,10 @@ export function ContentBlock({ block, subjectId }: { block: Exclude<LessonBlockV
     case 'text':
       return (
         <Block>
-          <p>{block.text}</p>
+          <p>
+            {block.text}
+            <SpeakButton lang={block.lang} lines={[{ text: block.text }]} subjectId={subjectId} />
+          </p>
           <Source>Quelle: {block.source}</Source>
         </Block>
       );
@@ -136,6 +128,7 @@ export function ContentBlock({ block, subjectId }: { block: Exclude<LessonBlockV
         <RuleBox>
           <p>
             <Icon of={Lightbulb} size={18} /> {block.text}
+            <SpeakButton lang={block.lang} lines={[{ text: block.text }]} subjectId={subjectId} />
           </p>
           <Source>Quelle: {block.source}</Source>
         </RuleBox>
@@ -143,7 +136,10 @@ export function ContentBlock({ block, subjectId }: { block: Exclude<LessonBlockV
     case 'example':
       return (
         <Example>
-          <strong>Beispiel: {block.problem}</strong>
+          <strong>
+            Beispiel: {block.problem}
+            <SpeakButton lang={block.lang} lines={[{ text: block.problem }]} subjectId={subjectId} />
+          </strong>
           <ol>
             {block.steps.map((s, i) => (
               <li key={i}>{s}</li>
@@ -274,6 +270,7 @@ export function Lesson({ lessonId }: { lessonId?: string }) {
               <QuestionBlock
                 key={`${lesson.id}/${block.block}`}
                 block={block}
+                subjectId={lesson.subject}
                 number={++number}
                 total={lesson.questions}
                 onAnswer={answer(block.block)}

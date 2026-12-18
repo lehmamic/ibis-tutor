@@ -9,6 +9,7 @@ import type {
 import type { Appointment, AppointmentType, Goal, GoalScopeInput, PlanStep } from '../views/goals.ts';
 import type { IbisView } from '../views/ibis.ts';
 import type { NewOwnAvatar, OwnAvatar, Profile, RecentSessionsView, Subject } from '../views/kids.ts';
+import type { HeardText } from '../views/languages.ts';
 import type {
   GlossaryPageView,
   LessonApproval,
@@ -79,6 +80,9 @@ export type IbisApi = {
   removeAvatar: (id: string, avatarId: string) => Promise<Maybe<OwnAvatar[]>>;
   read: <N extends KidFileName>(id: string, name: N, fallback: KidFiles[N]) => Promise<KidFiles[N]>;
   addSubject: (id: string, subject: { name: string; book: string; color: string }) => Promise<Maybe<Subject>>;
+  setSubjectLanguages: (id: string, subjectId: string, tags: string[]) => Promise<Maybe<Subject>>;
+  setListening: (id: string, subjectId: string, on: boolean) => Promise<Maybe<Subject>>;
+  chooseVoice: (id: string, subjectId: string, choice: { tag: string; voice?: string }) => Promise<Maybe<Subject>>;
   recentSessions: (id: string) => Promise<Maybe<RecentSessionsView>>;
   deleteKid: (id: string) => Promise<Maybe<true>>;
   settings: () => Promise<SettingsView>;
@@ -91,6 +95,7 @@ export type IbisApi = {
   setLessonApproval: (approval: LessonApproval) => Promise<Maybe<SettingsView>>;
   setRewards: (on: boolean) => Promise<Maybe<SettingsView>>;
   setPracticeAmounts: (amounts: PracticeAmountsChange) => Promise<Maybe<SettingsView>>;
+  openVoiceSettings: () => Promise<Maybe<{ opened: boolean }>>;
   pickDataFolder: () => Promise<Maybe<{ path: string; ibisData: boolean } | null>>;
   moveDataFolder: (folder: string, mode: 'copy' | 'use') => Promise<Maybe<true>>;
   retryDataFolder: () => Promise<Maybe<true>>;
@@ -290,6 +295,7 @@ export type IbisApi = {
   ) => Promise<Maybe<PracticeView | null>>;
   aloneAnswer: (id: string, text: string) => Promise<Maybe<PracticeAnswerView>>;
   aloneNext: (id: string) => Promise<Maybe<PracticeView>>;
+  listen: (id: string, kind: 'alone' | 'ibis', shownId?: string) => Promise<Maybe<HeardText>>;
   aloneFinish: (id: string) => Promise<Maybe<PracticeEndView | null>>;
   addTopic: (id: string, subjectId: string, name: string) => Promise<Maybe<Topic>>;
   workspace: (id: string, subjectId: string) => Promise<Maybe<SubjectWorkspace>>;

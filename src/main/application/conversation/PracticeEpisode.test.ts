@@ -98,3 +98,14 @@ test('a model is refused without a task and during a practice test', () => {
   assert.equal(e.showModel(model), false);
   assert.equal(e.view().task?.model, undefined);
 });
+
+test('each text read aloud gets its own number, so the window speaks it once', () => {
+  const e = episode();
+  assert.equal(e.view().speech, undefined);
+  const hello = { lang: 'fr-FR', lines: [{ text: 'Bonjour' }] };
+  e.speak(hello);
+  e.say('Hör zu.');
+  assert.deepEqual(e.view().speech, { id: 1, ...hello });
+  e.speak(hello);
+  assert.equal(e.view().speech?.id, 2);
+});

@@ -17,6 +17,9 @@ const api = {
   // Why: reading only; every change goes through one of the checked functions below.
   read: ask('data:read'),
   addSubject: ask('subjects:add'),
+  setSubjectLanguages: ask('subjects:setLanguages'),
+  setListening: ask('subjects:setListening'),
+  chooseVoice: ask('subjects:chooseVoice'),
   workspace: ask('workspace:get'),
   subjectPage: ask('workspace:page'),
   setMission: ask('workspace:setMission'),
@@ -40,6 +43,7 @@ const api = {
   setLessonApproval: ask('settings:setLessonApproval'),
   setRewards: ask('settings:setRewards'),
   setPracticeAmounts: ask('settings:setAmounts'),
+  openVoiceSettings: ask('settings:openVoices'),
   pickDataFolder: ask('settings:pickFolder'),
   moveDataFolder: ask('settings:moveFolder'),
   retryDataFolder: ask('settings:retryFolder'),
@@ -179,6 +183,7 @@ const api = {
   aloneStart: ask('practice:start'),
   aloneAnswer: ask('practice:answer'),
   aloneNext: ask('practice:next'),
+  listen: ask('practice:listen'),
   aloneFinish: ask('practice:finish'),
   practiceAct: ask('ibis:practiceAct'),
   onIbis: (fn: (kidId: string, view: unknown) => void) => {

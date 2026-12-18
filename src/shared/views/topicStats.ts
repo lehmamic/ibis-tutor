@@ -1,4 +1,5 @@
 import type { Diagnosis, Session } from './kids.ts';
+import type { Direction } from './languages.ts';
 import type { NextExamView } from './plan.ts';
 import type { SelfRating } from './topics.ts';
 import type { RecordKind } from './workspace.ts';
@@ -52,6 +53,7 @@ export type ItemAnswerView = {
 
 export type TopicItemView = {
   id: string;
+  direction?: Direction;
   kind: 'task' | 'word';
   question: string;
   box: number | null;

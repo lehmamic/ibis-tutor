@@ -64,7 +64,7 @@ export class GetPracticeRoundCommandHandler implements RequestHandler<Input, Lis
         topicAlone: topicIds.length === 1 && !stepId && !goalId,
       },
     );
-    practice.markListed(round.items.map((item) => item.id));
+    practice.markListed(round.items.flatMap(({ id, task }) => [id, task.wordId ?? id]));
     return { ...roundListing(round, germanOf(content.words)), planned };
   }
 }

@@ -10,7 +10,15 @@ import type { IAgentWording } from '../../abstractions/IAgentWording.ts';
 import type { MaterialPrompt } from '../../abstractions/IAgentWork.ts';
 import type { MaterialOrder } from '../../abstractions/IAgentWork.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
-import { LEARNER, LIBRARY_SECTION, mathsRule, SCHOOL_WAY_RULE } from '../../content/orderRules.ts';
+import { knownLanguages } from '../../content/knownLanguages.ts';
+import {
+  LANGUAGE_RULE,
+  LEARNER,
+  LIBRARY_SECTION,
+  LISTENING_RULE,
+  mathsRule,
+  SCHOOL_WAY_RULE,
+} from '../../content/orderRules.ts';
 import { kidId } from '../../schemas.ts';
 import { homeworkRules } from '../homeworkOrder.ts';
 import type { JobDeps } from '../JobDeps.ts';
@@ -19,6 +27,8 @@ import { JOB_ID } from '../jobSchemas.ts';
 const materialRules = (w: IAgentWording) =>
   `You help in a learning app for ${LEARNER}. Use the skill «${w.skill('material')}». ` +
   "Find the subject (one of the kid's subjects), the topic (one of the subject's topics, or a name for a new one), the tags and the learning goal the material fits, and make words and exercises. " +
+  LANGUAGE_RULE +
+  LISTENING_RULE +
   mathsRule(w) +
   SCHOOL_WAY_RULE +
   `Answer ${w.jsonOnly}, in the format of the skill. ` +
@@ -88,7 +98,7 @@ export class GetMaterialPromptQueryHandler implements RequestHandler<Input, Mate
     const context: MaterialPrompt['context'] = {
       subjects: subjects.list().map((s) => {
         const ways = schoolWays(notes.list(), all, { subjectId: s.id });
-        return { id: s.id, name: s.name, ...(ways.length ? { schoolWays: ways } : {}) };
+        return { id: s.id, name: s.name, ...knownLanguages(s.languages), ...(ways.length ? { schoolWays: ways } : {}) };
       }),
       // Why: merged topics are only pointers, Claude must never see them.
       topics: liveTopics(all).map((t) => ({

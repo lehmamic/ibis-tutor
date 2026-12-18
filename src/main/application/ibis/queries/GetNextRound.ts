@@ -84,6 +84,7 @@ export class GetNextRoundQueryHandler implements RequestHandler<Input, ListedRou
         step,
         count: limit ?? planned.items,
         topicAlone: mixesTopic && choseTopicAlone(ask),
+        forPaper: roundFor === 'sheet',
       },
     );
     return { ...roundListing(round, germanOf(content.words), area), planned };

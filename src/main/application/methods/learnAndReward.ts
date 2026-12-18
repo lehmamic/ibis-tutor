@@ -35,14 +35,16 @@ export const clearedBlockKeys = (blocks: TopicBlocks): string[] =>
 export async function learnAndReward(
   deps: RewardDeps,
   kidId: string,
-  content: LearningContent,
+  content: Omit<LearningContent, 'subjects'>,
   round: LearnedRound,
 ): Promise<{ reward: Reward; facts: LearningFacts }> {
-  const progress = await recordAnswers(deps, kidId, content, round.tasks, round.session);
-  const [profile, book, subjects, earlier, jobs] = await Promise.all([
+  const subjects = await deps.subjects.read(kidId);
+  const { tasks, words } = content;
+  const learned = { tasks, words, subjects: subjects.list() };
+  const progress = await recordAnswers(deps, kidId, learned, round.tasks, round.session);
+  const [profile, book, earlier, jobs] = await Promise.all([
     deps.progress.load(kidId),
     deps.topics.read(kidId),
-    deps.subjects.read(kidId),
     deps.sessions.recent(kidId, BLOCK_HISTORY_SESSIONS),
     deps.jobs.readAll(kidId),
   ]);

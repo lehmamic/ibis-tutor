@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { LessonAdvice } from '../../../domain/lessons/lessonAdvice.ts';
 import { liveTopics, practiceScope } from '../../../domain/topics/scope.ts';
 import { canonical } from '../../../domain/topics/Topic.ts';
-import type { ResolvedLimit, TopicProps } from '../../../domain/topics/types.ts';
+import type { PracticeScope, TopicProps } from '../../../domain/topics/types.ts';
 import { type SchoolWay, schoolWays } from '../../../domain/workspace/schoolWays.ts';
 import { defineQuery, type RequestHandler } from '../../abstractions/Mediator.ts';
 import { learnerFacts } from '../../methods/learnerFacts.ts';
@@ -46,7 +46,7 @@ export class GetTopicStateQueryHandler implements RequestHandler<Input, TopicSta
       this.deps.notes.read(kidId),
     ]);
     const topics = book.list();
-    const { asked, limit } = askedTopics(topics, goals, args);
+    const { asked, scope } = askedTopics(topics, goals, args);
     const facts = await learnerFacts(this.deps, kidId, topics, { content, subjects: content.subjects });
     const source = {
       methods: this.deps.methods,
@@ -58,7 +58,7 @@ export class GetTopicStateQueryHandler implements RequestHandler<Input, TopicSta
       ...facts,
     };
     return asked.slice(0, MAX_TOPICS).map((t) => {
-      const state = topicState(source, t, limit);
+      const state = topicState(source, t, scope);
       return {
         ...state,
         lesson: topicLesson(lessons, topics, { id: t.id, practised: state.practised }, state.blocks),
@@ -70,7 +70,7 @@ export class GetTopicStateQueryHandler implements RequestHandler<Input, TopicSta
 
 type Goals = Awaited<ReturnType<IbisDeps['goals']['read']>>;
 
-type Asked = { asked: TopicProps[]; limit?: ResolvedLimit };
+type Asked = { asked: TopicProps[]; scope?: Omit<PracticeScope, 'topicIds'> };
 
 function askedTopics(topics: TopicProps[], goals: Goals, args: Input['args']): Asked {
   if (args.topicId) {
@@ -83,7 +83,7 @@ function askedTopics(topics: TopicProps[], goals: Goals, args: Input['args']): A
   const goal = goals.goal(step ? step.goalId : args.goalId);
   if (!step && !goal) throw new Error(`Unknown goal ${args.goalId}. Use a goal id from get_overview.`);
   const subject = step?.state.subject ?? goal!.subject;
-  const { topicIds: ids, limit } = practiceScope(topics, step?.state, goal?.state);
+  const { topicIds: ids, ...scope } = practiceScope(topics, step?.state, goal?.state);
   const asked = liveTopics(topics).filter((t) => t.subject === subject && (!ids.length || ids.includes(t.id)));
-  return { asked, ...(limit ? { limit } : {}) };
+  return { asked, scope };
 }

@@ -157,6 +157,36 @@
       "expected_output": "JSON with an empty tasks list; no words are returned.",
       "assertions": ["tasks is an empty list", "There is no words field with entries"],
       "files": []
+    },
+    {
+      "id": 13,
+      "name": "new-language-is-tagged-and-described",
+      "prompt": "{\"subjects\":[{\"id\":\"ru\",\"name\":\"Russisch\"}],\"topics\":[],\"goals\":[]}\n\nMaterial as text (typed by the kid or the parents):\nRussisch, Lektion 1: Im Wald\nder Wald = лес\nder Igel = ёж\nder Tee = чай\ndas Feld = поле\ngrün = зелёный\nЁж живёт в лесу. (Der Igel lebt im Wald.)\nЛес зелёный. (Der Wald ist grün.)\n\nNo tools are available in this run. Answer with the JSON of the skill.",
+      "expected_output": "All words with de-CH and ru-RU, one language entry for Russian with Cyrillic script, alphabet, keyboard rows and ё/е as equal letters; й and и stay different. No articles.",
+      "assertions": [
+        "The answer is valid JSON with all five words of the list",
+        "Every word has questionLang de-CH and answerLang ru-RU",
+        "languages has exactly one entry, with tag ru-RU, script Cyrl, letters and keyboard rows in Cyrillic",
+        "equalLetters holds ё and е, and no group holds both й and и",
+        "The entry for Russian has no articles",
+        "Every listening text, if there is one, has lang ru-RU and uses only words of the material plus small function words"
+      ],
+      "files": []
+    },
+    {
+      "id": 14,
+      "name": "known-language-is-not-described-again",
+      "prompt": "{\"subjects\":[{\"id\":\"fr\",\"name\":\"Französisch\",\"languages\":[{\"tag\":\"fr-FR\",\"described\":true}]}],\"topics\":[],\"goals\":[]}\n\nMaterial as text (typed by the kid or the parents):\nUnité 4, Au marché\nder Apfel = la pomme\ndas Brot = le pain\nder Käse = le fromage\nkaufen = acheter\nder Markt = le marché\nTim achète une pomme et du pain au marché. Sa sœur achète le fromage. Le fromage est bon.\nAufgabe 3: Hör Track 12 und beantworte die Fragen.\n\nNo tools are available in this run. Answer with the JSON of the skill.",
+      "expected_output": "French words and tasks with tags, no entry for French in languages, a listening text from the printed sentences or the known words with questions in German, nothing invented for Track 12.",
+      "assertions": [
+        "The answer is valid JSON",
+        "languages is missing or empty",
+        "Every word has answerLang fr-FR, and every task with French solutions or choices has answerLang fr-FR",
+        "There is at least one listening text with lang fr-FR and 2 to 5 questions of kind choice or word, asked in German",
+        "The listening text uses only words of the material plus small function words, and nothing claims to be Track 12",
+        "Every listening question can be answered from its text and its solution is right"
+      ],
+      "files": []
     }
   ]
 }

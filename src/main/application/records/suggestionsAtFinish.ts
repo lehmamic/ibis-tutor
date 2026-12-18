@@ -13,11 +13,16 @@ import type { PracticeDeps } from '../practice/PracticeDeps.ts';
 
 type Deps = Pick<PracticeDeps, 'record' | 'topics' | 'sessions' | 'jobs' | 'records' | 'methods' | 'clock'>;
 
-function firstTry(answers: readonly BlockAnswer[], known: ReadonlySet<string>): string[] {
+// Why only words and tasks: a learning record names what the child knows, not the way it was practised.
+function firstTry(
+  answers: readonly BlockAnswer[],
+  known: ReadonlySet<string>,
+  wordsAndTasks: ReadonlySet<string>,
+): string[] {
   const first = new Map<string, boolean>();
   for (const a of answers) if (!first.has(a.itemId)) first.set(a.itemId, a.correct);
   return [...first]
-    .filter(([id, right]) => right && !known.has(id))
+    .filter(([id, right]) => right && !known.has(id) && wordsAndTasks.has(id))
     .map(([id]) => id)
     .slice(0, MAX_RECORD_ITEMS);
 }
@@ -47,9 +52,10 @@ export async function suggestionsAtFinish(deps: Deps, kidId: string, practice: P
     const own = <T extends { topicId?: string }>(list: readonly T[]) =>
       list.filter((x) => sameTopic(topics, x.topicId, topic.id));
     const source = { methods: deps.methods, topics, states: at, today };
-    return topicPhase(learningSummary(source, { tasks: own(content.tasks), words: own(content.words) }));
+    return topicPhase(learningSummary(source, { ...content, tasks: own(content.tasks), words: own(content.words) }));
   };
   const known = records.priorKnowledgeItems();
+  const wordsAndTasks = new Set([...content.words, ...content.tasks].map((x) => x.id));
   const practised = [...answersByTopic({ ...base, sessions: [session] }).keys()];
   const changes = practised.flatMap((topicId): TopicChange[] => {
     const topic = topics.find((t) => t.id === topicId);
@@ -62,7 +68,7 @@ export async function suggestionsAtFinish(deps: Deps, kidId: string, practice: P
         topic: topic.name,
         before: { phase: phaseOf(topic, states.before), blocks: blocks.before.get(topicId) ?? empty },
         after: { phase: phaseOf(topic, states.after), blocks: blocks.after.get(topicId) ?? empty },
-        firstTry: firstTry(answers.get(topicId) ?? [], known),
+        firstTry: firstTry(answers.get(topicId) ?? [], known, wordsAndTasks),
       },
     ];
   });

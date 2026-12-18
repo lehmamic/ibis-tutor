@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { DATE } from '../domain/goals/types.ts';
+import { languageTag } from '../domain/languages/languageTag.ts';
 
 // Why clip instead of refuse: the window always sent clipped values; only a broken kid id is refused.
 // Why meta: the MCP tools take these shapes too, so Claude sees the type while the window stays lenient.
@@ -110,3 +111,25 @@ export const isKidIssue = (issue: { code: string; params?: unknown }): boolean =
 export const password = z.unknown().transform((v) => (typeof v === 'string' ? v : ''));
 
 export const token = z.string().regex(/^\w{1,100}$/, 'a token is a word');
+
+export const SUBJECT_ID_LENGTH = 20;
+
+const LANGUAGES_MAX = 6;
+const LANGUAGE_NEEDED = 'Diese Sprache kennt die App nicht.';
+
+export const oneLanguage = z
+  .unknown()
+  .transform((v, ctx) => {
+    const tag = languageTag(v);
+    if (tag) return tag;
+    kidIssue(ctx, LANGUAGE_NEEDED);
+    return z.NEVER;
+  })
+  .meta(STRING);
+
+export const languageTags = z.array(oneLanguage).max(LANGUAGES_MAX);
+
+export const strictTag = z
+  .string()
+  .refine((v) => languageTag(v) !== undefined, 'must be a language tag (BCP 47), for example fr-FR')
+  .meta({ ...STRING, description: 'language of the text as a BCP 47 tag, for example fr-FR, en-GB, ru-RU' });

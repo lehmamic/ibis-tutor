@@ -2,6 +2,7 @@ import { isMathSubject } from '../../domain/content/mathContent.ts';
 import type { Session } from '../../domain/kids/types.ts';
 import { resultBlocks } from '../../domain/material/resultBlocks.ts';
 import type { Job } from '../../domain/material/types.ts';
+import { itemIdOf } from '../../domain/methods/itemGroups.ts';
 import {
   answerLabel,
   baseItemId,
@@ -53,9 +54,9 @@ export function answersByTopic(input: Omit<BlockInput, 'jobs'>): Map<string, Blo
   const answers = new Map<string, BlockAnswer[]>();
   for (const s of readableSessions(input.sessions).sort((a, b) => a.date.localeCompare(b.date)))
     for (const t of s.tasks) {
-      const id = t.wordId ?? t.taskId;
+      const id = itemIdOf(t);
       const itemId = id && baseItemId(id);
-      const topicId = itemId && topicOf.get(itemId);
+      const topicId = itemId && topicOf.get(t.wordId ?? itemId);
       if (!itemId || !topicId) continue;
       const label = answerLabel(t, isMath(s.subject), nameOf.get(topicId));
       pushTo(answers, topicId, { itemId, correct: t.correct, date: s.date, ...(label ? { label } : {}) });

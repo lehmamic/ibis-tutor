@@ -49,6 +49,7 @@ export async function planOverview(deps: PlanOverviewDeps, kidId: string): Promi
           date: g.targetDate,
           ...(g.aim ? { aim: g.aim } : {}),
           ...(g.scope.limit ? { limit: { text: g.scope.limit.text, open: !isResolved(g.scope.limit) } } : {}),
+          ...(g.scope.listening ? { listening: true } : {}),
           topicIds: liveScope(topics, g.scope.topicIds),
           progress: {
             done: steps.filter((s) => s.status === 'done').length,

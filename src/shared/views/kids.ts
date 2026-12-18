@@ -1,3 +1,5 @@
+import type { Direction, LanguageProfile } from './languages.ts';
+
 export type SubjectId = string;
 
 export type Profile = {
@@ -40,6 +42,8 @@ export type Subject = {
   book: string;
   material: number;
   fromMaterial?: boolean;
+  languages?: LanguageProfile[];
+  listening?: boolean;
 };
 
 export type ItemState = {
@@ -78,6 +82,7 @@ export type SessionTask = {
   attempts: number;
   tag?: string;
   wordId?: string;
+  direction?: Direction;
   taskId?: string;
   n?: number;
   diagnosis?: Diagnosis;

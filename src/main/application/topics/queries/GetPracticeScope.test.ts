@@ -55,9 +55,9 @@ test("GetPracticeScope: a step's topic, else its goal's topics; one topic; Engli
   });
   const ask = (input: Record<string, unknown>) =>
     w.as('ibis').send(GetPracticeScopeQuery, { kidId: KID, subjectId: 'ma', ...input });
-  assert.deepEqual(await ask({ stepId: 's-one' }), { topicIds: ['tp-y'] });
-  assert.deepEqual(await ask({ stepId: 's-mixed' }), { topicIds: ['tp-z', 'tp-y'] });
-  assert.deepEqual(await ask({ goalId: 'g-z' }), { topicIds: ['tp-z', 'tp-y'] });
+  assert.deepEqual(await ask({ stepId: 's-one' }), { topicIds: ['tp-y'], listening: false });
+  assert.deepEqual(await ask({ stepId: 's-mixed' }), { topicIds: ['tp-z', 'tp-y'], listening: false });
+  assert.deepEqual(await ask({ goalId: 'g-z' }), { topicIds: ['tp-z', 'tp-y'], listening: false });
   assert.deepEqual(await ask({ topicId: 'tp-old' }), { topicIds: ['tp-z'] });
   assert.equal(await ask({}), undefined);
   await assert.rejects(ask({ stepId: 's-x' }), /^Error: Unknown step s-x for subject ma\.$/);
@@ -70,8 +70,12 @@ test("GetPracticeScope: a step's topic, else its goal's topics; one topic; Engli
     ask({ stepId: 's-one', topicId: 'tp-z' }),
     /Step s-one practises the topics \[tp-y\], not tp-z\. Leave topicId out or use one of them\./,
   );
-  assert.deepEqual(await ask({ stepId: 's-mixed', topicId: 'tp-y' }), { topicIds: ['tp-z', 'tp-y'] });
-  assert.deepEqual(await ask({ stepId: 's-one', goalId: 'g-x' }), { topicIds: ['tp-y'] }, "the step's goal wins");
+  assert.deepEqual(await ask({ stepId: 's-mixed', topicId: 'tp-y' }), { topicIds: ['tp-z', 'tp-y'], listening: false });
+  assert.deepEqual(
+    await ask({ stepId: 's-one', goalId: 'g-x' }),
+    { topicIds: ['tp-y'], listening: false },
+    "the step's goal wins",
+  );
 });
 
 test("GetPracticeScope: a topic narrows a goal's scope and never lifts its limit", async () => {
@@ -87,7 +91,7 @@ test("GetPracticeScope: a topic narrows a goal's scope and never lifts its limit
   });
   const ask = (goalId: string, topicId: string) =>
     w.as('ibis').send(GetPracticeScopeQuery, { kidId: KID, subjectId: 'ma', goalId, topicId });
-  const narrowed = { topicIds: ['tp-z'], limit: { materialIds: ['m-1'] } };
+  const narrowed = { topicIds: ['tp-z'], limit: { materialIds: ['m-1'] }, listening: false };
   assert.deepEqual(await ask('g-topics', 'tp-z'), narrowed);
   assert.deepEqual(await ask('g-subject', 'tp-z'), narrowed);
   await assert.rejects(ask('g-topics', 'tp-x'), /Goal g-topics practises the topics \[tp-z, tp-y\], not tp-x/);

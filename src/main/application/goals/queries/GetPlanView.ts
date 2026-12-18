@@ -102,7 +102,11 @@ const stepView = (step: PlanStepProps, today: string): PlanStepView => ({
 
 const goalView = (goal: Readonly<GoalProps>, plan: PlanStepProps[], today: string) => ({
   ...goal,
-  scope: { topicIds: [...goal.scope.topicIds], ...(goal.scope.limit ? { limit: { ...goal.scope.limit } } : {}) },
+  scope: {
+    topicIds: [...goal.scope.topicIds],
+    ...(goal.scope.limit ? { limit: { ...goal.scope.limit } } : {}),
+    ...(goal.scope.listening ? { listening: true } : {}),
+  },
   limitOpen: !!goal.scope.limit && !isResolved(goal.scope.limit),
   progress: goalProgress(plan, goal.id),
   ...(goal.targetDate ? { inDays: daysBetween(today, goal.targetDate) } : {}),

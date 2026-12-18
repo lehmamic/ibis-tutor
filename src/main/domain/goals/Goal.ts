@@ -17,6 +17,7 @@ export type NewGoal = {
   aim?: string;
   topicIds: string[];
   limit?: LimitChange;
+  listening?: boolean;
   created: string;
 };
 
@@ -29,14 +30,16 @@ export type GoalChange = {
   topicIds: string[];
   limit?: LimitChange;
   openLimit?: boolean;
+  listening?: boolean;
   date?: string;
 };
 
-export type ScopeChange = Pick<GoalChange, 'subject' | 'topicIds' | 'limit' | 'openLimit'>;
+export type ScopeChange = Pick<GoalChange, 'subject' | 'topicIds' | 'limit' | 'openLimit' | 'listening'>;
 
-const newScope = (topicIds: string[], limit: ScopeLimit | undefined): GoalScope => ({
+const newScope = (topicIds: string[], limit: ScopeLimit | undefined, listening: boolean | undefined): GoalScope => ({
   topicIds,
   ...(limit ? { limit } : {}),
+  ...(listening ? { listening } : {}),
 });
 
 // Why the resolution goes when the words change: it was checked against the old words, not the new ones.
@@ -77,7 +80,7 @@ export class Goal extends Entity {
       kind: input.kind,
       targetDate: input.date,
       ...(input.aim?.trim() ? { aim: input.aim.trim() } : {}),
-      scope: newScope(input.topicIds, input.limit && nextLimit(undefined, input.limit)),
+      scope: newScope(input.topicIds, input.limit && nextLimit(undefined, input.limit), input.listening),
       status: 'active',
       created: input.created,
     });
@@ -163,7 +166,8 @@ export class Goal extends Entity {
     const subjectMoves = !!change.subject && change.subject !== this.#props.subject;
     const kept = have && (subjectMoves || change.openLimit) ? { text: have.text } : have;
     const limit = change.limit ? nextLimit(kept, change.limit) : kept;
-    return newScope(change.topicIds, limit);
+    const listening = change.listening ?? (subjectMoves ? undefined : this.#props.scope.listening);
+    return newScope(change.topicIds, limit, listening);
   }
 
   followTopicMerge(fromId: string, intoId: string): void {

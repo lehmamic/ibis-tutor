@@ -69,7 +69,9 @@ export const practiceScope = (
   const own = step?.topicId ? of(step.subject ?? goal?.subject, [step.topicId]) : [];
   const topicIds = own.length ? own : of(goal?.subject, goal?.scope?.topicIds ?? []);
   const limit = resolvedPart(goal?.scope?.limit);
-  return { topicIds, ...(limit ? { limit } : {}) };
+  // Why false without a word about it: an exam made before listening existed must not grow by itself.
+  const listening = goal?.scope ? { listening: goal.scope.listening === true } : {};
+  return { topicIds, ...(limit ? { limit } : {}), ...listening };
 };
 
 export const inTopics = (topics: readonly TopicLike[], topicIds: string[], topicId: string | undefined): boolean => {

@@ -1,7 +1,12 @@
 import type { ISubjectRepository } from '../../src/main/application/abstractions/ISubjectRepository.ts';
+import type { RequestHandler, RequestType } from '../../src/main/application/abstractions/Mediator.ts';
+import { createMediator, register } from '../../src/main/application/behaviors/createMediator.ts';
+import { standardBehaviors } from '../../src/main/application/behaviors/index.ts';
+import type { SubjectDeps } from '../../src/main/application/subjects/SubjectDeps.ts';
 import type { Subject } from '../../src/main/domain/kids/types.ts';
 import { type SubjectFiles, SubjectList } from '../../src/main/domain/subjects/SubjectList.ts';
 import { AggregateSessions } from '../../src/main/infrastructure/persistence/AggregateSessions.ts';
+import { FakeActor, FakeLocks, LIVE_CONVERSATIONS, RecordingEventLog } from './goals.ts';
 
 const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 
@@ -62,4 +67,28 @@ export class InMemorySubjectRepository
   async create(_kidId: string, subjects: Subject[]): Promise<void> {
     this.#set(copy(subjects));
   }
+}
+
+export function subjectMediator<I, R, Raw>(
+  subjects: Subject[],
+  type: RequestType<I, R, Raw>,
+  handler: (deps: SubjectDeps) => RequestHandler<I, R>,
+) {
+  const repository = new InMemorySubjectRepository();
+  repository.subjects = subjects;
+  const actor = new FakeActor();
+  actor.parentsOpen = true;
+  const mediator = createMediator(
+    [register(type, handler({ subjects: repository }))],
+    standardBehaviors({
+      conversations: LIVE_CONVERSATIONS,
+      logger: { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} },
+      actor,
+      folder: { missing: false, moving: false },
+      locks: new FakeLocks(),
+      participants: [repository],
+      events: new RecordingEventLog(),
+    }),
+  );
+  return { subjects: repository, actor, send: (input: Raw) => mediator.send(type, input) };
 }

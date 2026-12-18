@@ -24,6 +24,7 @@ const source = (blocks: StumblingBlock[]): TopicStateSource => ({
   content: {
     tasks: [{ id: 't1', subject: 'fr', topic: 'A', topicId: 'tp-a' } as Task],
     words: [{ id: 'w1', subject: 'fr', question: 'q', answer: 'a', topicId: 'tp-a' } as Word],
+    subjects: [{ id: 'fr' }],
   },
   states: {},
   sessions: [],
@@ -37,7 +38,7 @@ test('with a limit, a block from a worksheet photo stays, and a practice block o
   const state = topicState(
     source([block('Übertrag', []), block('Akzent', ['t1']), block('Artikel', ['w1'])]),
     topic('tp-a'),
-    { kinds: ['words'] },
+    { limit: { kinds: ['words'] } },
   );
   assert.deepEqual(
     state.blocks.map((b) => b.label),

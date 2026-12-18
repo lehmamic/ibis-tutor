@@ -1,4 +1,5 @@
 import type { QuestionPart, TaskCheck } from '../content/types.ts';
+import type { LanguageTag } from '../languages/types.ts';
 import type { ParamValues, RepresentationTemplate } from '../representations/types.ts';
 
 export const BLOCK_TYPES = ['text', 'example', 'rule', 'picture', 'question', 'glossary', 'lesson'] as const;
@@ -8,18 +9,19 @@ export type LessonSource = { materialId: string; page?: string };
 
 export type MainSource = LessonSource & { label: string };
 
-export type TextBlock = { type: 'text'; text: string; source: LessonSource };
+export type TextBlock = { type: 'text'; text: string; lang?: LanguageTag; source: LessonSource };
 
 export type ExampleBlock = {
   type: 'example';
   problem: string;
+  lang?: LanguageTag;
   steps: string[];
   result: string;
   check?: TaskCheck;
   source: LessonSource;
 };
 
-export type RuleBlock = { type: 'rule'; text: string; source: LessonSource };
+export type RuleBlock = { type: 'rule'; text: string; lang?: LanguageTag; source: LessonSource };
 
 export type PictureBlock = {
   type: 'picture';
@@ -37,6 +39,7 @@ export type QuestionBlock = {
   question: QuestionPart[];
   choices?: string[];
   solutions: string[];
+  answerLang?: LanguageTag;
   explain: string;
   check?: TaskCheck;
   source: LessonSource;

@@ -3,6 +3,8 @@ import { test } from 'node:test';
 
 import { TODAY } from '../../../../../test/fakes/goals.ts';
 import { homeworkJob } from '../../../../../test/fakes/homework.ts';
+import { FRENCH, heardWord, listeningQuestion } from '../../../../../test/fakes/listening.ts';
+import { subject } from '../../../../../test/fakes/subjects.ts';
 import { topic } from '../../../../../test/fakes/topics.ts';
 import { sheetTask, worksheetMediator } from '../../../../../test/fakes/worksheets.ts';
 import { REPEATS_HOMEWORK } from '../../methods/homeworkNow.ts';
@@ -76,6 +78,19 @@ test('a sheet has two pages of tasks, or as many pages as the parents set', asyn
   assert.equal((await mediator.send(CreateWorksheetCommand, { kidId: KID, subjectId: 'fr' })).tasks.length, 30);
   w.settings.amounts = { ...w.settings.amounts, pagesPerSheet: 3 };
   assert.equal((await mediator.send(CreateWorksheetCommand, { kidId: KID, subjectId: 'fr' })).tasks.length, 45);
+});
+
+test('a sheet on paper holds nothing to listen to', async () => {
+  const { w, mediator } = worksheetMediator();
+  w.subjects.subjects = [subject('fr', 'Französisch', { languages: [FRENCH], listening: true })];
+  const { repository } = w.content;
+  repository.tasks = [1, 3, 4, 5].map((i) => sheetTask(i));
+  repository.tasks.push({ ...sheetTask(2), listen: listeningQuestion('q').listen });
+  repository.words = [heardWord('w1', 'der Wald', 'la forêt')];
+  w.record.content.states = { w1: { box: 1, streak: 0, last: TODAY } };
+  const sheet = await mediator.send(CreateWorksheetCommand, { kidId: KID, subjectId: 'fr' });
+  assert.deepEqual(sheet.tasks.map((t) => t.id).sort(), ['t-1', 't-3', 't-4', 't-5', 'word-w1']);
+  assert.ok(sheet.tasks.every((t) => !t.listen && !t.direction));
 });
 
 test('a sheet leaves out the tasks of the open homework', async () => {

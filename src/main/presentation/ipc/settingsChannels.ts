@@ -5,6 +5,7 @@ import { SetPasswordCommand } from '../../application/parents/commands/SetPasswo
 import { HasPasswordQuery } from '../../application/parents/queries/HasPassword.ts';
 import { IsParentsOpenQuery } from '../../application/parents/queries/IsParentsOpen.ts';
 import { MoveFolderCommand } from '../../application/settings/commands/MoveFolder.ts';
+import { OpenVoiceSettingsCommand } from '../../application/settings/commands/OpenVoiceSettings.ts';
 import { PickFolderCommand } from '../../application/settings/commands/PickFolder.ts';
 import { RetryFolderCommand } from '../../application/settings/commands/RetryFolder.ts';
 import { SetAgentsCommand } from '../../application/settings/commands/SetAgents.ts';
@@ -50,6 +51,7 @@ export function registerSettingsChannels(register: Register, mediator: Mediator)
   );
   register('settings:setRewards', (on) => mediator.send(SetRewardsCommand, { on: on === true }));
   register('settings:setAmounts', (amounts) => sendFromWindow(mediator, SetPracticeAmountsCommand, fields(amounts)));
+  register('settings:openVoices', () => mediator.send(OpenVoiceSettingsCommand, {}));
   register('settings:pickFolder', () => mediator.send(PickFolderCommand, {}));
   register('settings:retryFolder', () => mediator.send(RetryFolderCommand, {}));
   register('settings:defaultFolder', (password) => mediator.send(UseDefaultFolderCommand, { password }));

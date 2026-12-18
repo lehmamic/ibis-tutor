@@ -1,4 +1,5 @@
 import type { Graphic, QuestionPart } from './content.ts';
+import type { LanguageTag, ListenView } from './languages.ts';
 import type { KidScene } from './representations.ts';
 
 export type DiffPart = { text: string; mark?: true };
@@ -11,6 +12,8 @@ export type PracticeTaskView = {
   kind: 'choice' | 'word' | 'number' | 'representation';
   question: QuestionPart[];
   choices?: string[];
+  answerLang?: LanguageTag;
+  listen?: ListenView;
   graphic?: Graphic;
   representation?: KidScene;
   original?: true;

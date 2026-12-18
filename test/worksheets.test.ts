@@ -894,8 +894,11 @@ test('a goal with topics: its mixed sheet and the practice of its mixed steps st
     },
   ]);
   await storage.writeKidFile(KID, 'plan.json', [step, { ...step, id: 's-mixed', topicId: undefined }]);
-  assert.deepEqual(await practiceScope(KID, 'ma', { stepId: 's-mixed' }), { topicIds: ['tp-z', 'tp-y'] });
-  assert.deepEqual(await practiceScope(KID, 'ma', { stepId: 's-gz' }), { topicIds: ['tp-z'] });
+  assert.deepEqual(await practiceScope(KID, 'ma', { stepId: 's-mixed' }), {
+    topicIds: ['tp-z', 'tp-y'],
+    listening: false,
+  });
+  assert.deepEqual(await practiceScope(KID, 'ma', { stepId: 's-gz' }), { topicIds: ['tp-z'], listening: false });
   await storage.writeKidFile(KID, 'goals.json', goals);
   await storage.writeKidFile(KID, 'tasks.json', tasks);
   await storage.writeKidFile(KID, 'plan.json', []);

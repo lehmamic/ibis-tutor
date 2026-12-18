@@ -23,6 +23,7 @@ export const limitArgs = z.object({
 export const scopeArgs = z.object({
   topicIds: optionalList(MAX_FILTERS, ID_LENGTH),
   limit: limitArgs.optional(),
+  listening: z.boolean().optional(),
 });
 
 export const aimArg = optionalText(AIM_LENGTH);

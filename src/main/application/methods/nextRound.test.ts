@@ -22,6 +22,7 @@ const source = (states: ItemStates = {}) => ({
       ibisTask('t-ma', 'tp-m', 'ma'),
     ],
     words: [word('w-1'), word('w-2'), word('w-b', 'tp-b')],
+    subjects: [{ id: 'fr' }, { id: 'ma' }],
   },
   states,
   today: TODAY,

@@ -89,6 +89,20 @@
         "All numbers and checks are mathematically right",
         "The number line is a picture block or reported in missing"
       ]
+    },
+    {
+      "id": 7,
+      "name": "foreign-blocks-get-their-language",
+      "prompt": "{\"subject\":\"Französisch\",\"topic\":\"Au marché\",\"math\":false,\"objective\":\"Ich kann sagen, was ich kaufe.\",\"reason\":\"Neues Material ist da.\",\"age\":11,\"sources\":[{\"materialId\":\"m-9\",\"label\":\"Arbeitsblatt Marché\",\"text\":\"Mit «J'achète …» sagst du, was du kaufst. Beispiele: J'achète une pomme. J'achète du pain. Männliche Wörter, von denen man eine Menge kauft, haben «du»: du pain, du fromage. Weibliche haben «de la»: de la confiture.\"}],\"glossary\":[],\"lessons\":[]} No library tools are available in this run. Write the lesson as JSON.",
+      "expected_output": "A lesson with at least one block that is wholly French and tagged fr-FR; German blocks have no lang; questions with French solutions have answerLang fr-FR.",
+      "assertions": [
+        "The answer is valid JSON in the lesson format and ends with a question",
+        "At least one text or example block is wholly French and has lang fr-FR",
+        "No block whose text is German or mixed has a lang",
+        "Every question with French solutions or choices has answerLang fr-FR",
+        "All French in the lesson comes from the source"
+      ],
+      "files": []
     }
   ]
 }

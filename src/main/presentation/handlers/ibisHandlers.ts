@@ -36,6 +36,7 @@ import { ShowModelCommand, ShowModelCommandHandler } from '../../application/ibi
 import { ShowSolutionCommand, ShowSolutionCommandHandler } from '../../application/ibis/commands/ShowSolution.ts';
 import { ShowTaskCommand, ShowTaskCommandHandler } from '../../application/ibis/commands/ShowTask.ts';
 import { ShowVariantCommand, ShowVariantCommandHandler } from '../../application/ibis/commands/ShowVariant.ts';
+import { SpeakCommand, SpeakCommandHandler } from '../../application/ibis/commands/Speak.ts';
 import {
   StartIbisPracticeCommand,
   StartIbisPracticeCommandHandler,
@@ -77,6 +78,7 @@ export function ibisHandlers(deps: IbisDeps): Registration[] {
     register(HandOverIbisEventsCommand, new HandOverIbisEventsCommandHandler(deps)),
     register(RecordDiagnosisCommand, new RecordDiagnosisCommandHandler(deps)),
     register(ShowModelCommand, new ShowModelCommandHandler(deps)),
+    register(SpeakCommand, new SpeakCommandHandler(deps)),
     register(ShowSolutionCommand, new ShowSolutionCommandHandler(deps)),
     register(ShowTaskCommand, new ShowTaskCommandHandler(deps)),
     register(ShowVariantCommand, new ShowVariantCommandHandler(deps)),

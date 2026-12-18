@@ -1,4 +1,3 @@
-import type { Task, Word } from '../../domain/content/types.ts';
 import type { StepKind } from '../../domain/goals/types.ts';
 import { repeatsHomework } from '../../domain/material/homework.ts';
 import type { ItemStates } from '../../domain/methods/types.ts';
@@ -7,6 +6,7 @@ import { liveTopics, practiceScope, scopeItems } from '../../domain/topics/scope
 import type { ItemKind, PracticeScope, TopicProps } from '../../domain/topics/types.ts';
 import { SHEET_TASKS } from '../../domain/worksheets/Worksheet.ts';
 import { homeworkNow } from '../methods/homeworkNow.ts';
+import { audibleTasks, type LearningContent, listeningIn } from '../methods/learningItems.ts';
 import { roundHolds } from '../methods/nextRound.ts';
 import { currentTopicIds, topicLives } from '../topics/currentTopics.ts';
 import { topicActivity } from '../topics/topicActivity.ts';
@@ -29,7 +29,7 @@ export type AreaDeps = Pick<
   'goals' | 'topics' | 'missions' | 'sessions' | 'materials' | 'jobs' | 'subjects' | 'clock'
 >;
 
-export type AreaContent = { tasks: readonly Task[]; words: readonly Word[]; states: ItemStates };
+export type AreaContent = LearningContent & { states: ItemStates };
 
 // Why a shortest name: a blank or very short name is part of every line.
 const SHORTEST_NAME = 3;
@@ -60,9 +60,12 @@ export async function defaultArea(
   const today = deps.clock.today();
   const topics = book.list();
   const goals = goalBook.goals.map((g) => g.state);
+  const forPaper = use === 'sheet';
+  const tasksIn = (scope: PracticeScope) =>
+    audibleTasks(content.tasks, listeningIn(content.subjects, forPaper ? { listening: false } : scope));
   const items = (scope: PracticeScope) => [
     ...(ONLY[use] === 'task' ? [] : scopeItems(topics, subjectId, scope, content.words, 'word')),
-    ...(ONLY[use] === 'word' ? [] : scopeItems(topics, subjectId, scope, content.tasks, 'task')),
+    ...(ONLY[use] === 'word' ? [] : scopeItems(topics, subjectId, scope, tasksIn(scope), 'task')),
   ];
   const holds = (scope: PracticeScope) => items(scope).length >= LEAST[use];
   const hasGaps = (scope: PracticeScope) => holds(scope) && items(scope).some((x) => !content.states[x.id]);
@@ -75,7 +78,13 @@ export async function defaultArea(
       (s) =>
         roundHolds(
           { topics, content },
-          { subjectId, scope: practiceScope(topics, s, goalBook.goal(s.goalId)?.state), step: s, only: ONLY[use] },
+          {
+            subjectId,
+            scope: practiceScope(topics, s, goalBook.goal(s.goalId)?.state),
+            step: s,
+            only: ONLY[use],
+            forPaper,
+          },
         ) >= LEAST[use],
     )
     .map((s) => s.id);

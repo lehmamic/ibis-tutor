@@ -1,4 +1,5 @@
 import type { QuestionPart, TaskCheck } from './content.ts';
+import type { LanguageTag } from './languages.ts';
 import type { KidScene, ParamValues, RepresentationTemplate } from './representations.ts';
 
 export type LessonSource = { materialId: string; page?: string };
@@ -6,8 +7,16 @@ export type LessonSource = { materialId: string; page?: string };
 export type MainSource = LessonSource & { label: string };
 
 export type LessonBlock =
-  | { type: 'text' | 'rule'; text: string; source: LessonSource }
-  | { type: 'example'; problem: string; steps: string[]; result: string; check?: TaskCheck; source: LessonSource }
+  | { type: 'text' | 'rule'; text: string; lang?: LanguageTag; source: LessonSource }
+  | {
+      type: 'example';
+      problem: string;
+      lang?: LanguageTag;
+      steps: string[];
+      result: string;
+      check?: TaskCheck;
+      source: LessonSource;
+    }
   | {
       type: 'picture';
       template: RepresentationTemplate;
@@ -21,6 +30,7 @@ export type LessonBlock =
       question: QuestionPart[];
       choices?: string[];
       solutions: string[];
+      answerLang?: LanguageTag;
       explain: string;
       check?: TaskCheck;
       source: LessonSource;
@@ -54,8 +64,8 @@ export type Lesson = LessonDraft & {
 };
 
 export type LessonBlockView =
-  | { type: 'text' | 'rule'; text: string; source: string }
-  | { type: 'example'; problem: string; steps: string[]; result: string; source: string }
+  | { type: 'text' | 'rule'; text: string; lang?: LanguageTag; source: string }
+  | { type: 'example'; problem: string; lang?: LanguageTag; steps: string[]; result: string; source: string }
   | { type: 'picture'; scene: KidScene; caption: string; source: string }
   | {
       type: 'question';
@@ -63,6 +73,7 @@ export type LessonBlockView =
       kind: 'choice' | 'number' | 'word';
       question: QuestionPart[];
       choices?: string[];
+      answerLang?: LanguageTag;
       solved: boolean;
       source: string;
     }

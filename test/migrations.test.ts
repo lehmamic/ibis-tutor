@@ -1733,3 +1733,92 @@ test('v29: the list of agents gets Codex, switched off; every other field stays;
   await run(empty);
   assert.equal(await exists(path.join(empty, 'settings.json')), false, 'a new folder gets no settings.json');
 });
+
+test('v30: known subjects get their languages, words and tasks their tags; nothing else changes; safe to run twice', async () => {
+  const home = await tempDir('v30');
+  const file = (name: string, kid = 'kim') => path.join(home, 'kids', kid, name);
+  const read = async (name: string) => JSON.parse(await fs.readFile(file(name), 'utf8'));
+  const word = (id: string, subject: string, question: string, answer: string) => ({
+    id,
+    subject,
+    question,
+    answer,
+    future: 1,
+  });
+  const task = (id: string, subject: string, kind: string, solutions: unknown) => ({ id, subject, kind, solutions });
+  const own = [{ tag: 'en-US', name: 'Englisch' }];
+  const states = { 'w-1': { box: 3, streak: 1, last: '2026-12-01' } };
+  await write(path.join(home, 'version.json'), { format: 29, app: '1.0.0-alpha.12', migrations: [] });
+  await write(file('subjects.json'), [
+    { id: 'fr', name: 'Französisch', future: 1 },
+    { id: 'englisch', name: ' englisch ', languages: own },
+    { id: 'ma', name: 'Mathe' },
+    { id: 'chor', name: 'Chorsprache' },
+    'broken',
+  ]);
+  await write(file('words.json'), [
+    word('w-1', 'fr', 'der Wald|das Holz', 'le bois'),
+    word('w-2', 'chor', 'der Wald', 'silva'),
+    { ...word('w-3', 'fr', 'der See', 'le lac'), answerLang: 'fr-CH' },
+    null,
+  ]);
+  await write(file('tasks.json'), [
+    task('t-1', 'fr', 'word', ['Les bois']),
+    task('t-2', 'fr', 'choice', ['Das Holz']),
+    task('t-3', 'ma', 'word', ['Summe']),
+    task('t-4', 'fr', 'number', ['3']),
+    task('t-5', 'fr', 'word', 'broken'),
+  ]);
+  await write(file('learning.json'), states);
+
+  const report = await migrate({ home, appVersion: '1.0.0-alpha.13', migrations: MIGRATIONS, log: quiet });
+  assert.equal(report.failed, undefined);
+  assert.deepEqual([report.from, report.to], [29, 30]);
+  assert.ok(report.backup, 'a backup is made first');
+
+  const subjects = await read('subjects.json');
+  assert.deepEqual(
+    [subjects[0].languages[0].tag, subjects[0].languages[0].name, subjects[0].future],
+    ['fr-FR', 'Französisch', 1],
+  );
+  assert.deepEqual(subjects[0].languages[0].articles[1], ['mon', 'ma', 'mes']);
+  assert.deepEqual(subjects.slice(1), [
+    { id: 'englisch', name: ' englisch ', languages: own },
+    { id: 'ma', name: 'Mathe' },
+    { id: 'chor', name: 'Chorsprache' },
+    'broken',
+  ]);
+  const words = await read('words.json');
+  assert.deepEqual(words, [
+    { ...word('w-1', 'fr', 'der Wald|das Holz', 'le bois'), questionLang: 'de-CH', answerLang: 'fr-FR' },
+    word('w-2', 'chor', 'der Wald', 'silva'),
+    { ...word('w-3', 'fr', 'der See', 'le lac'), answerLang: 'fr-CH', questionLang: 'de-CH' },
+    null,
+  ]);
+  const tasks = (await read('tasks.json')) as { id: string; answerLang?: string }[];
+  assert.deepEqual(
+    tasks.map((t) => [t.id, t.answerLang]),
+    [
+      ['t-1', 'fr-FR'],
+      ['t-2', undefined],
+      ['t-3', undefined],
+      ['t-4', undefined],
+      ['t-5', 'fr-FR'],
+    ],
+    'a task that asks for the German side of a word is not tagged',
+  );
+  assert.deepEqual(await read('learning.json'), states);
+
+  await MIGRATIONS[29].run({ home, legacyHome: null, log: quiet });
+  assert.deepEqual(
+    [await read('subjects.json'), await read('words.json'), await read('tasks.json')],
+    [subjects, words, tasks],
+  );
+
+  const other = await tempDir('v30b');
+  await write(path.join(other, 'kids/kim/subjects.json'), '{ broken');
+  await MIGRATIONS[29].run({ home: other, legacyHome: null, log: quiet });
+  assert.equal(await fs.readFile(path.join(other, 'kids/kim/subjects.json'), 'utf8'), '{ broken');
+  const empty = await tempDir('v30c');
+  await MIGRATIONS[29].run({ home: empty, legacyHome: null, log: quiet });
+});

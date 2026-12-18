@@ -1,3 +1,4 @@
+import type { Direction, LanguageRules, LanguageTag, Listen } from '../languages/types.ts';
 import type { Representation } from '../representations/types.ts';
 import type { ResolvedLimit } from '../topics/types.ts';
 
@@ -12,6 +13,10 @@ export type PracticeTask = {
   question: QuestionPart[];
   choices?: string[];
   solutions: string[];
+  answerLang?: LanguageTag;
+  rules?: LanguageRules;
+  listen?: Listen;
+  direction?: Direction;
   explain: string;
   hint: string | string[];
   graphic?: { type: 'svg'; svg: string; alt: string };
@@ -22,7 +27,7 @@ export type PracticeTask = {
   strict?: FormKind[];
 };
 
-export type FormKind = 'capital' | 'ligature' | 'punctuation' | 'spacing';
+export type FormKind = 'capital' | 'ligature' | 'punctuation' | 'spacing' | 'accent' | 'letters';
 
 export type DiffPart = { text: string; mark?: true };
 export type TextDiff = { given: DiffPart[]; expected: DiffPart[] };
@@ -60,6 +65,7 @@ export type Run = {
   attempts: Attempt[];
   revealed: boolean;
   seen?: boolean;
+  plays?: number;
 };
 
 export type PracticeKind = 'alone' | 'ibis';
@@ -73,6 +79,7 @@ export type PracticeInfo = {
   goalId?: string;
   topicIds: string[];
   limit?: ResolvedLimit;
+  listening?: boolean;
   startedAt: string;
 };
 
@@ -83,6 +90,7 @@ export type SessionTask = {
   attempts: number;
   tag?: string;
   wordId?: string;
+  direction?: Direction;
   taskId?: string;
   diagnosis?: Diagnosis;
 };
@@ -127,6 +135,7 @@ export type PracticeState = {
   goalId?: string;
   topicIds?: string[];
   limit?: unknown;
+  listening?: unknown;
   topicId?: string;
   startedAt: string;
   finished: Run[];

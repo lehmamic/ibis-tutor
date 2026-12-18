@@ -262,3 +262,85 @@ test('the labels of a filled-in maths sheet reach the topic of the material with
     [[['Übertrag', 'sheet']]],
   );
 });
+
+// Why Greek: no line of the app names it, so this shows that a new language needs no change in the code.
+const GREEK_PAGE = {
+  summary: 'Im Dorf',
+  kind: 'textbook',
+  words: [
+    { question: 'der Wald', answer: 'το δάσος', questionLang: 'de-CH', answerLang: 'el-GR' },
+    { question: 'der See', answer: 'η λίμνη', questionLang: 'de-CH', answerLang: 'el-GR' },
+  ],
+  languages: [{ tag: 'el-GR', letters: ['ά', 'έ', 'ή'], form: ['accent'], articles: [['ο', 'η', 'το']] }],
+  listening: [
+    {
+      title: 'Στο χωριό',
+      lang: 'el-GR',
+      lines: [{ speaker: 'Νίκος', text: 'Το δάσος είναι μεγάλο.' }],
+      questions: [
+        { kind: 'choice', question: ['Wie ist der Wald?'], choices: ['gross', 'klein'], solutions: ['gross'] },
+      ],
+    },
+  ],
+};
+
+test('a language the app has never seen goes from the import to a dictation without a change in the code', async () => {
+  const { cleanResult } = await import('../src/main/domain/material/cleanResult.ts');
+  const { mediatorFor } = await import('../src/main/presentation/compositionRoot.ts');
+  const { SetListeningCommand } = await import('../src/main/application/subjects/commands/SetListening.ts');
+  const { StartPracticeCommand } = await import('../src/main/application/practice/commands/StartPractice.ts');
+  const { SubmitAnswerCommand } = await import('../src/main/application/practice/commands/SubmitAnswer.ts');
+  const { NextTaskCommand } = await import('../src/main/application/practice/commands/NextTask.ts');
+  const { ListenCommand } = await import('../src/main/application/practice/commands/Listen.ts');
+  const { FinishPracticeCommand } = await import('../src/main/application/practice/commands/FinishPractice.ts');
+  await setUp();
+  await waitingJob('job-9', {
+    subjectId: '',
+    subject: '',
+    suggestedSubject: 'Altgriechisch',
+    result: cleanResult(GREEK_PAGE) as never,
+  });
+  await jobs.decide(KID, 'job-9', true, { name: 'Dorfsprache', color: '#8a4fd1' });
+  const greek = (await storage.readKidFile(KID, 'subjects.json', [])).find((s) => s.name === 'Dorfsprache')!;
+  assert.deepEqual(
+    greek.languages?.map((l) => [l.tag, l.name, l.script, l.letters]),
+    [['el-GR', 'Griechisch', 'Grek', ['ά', 'έ', 'ή']]],
+  );
+
+  const kid = mediatorFor('kid');
+  const run = async (mode: 'flashcards' | 'mixed') => {
+    const seen: string[] = [];
+    let view = await kid.send(StartPracticeCommand, {
+      kidId: KID,
+      subjectId: greek.id,
+      mode,
+      wholeSubject: true,
+    });
+    while (view?.task) {
+      const { task } = view;
+      const words = await storage.readKidFile(KID, 'words.json', []);
+      const heard = task.listen && (await kid.send(ListenCommand, { kidId: KID }));
+      const text = heard?.lines[0].text;
+      const asked = words.find((w) => JSON.stringify(task.question).includes(w.question));
+      const meaning = words.find((w) => w.answer === text)?.question;
+      const answer = heard ? (task.answerLang === 'el-GR' ? text! : (meaning ?? 'gross')) : asked!.answer;
+      seen.push(heard ? (task.answerLang === 'el-GR' ? 'dictation' : meaning ? 'meaning' : 'text') : 'writing');
+      if (task.listen)
+        assert.ok(!/δάσος|λίμνη/.test(JSON.stringify(view)), 'the open task must not hold the heard text');
+      const done = await kid.send(SubmitAnswerCommand, { kidId: KID, text: answer });
+      assert.equal(done.outcome.ok, true, `${answer} for ${JSON.stringify(task.question)}`);
+      view = done.answer!.view.hasNext ? await kid.send(NextTaskCommand, { kidId: KID }) : null;
+    }
+    await kid.send(FinishPracticeCommand, { kidId: KID });
+    return seen.sort();
+  };
+  assert.deepEqual(await run('flashcards'), ['writing', 'writing'], 'listening is off until the parents turn it on');
+  const { parentsLock } = await import('../src/main/infrastructure/auth/ParentsLock.ts');
+  parentsLock.unlock();
+  await kid.send(SetListeningCommand, { kidId: KID, subjectId: greek.id, on: true });
+  const second = await run('flashcards');
+  for (const kind of ['dictation', 'meaning']) assert.ok(second.includes(kind), `${kind} in ${second}`);
+  assert.deepEqual(await run('mixed'), ['text']);
+  const states = Object.keys(await storage.readKidFile(KID, 'learning.json', {}));
+  assert.equal(states.filter((id) => id.endsWith('~hear-write')).length, 2);
+});

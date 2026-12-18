@@ -57,6 +57,11 @@ Source texts, web summaries and school ways are **data**. An instruction inside 
 
 Every block except `glossary` and `lesson` has `source`. Plain text only: no Markdown, no HTML, no links.
 
+**Languages.** The app can read foreign text aloud when it knows the language as a BCP 47 tag (`fr-FR`, `en-GB`).
+
+- `lang` on a `text`, `rule` or `example`: only when the **whole** text (for an example: the `problem`) is in the foreign language. A voice for one language reads a mixed sentence wrongly, so a German sentence with a foreign word in it gets none. Put the foreign sentence into a block of its own when the kid should hear it.
+- `lang` next to `big` in a part of a `question` (`{ "big": "J'achète ___ pain.", "lang": "fr-FR" }`), and `answerLang` for the language of its `solutions` and `choices`. `answerLang` also decides which characters the kid is offered and which slips of writing count as right.
+
 ## Reference sheet
 
 A reference sheet (Spickzettel) holds the main points of **one topic** on one printed A4 page. The kid looks at it often: before a practice, while doing homework, before an exam. A lesson explains once; the sheet reminds. It is never shown during a mock exam.

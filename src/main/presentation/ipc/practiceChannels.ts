@@ -1,6 +1,7 @@
 import type { PracticeAnswerView, PracticeEndView } from '../../../shared/views/practice.ts';
 import type { Mediator } from '../../application/abstractions/Mediator.ts';
 import { FinishPracticeCommand } from '../../application/practice/commands/FinishPractice.ts';
+import { ListenCommand } from '../../application/practice/commands/Listen.ts';
 import { NextTaskCommand } from '../../application/practice/commands/NextTask.ts';
 import { StartPracticeCommand } from '../../application/practice/commands/StartPractice.ts';
 import { SubmitAnswerCommand } from '../../application/practice/commands/SubmitAnswer.ts';
@@ -25,6 +26,9 @@ export function registerPracticeChannels(register: Register, mediator: Mediator)
     return answer;
   });
   register('practice:next', (kidId) => mediator.send(NextTaskCommand, { kidId: id(kidId) }));
+  register('practice:listen', (kidId, kind, shownId) =>
+    mediator.send(ListenCommand, { kidId: id(kidId), kind: kind as 'alone', shownId }),
+  );
   register('practice:finish', async (kidId): Promise<PracticeEndView | null> => {
     const done = await mediator.send(FinishPracticeCommand, { kidId: id(kidId), kind: 'alone' });
     return done && { right: done.right, total: done.total, stars: done.stars, reward: done.reward };

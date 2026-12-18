@@ -189,6 +189,7 @@ import {
   FinishPracticeCommand,
   FinishPracticeCommandHandler,
 } from '../application/practice/commands/FinishPractice.ts';
+import { ListenCommand, ListenCommandHandler } from '../application/practice/commands/Listen.ts';
 import { NextTaskCommand, NextTaskCommandHandler } from '../application/practice/commands/NextTask.ts';
 import { StartPracticeCommand, StartPracticeCommandHandler } from '../application/practice/commands/StartPractice.ts';
 import { SubmitAnswerCommand, SubmitAnswerCommandHandler } from '../application/practice/commands/SubmitAnswer.ts';
@@ -211,6 +212,10 @@ import {
 } from '../application/representations/queries/GetTaskOriginal.ts';
 import type { RepresentationDeps } from '../application/representations/RepresentationDeps.ts';
 import { MoveFolderCommand, MoveFolderCommandHandler } from '../application/settings/commands/MoveFolder.ts';
+import {
+  OpenVoiceSettingsCommand,
+  OpenVoiceSettingsCommandHandler,
+} from '../application/settings/commands/OpenVoiceSettings.ts';
 import { PickFolderCommand, PickFolderCommandHandler } from '../application/settings/commands/PickFolder.ts';
 import { RetryFolderCommand, RetryFolderCommandHandler } from '../application/settings/commands/RetryFolder.ts';
 import { SetAgentsCommand, SetAgentsCommandHandler } from '../application/settings/commands/SetAgents.ts';
@@ -249,6 +254,12 @@ import { GetSetupQuery, GetSetupQueryHandler } from '../application/setup/querie
 import { RunSkillScriptQuery, RunSkillScriptQueryHandler } from '../application/skills/queries/RunSkillScript.ts';
 import type { SourceDeps } from '../application/sources/SourceDeps.ts';
 import { AddSubjectCommand, AddSubjectCommandHandler } from '../application/subjects/commands/AddSubject.ts';
+import { ChooseVoiceCommand, ChooseVoiceCommandHandler } from '../application/subjects/commands/ChooseVoice.ts';
+import { SetListeningCommand, SetListeningCommandHandler } from '../application/subjects/commands/SetListening.ts';
+import {
+  SetSubjectLanguagesCommand,
+  SetSubjectLanguagesCommandHandler,
+} from '../application/subjects/commands/SetSubjectLanguages.ts';
 import type { SubjectDeps } from '../application/subjects/SubjectDeps.ts';
 import { AddTopicCommand, AddTopicCommandHandler } from '../application/topics/commands/AddTopic.ts';
 import { MergeTopicsCommand, MergeTopicsCommandHandler } from '../application/topics/commands/MergeTopics.ts';
@@ -466,6 +477,7 @@ const NO_SHELL: Shell = {
   version: () => '0.0.0',
   applyTheme() {},
   restart() {},
+  openVoiceSettings: async () => false,
   pickFolder: async () => null,
   saveFileAs: async () => null,
   open() {},
@@ -508,6 +520,7 @@ const screen: Shell = {
   version: () => shell.version(),
   applyTheme: (t) => shell.applyTheme(t),
   restart: (ms) => shell.restart(ms),
+  openVoiceSettings: () => shell.openVoiceSettings(),
   pickFolder: () => shell.pickFolder(),
   saveFileAs: (name) => shell.saveFileAs(name),
   open: (file) => shell.open(file),
@@ -1014,6 +1027,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(GetPracticeScopesQuery, new GetPracticeScopesQueryHandler(topicDeps)),
       register(FinishPracticeCommand, new FinishPracticeCommandHandler(practiceDeps)),
       register(NextTaskCommand, new NextTaskCommandHandler(practiceDeps)),
+      register(ListenCommand, new ListenCommandHandler(practiceDeps)),
       register(StartPracticeCommand, new StartPracticeCommandHandler(practiceDeps)),
       register(SubmitAnswerCommand, new SubmitAnswerCommandHandler(practiceDeps)),
       register(ApproveJobCommand, new ApproveJobCommandHandler(jobDeps)),
@@ -1046,6 +1060,7 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(HasPasswordQuery, new HasPasswordQueryHandler(settingsDeps)),
       register(IsParentsOpenQuery, new IsParentsOpenQueryHandler(settingsDeps)),
       register(MoveFolderCommand, new MoveFolderCommandHandler(settingsDeps)),
+      register(OpenVoiceSettingsCommand, new OpenVoiceSettingsCommandHandler(settingsDeps)),
       register(PickFolderCommand, new PickFolderCommandHandler(settingsDeps)),
       register(RetryFolderCommand, new RetryFolderCommandHandler(settingsDeps)),
       register(SetModeCommand, new SetModeCommandHandler(settingsDeps)),
@@ -1085,6 +1100,9 @@ function build(): { mediator: Mediator; actors: AsyncActorContext } {
       register(ChooseAgentCommand, new ChooseAgentCommandHandler(settingsDeps)),
       register(GetSetupQuery, new GetSetupQueryHandler(settingsDeps)),
       register(AddSubjectCommand, new AddSubjectCommandHandler(subjectDeps)),
+      register(SetSubjectLanguagesCommand, new SetSubjectLanguagesCommandHandler(subjectDeps)),
+      register(SetListeningCommand, new SetListeningCommandHandler(subjectDeps)),
+      register(ChooseVoiceCommand, new ChooseVoiceCommandHandler(subjectDeps)),
       register(AddMaterialTextCommand, new AddMaterialTextCommandHandler(materialDeps)),
       register(CorrectMaterialCommand, new CorrectMaterialCommandHandler(materialDeps)),
       register(MakeExercisesCommand, new MakeExercisesCommandHandler(materialDeps)),

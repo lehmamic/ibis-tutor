@@ -1,5 +1,8 @@
 import { shuffleChoices } from '../content/shuffleChoices.ts';
 import { Entity } from '../Entity.ts';
+import { KidError } from '../KidError.ts';
+import type { Listen } from '../languages/types.ts';
+import { itemIdOf } from '../methods/itemGroups.ts';
 import type { ItemAnswer } from '../methods/LearningStates.ts';
 import { answerStars, type Reward } from '../progress/rewards.ts';
 import { inLimit, sameTopic } from '../topics/scope.ts';
@@ -46,9 +49,13 @@ export function mistakeTag(run: Readonly<Run>): string | undefined {
   return (diagnosis && labelText(diagnosis.label)) || run.attempts.find((a) => !a.ok && a.tag)?.tag || run.task.topic;
 }
 
-const itemOf = ({ task, variantOf }: Readonly<Run>): string => task.wordId ?? variantOf ?? task.id;
+const itemOf = ({ task, variantOf }: Readonly<Run>): string => itemIdOf(task) ?? variantOf ?? task.id;
 
 const REPEAT_AFTER = 3;
+
+export const MAX_PLAYS_IN_TEST = 3;
+export const NOTHING_TO_HEAR = 'Bei dieser Aufgabe gibt es nichts zu hören.';
+export const NO_PLAYS_LEFT = 'Im Prüfungsmodus kannst du nur dreimal hören.';
 
 const ISO_UTC_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
 
@@ -161,6 +168,7 @@ export class Practice extends Entity {
       goalId,
       topicIds,
       limit,
+      listening,
       topicId,
       startedAt,
       finished: _f,
@@ -189,14 +197,15 @@ export class Practice extends Entity {
           ? [topicId]
           : [],
       ...(limit === undefined ? {} : { limit: restoredLimit(limit) }),
+      ...(typeof listening === 'boolean' ? { listening } : {}),
       startedAt: typeof startedAt === 'string' ? startedAt : '',
     };
     return new Practice(kidId, info, state, extra, random);
   }
 
   get scope(): PracticeScope {
-    const { topicIds, limit } = this.info;
-    return { topicIds, ...(limit ? { limit } : {}) };
+    const { topicIds, limit, listening } = this.info;
+    return { topicIds, ...(limit ? { limit } : {}), ...(listening === undefined ? {} : { listening }) };
   }
 
   get extra(): Readonly<Record<string, unknown>> {
@@ -214,6 +223,10 @@ export class Practice extends Entity {
 
   get current(): Readonly<Run> | null {
     return this.#current;
+  }
+
+  get held(): Readonly<Run> | null {
+    return this.#held;
   }
 
   get waitsForKid(): boolean {
@@ -303,6 +316,10 @@ export class Practice extends Entity {
     for (const id of ids) this.#listed.add(id);
   }
 
+  hasMet(id: string): boolean {
+    return this.#listed.has(id) || this.recentItems.includes(id);
+  }
+
   allows(item: ScopeItem & { id: string; subject: string }, kind: ItemKind, topics: readonly TopicProps[]): boolean {
     const { subjectId, topicIds, limit } = this.info;
     return (
@@ -311,6 +328,29 @@ export class Practice extends Entity {
         ((!topicIds.length || topicIds.some((id) => sameTopic(topics, item.topicId, id))) &&
           inLimit(limit, item, kind)))
     );
+  }
+
+  get playsLeft(): number | undefined {
+    return this.info.mode === 'test' ? Math.max(0, MAX_PLAYS_IN_TEST - (this.#current?.plays ?? 0)) : undefined;
+  }
+
+  hear(shownId?: string): Listen {
+    const run = this.#current;
+    if (this.#done || !run?.task.listen || (shownId && run.shownId !== shownId)) throw new KidError(NOTHING_TO_HEAR);
+    if (this.playsLeft === 0) throw new KidError(NO_PLAYS_LEFT);
+    run.plays = (run.plays ?? 0) + 1;
+    return run.task.listen;
+  }
+
+  // Why only after the last question of a text: until then its words would answer the next one.
+  get transcript(): Listen | undefined {
+    const run = this.#current;
+    const listen = run && isOver(run, this.tries) ? run.task.listen : undefined;
+    if (!listen?.textId || !run) return listen;
+    const sameText = (t: PracticeTask) => t.listen?.textId === listen.textId;
+    if (this.info.kind === 'alone') return this.#queue.some(sameText) ? undefined : listen;
+    const asked = new Set([...this.#finished, run].filter((r) => sameText(r.task)).map(itemOf));
+    return asked.size >= (listen.questions ?? 1) ? listen : undefined;
   }
 
   answer(given: string): AnswerOutcome {
@@ -431,6 +471,7 @@ export class Practice extends Entity {
         attempts: r.attempts.length,
         tag: mistakeTag(r),
         wordId: r.task.wordId,
+        ...(r.task.direction ? { direction: r.task.direction } : {}),
         taskId: r.task.wordId ? undefined : (r.variantOf ?? r.task.id),
         ...(diagnosis ? { diagnosis } : {}),
       };
@@ -501,6 +542,7 @@ export class Practice extends Entity {
       ...(i.goalId ? { goalId: i.goalId } : {}),
       ...(i.topicIds.length ? { topicIds: i.topicIds } : {}),
       ...(i.limit ? { limit: i.limit } : {}),
+      ...(i.listening === undefined ? {} : { listening: i.listening }),
       startedAt: i.startedAt,
       finished: this.#finished,
       current: this.#current,

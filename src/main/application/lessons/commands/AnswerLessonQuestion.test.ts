@@ -30,3 +30,17 @@ test('a block that is no question is refused', async () => {
   w.lessons.files.set(KID, [{ ...newLesson('ls-1'), status: 'ready', progress: { solved: [] } }]);
   await assert.rejects(answer(w, 0, 'x'), /Diese Frage gibt es nicht/);
 });
+
+test('the rules of the language at the subject decide what is only a slip', async () => {
+  const w = lessonWorld();
+  const [text, question] = newLesson('ls-1').blocks;
+  const russian = { ...question, solutions: ['ёж'], answerLang: 'ru-RU' } as typeof question;
+  w.lessons.files.set(KID, [
+    { ...newLesson('ls-1', { blocks: [text, russian] }), status: 'ready', progress: { solved: [] } },
+  ]);
+  assert.equal((await answer(w, 1, 'еж')).correct, false);
+  w.subjects.subjects[0].languages = [
+    { tag: 'ru-RU', name: 'Russisch', form: ['letters'], equalLetters: [['ё', 'е']] },
+  ];
+  assert.equal((await answer(w, 1, 'еж')).correct, true);
+});

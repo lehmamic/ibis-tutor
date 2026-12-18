@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import type { Task, TaskCheck } from '../../../shared/views/content.ts';
 import type { InboxJob } from '../../../shared/views/material.ts';
-import { checkNote, needsReview, questionText, reviewOrder } from './taskReview.ts';
+import { checkNote, listeningTexts, needsReview, questionText, reviewOrder } from './taskReview.ts';
 
 const task = (topic: string, reading?: Task['reading']): Omit<Task, 'id' | 'subject'> => ({
   topic,
@@ -68,4 +68,29 @@ test('a waiting job with an unsure reading or an unchecked solution needs a revi
   assert.equal(needsReview(job('clear')), false);
   assert.equal(needsReview(job('unsure', { status: 'approved' })), false);
   assert.equal(needsReview({ status: 'waiting' }), false);
+});
+
+test('the questions of one listening text stay together and keep their doubts', () => {
+  const listen = (textId?: string) => ({
+    lang: 'fr-FR',
+    lines: [{ text: 'Il pleut.' }],
+    ...(textId ? { textId } : {}),
+  });
+  const tasks = [
+    { ...task('a'), listen: listen('a') },
+    task('b'),
+    { ...task('c', 'unsure'), listen: listen('a') },
+    { ...task('d'), listen: listen() },
+  ];
+  const texts = listeningTexts(reviewOrder(tasks, [0]));
+  assert.deepEqual(
+    texts.map((t) => t.items.map((i) => [i.task.topic, i.unchecked])),
+    [
+      [
+        ['c', false],
+        ['a', true],
+      ],
+      [['d', false]],
+    ],
+  );
 });

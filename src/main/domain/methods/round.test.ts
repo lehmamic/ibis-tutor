@@ -225,3 +225,9 @@ test('items the kid finds too hard or too easy come after the others of the same
   assert.deepEqual(ids(items, 3, {}, [], [], { unfit: ['a'] }), ['b', 'c', 'a']);
   assert.deepEqual(ids(items, 3, {}, [], [], { unfit: ['a', 'b', 'c'] }), ids(items, 3));
 });
+
+test('a word is never practised by ear before it was practised in writing', () => {
+  const heard = { ...item('w~hear-write'), kind: 'word' as const, heardWordId: 'w' };
+  assert.deepEqual(ids([item('w'), heard], 5), ['w']);
+  assert.ok(ids([item('w'), heard], 5, { w: PRACTISED }).includes('w~hear-write'));
+});

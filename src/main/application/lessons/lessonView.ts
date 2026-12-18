@@ -1,4 +1,5 @@
 import type { LessonBlockView, LessonView } from '../../../shared/views/lessons.ts';
+import type { LanguageTag } from '../../domain/languages/types.ts';
 import { questionIndexes } from '../../domain/lessons/LessonBook.ts';
 import { shuffled } from '../../domain/lessons/shuffle.ts';
 import type {
@@ -28,6 +29,8 @@ export function mainSourceText({ label, page }: LessonProps['mainSource']): stri
   return page && !label.includes(page) ? `${label}, ${page}` : label;
 }
 
+const langOf = ({ lang }: { lang?: LanguageTag }) => (lang ? { lang } : {});
+
 // Why null and not an error: one picture that cannot be drawn must not keep the child out of the whole lesson.
 function pictureView(block: PictureBlock, ctx: ViewContext): LessonBlockView | null {
   try {
@@ -47,11 +50,12 @@ export function contentBlockView(block: ReferenceBlock, ctx: ViewContext): Lesso
   switch (block.type) {
     case 'text':
     case 'rule':
-      return { type: block.type, text: block.text, source: sourceText(ctx, block.source) };
+      return { type: block.type, text: block.text, ...langOf(block), source: sourceText(ctx, block.source) };
     case 'example':
       return {
         type: 'example',
         problem: block.problem,
+        ...langOf(block),
         steps: block.steps,
         result: block.result,
         source: sourceText(ctx, block.source),
@@ -74,6 +78,7 @@ function blockView(lesson: LessonProps, block: LessonBlock, index: number, ctx: 
     block: index,
     kind: block.kind,
     question: block.question,
+    ...(block.answerLang ? { answerLang: block.answerLang } : {}),
     ...(block.choices ? { choices: shuffled(block.choices, `${lesson.id}/${index}`) } : {}),
     solved: lesson.progress.solved.includes(index),
     source: sourceText(ctx, block.source),

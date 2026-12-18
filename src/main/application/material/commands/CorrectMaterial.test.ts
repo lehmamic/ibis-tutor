@@ -62,3 +62,44 @@ test('approved material moved to another subject takes its content, count and to
   const counts = Object.fromEntries((w.record.content.subjects as Subject[]).map((s) => [s.id, s.material]));
   assert.deepEqual([counts.fr, counts.ma], [0, 1]);
 });
+
+test('approved material moved to another subject brings its languages, with the profile the old subject had', async () => {
+  const { w, mw, mediator } = materialMediator();
+  const greek = { tag: 'el-GR', name: 'Griechisch', letters: ['ά'], equalLetters: [['σ', 'ς']] };
+  const bare = { tag: 'el-GR', name: 'Griechisch' };
+  const latin = { tag: 'la', name: 'Latein' };
+  const subjects: Subject[] = [
+    { id: 'fr', name: 'Sprachen', color: '#1f4fd1', book: '', material: 1, fromMaterial: true, languages: [greek] },
+    { id: 'gr', name: 'Griechisch', color: '#b86d22', book: '', material: 0 },
+  ];
+  w.record.content.subjects = subjects;
+  const job = waitingJob('job-1');
+  const result = { ...job.result!, languages: [bare, latin] };
+  w.jobs.files.set('job-1', { ...job, result, status: 'approved', topicId: 'tp-a' });
+  mw.materials.files.push({ id: 'm-1', source: 'text', files: [], text: 'Familie', jobId: 'job-1', created: TODAY });
+  w.actor.parentsOpen = true;
+  await mediator.send(CorrectMaterialCommand, { kidId: KID, materialId: 'm-1', change: { subject: 'gr' } });
+  const target = (w.record.content.subjects as Subject[]).find((s) => s.id === 'gr')!;
+  assert.deepEqual(target.languages, [greek, latin]);
+});
+
+test('material approved before its job knew languages brings those of its words and tasks', async () => {
+  const { w, mw, mediator } = materialMediator();
+  const french = { tag: 'fr-FR', name: 'Französisch', letters: ['é'] };
+  const subjects: Subject[] = [
+    { id: 'fr', name: 'Sprachen', color: '#1f4fd1', book: '', material: 1, languages: [french] },
+    { id: 'f2', name: 'Französisch', color: '#b86d22', book: '', material: 0 },
+  ];
+  w.record.content.subjects = subjects;
+  w.jobs.files.set('job-1', { ...waitingJob('job-1'), status: 'approved', topicId: 'tp-a' });
+  mw.materials.files.push({ id: 'm-1', source: 'text', files: [], text: 'Familie', jobId: 'job-1', created: TODAY });
+  const word = { subject: 'fr', question: 'der Wald', answer: 'la forêt', topicId: 'tp-a' };
+  w.content.words.push(
+    { ...word, id: 'w-1', materialId: 'm-1', answerLang: 'fr-FR' },
+    { ...word, id: 'w-2', materialId: 'm-2', answerLang: 'it-IT' },
+  );
+  w.actor.parentsOpen = true;
+  await mediator.send(CorrectMaterialCommand, { kidId: KID, materialId: 'm-1', change: { subject: 'f2' } });
+  const target = (w.record.content.subjects as Subject[]).find((s) => s.id === 'f2')!;
+  assert.deepEqual(target.languages, [french]);
+});

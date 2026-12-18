@@ -1,5 +1,6 @@
 // Why any: Claude's answers are untrusted JSON; cleanTask reads them field by field and checks each one.
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { languageTag } from '../languages/languageTag.ts';
 import { isFormKind } from '../practice/formKinds.ts';
 import { solutionLine } from '../representations/kidScene.ts';
 import { ORIGINAL_NAME } from '../representations/linkTemplates.ts';
@@ -50,14 +51,14 @@ export function cleanTask(x: any): Omit<Task, 'id' | 'subject'> | null {
   if (!kind || !solutions.length) return null;
   const question = (Array.isArray(x.question) ? x.question : [x.question])
     .slice(0, 6)
-    .map((p: any) =>
-      typeof p === 'string'
-        ? str(p, 300)
-        : p && typeof p.big === 'string'
-          ? { big: str(p.big, 200), ...(p.lang ? { lang: str(p.lang, 5) } : {}) }
-          : null,
-    )
+    .map((p: any) => {
+      if (typeof p === 'string') return str(p, 300);
+      if (!p || typeof p.big !== 'string') return null;
+      const lang = languageTag(p.lang);
+      return { big: str(p.big, 200), ...(lang ? { lang } : {}) };
+    })
     .filter(Boolean);
+  const answerLang = languageTag(x.answerLang);
   const choices =
     kind === 'choice' && Array.isArray(x.choices)
       ? ([...new Set(x.choices.slice(0, 5).map((c: unknown) => str(c, 120)))] as string[])
@@ -73,6 +74,7 @@ export function cleanTask(x: any): Omit<Task, 'id' | 'subject'> | null {
     question,
     choices,
     solutions,
+    ...(answerLang ? { answerLang } : {}),
     explain: str(x.explain, 400),
     hint: cleanHint(x.hint),
     ...(figure ? { representation: figure.representation } : {}),
@@ -117,7 +119,11 @@ export function baseTaskId(taskId: string): string {
 export const VARIANT_NEEDS_CHECK =
   'A maths variant needs check {way, result, script}: solve it, then check it another way.';
 
+export const NO_LISTENING_VARIANT =
+  'A listening task has no variants: its text was approved as it is. Show it with show_task.';
+
 export function makeVariant(base: Task, input: VariantInput, subject: SubjectRef): Omit<Task, 'id' | 'subject'> {
+  if (base.listen) throw new Error(NO_LISTENING_VARIANT);
   const level = clampLevel(Math.round(input.level ?? base.level));
   if (Math.abs(level - base.level) > 1)
     throw new Error('A variant may be at most one level easier or harder than its base.');
@@ -129,6 +135,7 @@ export function makeVariant(base: Task, input: VariantInput, subject: SubjectRef
     level,
     representation,
     strict: base.strict,
+    answerLang: base.answerLang,
   });
   if (!clean)
     throw new Error(

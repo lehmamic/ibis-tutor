@@ -5,6 +5,7 @@ import { TODAY } from '../../../../../test/fakes/goals.ts';
 import { topic, topicDeps } from '../../../../../test/fakes/topics.ts';
 import type { Task, Word } from '../../../../shared/views/content.ts';
 import type { GoalProps, PlanStepProps } from '../../../domain/goals/types.ts';
+import type { Listen } from '../../../domain/languages/types.ts';
 import { GetPracticeScopesQueryHandler } from './GetPracticeScopes.ts';
 
 const KID = 'kim';
@@ -34,7 +35,7 @@ const step = (id: string, goalId: string, topicId?: string): PlanStepProps => ({
   ...(topicId ? { topicId } : {}),
 });
 
-async function scopes() {
+async function scopes({ listening, listen }: { listening?: boolean; listen?: Listen } = {}) {
   const w = topicDeps();
   w.topics.topics.push(
     topic('tp-a'),
@@ -52,6 +53,7 @@ async function scopes() {
     task('t-7'),
     task('t-m', 'tp-m', 'ma'),
   );
+  if (listen) w.content.tasks.forEach((t) => t.topicId === 'tp-b' && Object.assign(t, { listen }));
   w.content.words.push(word('w-1', 'tp-b'));
   w.content.subjects.push({
     id: 'fr',
@@ -59,6 +61,7 @@ async function scopes() {
     color: '',
     book: '',
     material: 0,
+    ...(listening ? { listening } : {}),
   });
   w.goals.seed(KID, {
     goals: [goal('g-ab', ['tp-a', 'tp-b']), goal('g-a', ['tp-old', 'tp-m'])],
@@ -103,4 +106,13 @@ test('an area says how much is practised and secure, and which methods it uses',
   assert.deepEqual(view.subjects.fr.learning, { total: 8, practised: 2, due: 1, secure: 1, dueSecure: 0 });
   assert.deepEqual(view.topics['tp-a'].learning, { total: 2, practised: 1, due: 1, secure: 0, dueSecure: 0 });
   assert.deepEqual(view.subjects.fr.methods, ['Karteikasten']);
+});
+
+test('listening tasks count for the screen only when listening is on, and never for a sheet', async () => {
+  const listen = { lang: 'fr-FR', lines: [{ text: 'Il pleut.' }] };
+  const way = async (listening: boolean) => (await scopes({ listening, listen })).topics['tp-b'];
+  const on = await way(true);
+  assert.deepEqual([on.tasks, on.ways.sheet.enough, on.ways.mixed.enough], [4, false, true]);
+  const off = await way(false);
+  assert.deepEqual([off.tasks, off.ways.sheet.enough, off.ways.mixed.enough], [0, false, false]);
 });

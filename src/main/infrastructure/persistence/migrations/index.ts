@@ -27,6 +27,7 @@ import { antigravityAgent } from './026-antigravity-agent.ts';
 import { jobAgent } from './027-job-agent.ts';
 import { homeworkPhotos } from './028-homework-photos.ts';
 import { codexAgent } from './029-codex-agent.ts';
+import { languages } from './030-languages.ts';
 import type { Migration } from './runner.ts';
 
 export const MIGRATIONS: Migration[] = [
@@ -59,6 +60,7 @@ export const MIGRATIONS: Migration[] = [
   jobAgent,
   homeworkPhotos,
   codexAgent,
+  languages,
 ];
 
 export type { Migration, MigrationReport } from './runner.ts';

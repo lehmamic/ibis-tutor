@@ -38,6 +38,7 @@ import {
   FinishPracticeCommand,
   FinishPracticeCommandHandler,
 } from '../../src/main/application/practice/commands/FinishPractice.ts';
+import { ListenCommand, ListenCommandHandler } from '../../src/main/application/practice/commands/Listen.ts';
 import { NextTaskCommand, NextTaskCommandHandler } from '../../src/main/application/practice/commands/NextTask.ts';
 import {
   StartPracticeCommand,
@@ -345,6 +346,7 @@ export function practiceMediator(options: Parameters<typeof topicDeps>[0] = {}) 
       register(StartPracticeCommand, new StartPracticeCommandHandler(w.practiceDeps)),
       register(SubmitAnswerCommand, new SubmitAnswerCommandHandler(w.practiceDeps)),
       register(NextTaskCommand, new NextTaskCommandHandler(w.practiceDeps)),
+      register(ListenCommand, new ListenCommandHandler(w.practiceDeps)),
       register(FinishPracticeCommand, new FinishPracticeCommandHandler(w.practiceDeps)),
       register(DecideJobCommand, new DecideJobCommandHandler(w.jobDeps)),
       register(ApproveJobCommand, new ApproveJobCommandHandler(w.jobDeps)),

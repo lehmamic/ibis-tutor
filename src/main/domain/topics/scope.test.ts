@@ -34,19 +34,31 @@ const items = [
 const g = (topicIds: string[], extra: object = {}) => ({ scope: { topicIds }, ...extra });
 
 test("the scope: a step's own topic, else its goal's topics, else the whole subject", () => {
-  assert.deepEqual(practiceScope(topics, { topicId: 'tp-a' }, g(['tp-a', 'tp-b'])), { topicIds: ['tp-a'] });
-  assert.deepEqual(practiceScope(topics, {}, g(['tp-a', 'tp-b'])), { topicIds: ['tp-a', 'tp-b'] });
-  assert.deepEqual(practiceScope(topics, undefined, g(['tp-b'])), { topicIds: ['tp-b'] });
+  assert.deepEqual(practiceScope(topics, { topicId: 'tp-a' }, g(['tp-a', 'tp-b'])), {
+    topicIds: ['tp-a'],
+    listening: false,
+  });
+  assert.deepEqual(practiceScope(topics, {}, g(['tp-a', 'tp-b'])), { topicIds: ['tp-a', 'tp-b'], listening: false });
+  assert.deepEqual(practiceScope(topics, undefined, g(['tp-b'])), { topicIds: ['tp-b'], listening: false });
   assert.deepEqual(practiceScope(topics, {}, {}), { topicIds: [] });
-  assert.deepEqual(practiceScope(topics, { topicId: 'tp-old' }, g(['tp-a', 'tp-b'])), { topicIds: ['tp-a'] });
+  assert.deepEqual(practiceScope(topics, { topicId: 'tp-old' }, g(['tp-a', 'tp-b'])), {
+    topicIds: ['tp-a'],
+    listening: false,
+  });
 });
 
 test('a goal practises only topics of its own subject', () => {
-  assert.deepEqual(practiceScope(topics, undefined, g(['tp-a', 'tp-m'], { subject: 'fr' })), { topicIds: ['tp-a'] });
+  assert.deepEqual(practiceScope(topics, undefined, g(['tp-a', 'tp-m'], { subject: 'fr' })), {
+    topicIds: ['tp-a'],
+    listening: false,
+  });
 });
 
 test("a step whose topic is gone practises its goal's topics, never the whole subject by itself", () => {
-  assert.deepEqual(practiceScope(topics, { topicId: 'tp-gone' }, g(['tp-a', 'tp-b'])), { topicIds: ['tp-a', 'tp-b'] });
+  assert.deepEqual(practiceScope(topics, { topicId: 'tp-gone' }, g(['tp-a', 'tp-b'])), {
+    topicIds: ['tp-a', 'tp-b'],
+    listening: false,
+  });
 });
 
 test("a step keeps its goal's resolved limit; an open limit (only the kid's words) narrows nothing yet", () => {
@@ -54,9 +66,10 @@ test("a step keeps its goal's resolved limit; an open limit (only the kid's word
   assert.deepEqual(practiceScope(topics, { topicId: 'tp-b' }, limited), {
     topicIds: ['tp-b'],
     limit: { kinds: ['words'] },
+    listening: false,
   });
   const open = { scope: { topicIds: ['tp-a'], limit: { text: 'nur Voci' } } };
-  assert.deepEqual(practiceScope(topics, undefined, open), { topicIds: ['tp-a'] });
+  assert.deepEqual(practiceScope(topics, undefined, open), { topicIds: ['tp-a'], listening: false });
 });
 
 test('a limit: all its filters must hold, one value of a filter is enough; a task made from a word counts as a word', () => {
@@ -161,4 +174,11 @@ test('the subject scope follows merges, keeps only topics of the subject and dro
   ];
   assert.deepEqual(subjectScope(book, 'fr', ['old', 'a', 'm', 'gone', undefined]), ['a']);
   assert.deepEqual(subjectScope(book, 'ma', ['m', 'm']), ['m']);
+});
+
+test('a goal includes listening only when it says so; without a goal the subject decides', () => {
+  const heard = { scope: { topicIds: ['tp-a'], listening: true } };
+  assert.deepEqual(practiceScope(topics, undefined, heard), { topicIds: ['tp-a'], listening: true });
+  assert.equal(practiceScope(topics, undefined, g(['tp-a'])).listening, false);
+  assert.equal('listening' in practiceScope(topics, { topicId: 'tp-a' }, undefined), false);
 });

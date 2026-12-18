@@ -80,6 +80,7 @@ export class UpdateGoalCommandHandler implements RequestHandler<Input, GoalProps
         subject: input.subject,
         topicIds: fresh.ids,
         ...(limit ? { limit } : {}),
+        ...(input.scope?.listening === undefined ? {} : { listening: input.scope.listening }),
         ...(check === 'reopen' ? { openLimit: true } : {}),
         date: input.date,
       },

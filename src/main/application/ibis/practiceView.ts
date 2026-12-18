@@ -7,6 +7,7 @@ import { kidScene } from '../../domain/representations/kidScene.ts';
 import { sceneOf } from '../../domain/representations/resolve.ts';
 import { NO_SCHOOL_WAY, type SchoolWayOf } from '../../domain/workspace/schoolWays.ts';
 import type { PracticePart } from '../abstractions/IIbisSessions.ts';
+import { listenPart } from '../practice/listenView.ts';
 import { plainText } from './library.ts';
 
 export const ibisMode = (practice: Practice): 'learn' | 'test' => (practice.info.mode === 'test' ? 'test' : 'learn');
@@ -26,6 +27,8 @@ function taskView(practice: Practice, schoolWay: SchoolWayOf): TutorView['task']
     kind: r.task.kind,
     question: r.task.question,
     choices: r.task.choices,
+    ...(r.task.answerLang ? { answerLang: r.task.answerLang } : {}),
+    ...listenPart(practice),
     graphic: r.task.graphic,
     ...(scene ? { representation: kidScene(scene, over && !test) } : {}),
     ...(!over && !test && last && !last.ok && last.fields ? { wrongFields: last.fields } : {}),
