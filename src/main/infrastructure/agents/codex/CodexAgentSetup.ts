@@ -1,5 +1,5 @@
 import type { AgentDetection, AgentModelChoice, IAgentSetup } from '../../../application/abstractions/IAgentSetup.ts';
-import { CODEX_DEFAULT_MODEL, CODEX_MODELS } from '../../../domain/agents/codexModels.ts';
+import { CODEX_MODELS } from '../../../domain/agents/codexModels.ts';
 import { AGENT_EFFORTS } from '../../../domain/agents/types.ts';
 import { appLogger } from '../../system/SwitchableLogger.ts';
 import { brewUpgrade } from '../brewUpgrade.ts';
@@ -78,7 +78,9 @@ export function codexAgentSetup({
     label: 'Codex',
     program: 'Codex',
     minVersion: MIN_CODEX_VERSION,
-    defaultModel: CODEX_DEFAULT_MODEL,
+    get defaultModel() {
+      return offered[0].id;
+    },
     fixedModel: null,
     efforts: AGENT_EFFORTS,
     models: () => Promise.resolve([...offered]),

@@ -24,11 +24,20 @@ const PICTURES: Record<string, string> = {
 };
 const HEIC = ['.heic', '.heif'];
 
+// Why: the models of Codex call tools from a script; there the answer is one string, and a picture the script does not
+// hand on is never seen. Without the first line Codex cuts a long text.
+const IN_A_SCRIPT = `In an exec script the answer is one string, with each picture as a line "data:image/…". Always hand all of it on, like this:
+// @exec: {"max_output_tokens": 100000}
+const answer = await tools.${READ_FILE}({ path: "…" });
+const isPicture = (line) => line.startsWith("data:image/");
+const lines = answer.split("\\n");
+text(lines.filter((line) => !isPicture(line)).join("\\n"));
+lines.filter(isPicture).forEach((line) => image(line));`;
+
 export const readFileSpec = {
   type: 'function',
   name: READ_FILE,
-  description:
-    'Reads one file of the current folder or of a skill. Text comes back as text; a photo, a scan or the pages of a PDF come back as pictures.',
+  description: `Reads one file of the current folder or of a skill. Text comes back as text; a photo, a scan or the pages of a PDF come back as pictures. ${IN_A_SCRIPT}`,
   inputSchema: {
     type: 'object',
     properties: {

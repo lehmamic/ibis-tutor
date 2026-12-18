@@ -6,6 +6,7 @@ import { check, files, kid, logger, practice, printPage, runLive, security, text
 const agents = '../src/main/infrastructure/agents/codex/';
 const { CodexAgent } = await import(agents + 'CodexAgent.ts');
 const { codexAgentSetup } = await import(agents + 'CodexAgentSetup.ts');
+const { testAgent } = await import('../src/main/infrastructure/setup/agentTest.ts');
 const { CODEX_EPISODE_PREFIX } = await import(agents + 'codexEpisode.ts');
 const { MIN_CODEX_VERSION } = await import(agents + 'codexProtocol.ts');
 
@@ -36,12 +37,18 @@ async function limits(): Promise<void> {
   check(models.length > 0, 'the models are known', models.map((model) => model.id).join(', '));
 }
 
+async function connection(): Promise<void> {
+  const result = await testAgent(new CodexAgent({ runtime: { logger } }));
+  check(result.ok, 'the test call of the settings works without a chosen model', JSON.stringify(result));
+}
+
 await runLive({
   program: 'codex',
   minVersion: MIN_CODEX_VERSION,
   episodePrefix: CODEX_EPISODE_PREFIX,
-  agent: new CodexAgent({ call: () => ({ model: setup.defaultModel, effort: 'low' }), runtime: { logger } }),
+  agent: new CodexAgent({ call: () => ({ effort: 'low' }), runtime: { logger } }),
   stages: {
+    connection,
     async files(agent) {
       await files(agent);
       await pdf(agent);

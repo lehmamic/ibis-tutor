@@ -60,7 +60,7 @@ export async function askCodex(task: CodexTask, runtime: CodexRuntime): Promise<
     const fail = ({ failure, message, spawnCode, resetsAt }: Failed, exit: Partial<CallFinish> = {}) => {
       if (settled) return;
       onEvent(errorEvent(failure, message, true, resetsAt));
-      settle(failedReply(failure, message, resetsAt), { ...exit, outcome: failure, spawnCode });
+      settle(failedReply(failure, message, resetsAt), { ...exit, outcome: failure, spawnCode, reason: message });
     };
     const stop = (failure: 'cancelled' | 'timeout', message: string) => {
       if (session) endProcess(session.child);

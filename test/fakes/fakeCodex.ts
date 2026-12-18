@@ -21,6 +21,9 @@ export type CodexScript = {
   answers?: Record<string, object>;
 };
 
+// Why: the real Codex accepts any model at the start of a thread and refuses an unknown one only in the turn.
+export const CODEX_ACCOUNT_MODELS = ['gpt-6-luna', 'gpt-5.6-luna'];
+
 const SERVER = `
 const fs = require('node:fs');
 const path = require('node:path');
@@ -32,6 +35,8 @@ const notify = (method, params) => send({ method, params });
 const waiting = new Map();
 let nextId = 900;
 let turn = 0;
+const models = ${JSON.stringify(CODEX_ACCOUNT_MODELS)};
+let model = models[0];
 const ask = (method, params) =>
   new Promise((resolve) => {
     const id = nextId++;
@@ -60,11 +65,16 @@ async function take(message) {
   const refuse = (text) => send({ id: message.id, error: { code: -32000, message: text } });
   if (message.method === 'thread/start') {
     if (script.startError) return refuse(script.startError);
-    return send({ id: message.id, result: { thread: { id: 'thread-1' }, model: 'gpt-6.2-sol' } });
+    model = message.params.model ?? models[0];
+    return send({ id: message.id, result: { thread: { id: 'thread-1' }, model } });
   }
   if (message.method === 'turn/start') {
     if (script.turnError) return refuse(script.turnError);
     send({ id: message.id, result: { turn: { id: 'turn-' + turn, status: 'inProgress' } } });
+    if (!models.includes(model)) {
+      const text = "The '" + model + "' model is not supported when using Codex with a ChatGPT account.";
+      return notify('turn/completed', { turn: { status: 'failed', error: { message: text, codexErrorInfo: 'other' } } });
+    }
     for (const step of script.turns[turn++] ?? []) await run(step);
     return;
   }

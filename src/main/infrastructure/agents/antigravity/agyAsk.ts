@@ -56,7 +56,7 @@ export async function askAgy(task: AgyTask, runtime: AgyRuntime): Promise<AgentR
     const fail = ({ failure, message, spawnCode }: AgyProblem, exit: Partial<CallFinish> = {}) => {
       if (settled) return;
       onEvent(errorEvent(failure, message, true));
-      settle(failedReply(failure, message), { ...exit, outcome: failure, spawnCode });
+      settle(failedReply(failure, message), { ...exit, outcome: failure, spawnCode, reason: message });
     };
     const stop = (failure: 'cancelled' | 'timeout', message: string) => {
       if (child) endProcess(child);
